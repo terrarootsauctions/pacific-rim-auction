@@ -191,3 +191,10 @@ node is RESTRICTED / SUSPENDED / check-failed or its claimant fails the sanction
 Every decision is audited (reviewer `auto-screen`, with the reason). Passing does not make anything live: the country's legal-review node
 must be ACTIVE, with the lawful basis and, for real property, the three inspections. `POST /assets/do-no-harm/bulk` and
 `PATCH /assets/{id}/do-no-harm` still work for manual calls.
+
+## 19. Self-healing (runs on its own)
+Every 5 minutes (`SELF_HEAL_ENABLED=true`, `SELF_HEAL_INTERVAL_SECONDS=300`) the platform repairs revenue stuck in known dead-ends:
+(1) a closed auction with a winner and no payment started gets its transaction and payment instructions created at the recorded
+winning bid; (2) a transaction stuck in needs_review whose bank credits already cover the fee is recognized as collected.
+Receive-only, nothing invented, every repair audited as `self_heal_*` by `system`. `GET /reports/go-live` and
+`GET /reports/revenue-pipeline` show what is left. (Do No Harm screening, section 17, is the other self-running loop.)
