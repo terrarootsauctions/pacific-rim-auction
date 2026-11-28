@@ -11,12 +11,12 @@ from sqlalchemy.orm import Session
 
 from app.api.admin import require_admin
 from app.core.database import get_db
-from app.models.ledger import LedgerEntry
+from app.models.ledger import BankEvent, LedgerEntry
 from app.models.user import User
 from app.core.config import get_settings
 from app.services import sanctions
 from app.services import (
-    account_validation, fhb_rail, ledger_consolidation, pipeline_runner, workflow_graph,
+    account_validation, fhb_rail, iso20022, ledger_consolidation, pipeline_runner, revenue_report, workflow_graph,
 )
 
 router = APIRouter(prefix="/admin/tools", tags=["admin-tools"])
@@ -52,6 +52,36 @@ def bai2_preview(body: Bai2In, admin: User = Depends(require_admin)):
         return fhb_rail.parse_bai2(body.text)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+
+class CamtIn(BaseModel):
+    xml: str = Field(max_length=2_000_000)
+
+
+@router.post("/camt-preview")
+def camt_preview(body: CamtIn, admin: User = Depends(require_admin)):
+    """Read an ISO 20022 camt.052/053/054 message and list its credits. Nothing is posted or matched; use
+    POST /payments/import-iso20022 to record booked credits."""
+    try:
+        return iso20022.parse_camt(body.xml)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.get("/revenue")
+def revenue(since: str, until: Optional[str] = None, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Revenue the ledger recorded from First Hawaiian Bank credits between two dates (YYYY-MM-DD, Hawaii time;
+    `until` is exclusive). Read-only. Example: /admin/tools/revenue?since=2026-11-12"""
+    try:
+        start = revenue_report.day_start_utc(since)
+        end = revenue_report.day_start_utc(until) if until else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Dates must be YYYY-MM-DD")
+    ledger = [(e.created_at, e.entity_code, e.account_code, e.currency, e.debit_minor, e.credit_minor)
+              for e in db.query(LedgerEntry).filter(LedgerEntry.created_at >= start).all()]
+    events = [(b.received_at, b.status.value, b.currency, b.amount_minor)
+              for b in db.query(BankEvent).filter(BankEvent.received_at >= start).all()]
+    return revenue_report.summarize(ledger, events, start, end)
 
 
 @router.get("/workflow")

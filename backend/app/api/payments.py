@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -98,13 +100,13 @@ async def bank_webhook(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-from pydantic import BaseModel as _BM  # noqa: E402
+from pydantic import BaseModel as _BM, Field as _Field  # noqa: E402
 from app.services.audit import record_audit_event as _audit  # noqa: E402
 
 
 class ManualCredit(_BM):
     payment_reference: str      # the PRA-... reference the payer used
-    amount_usd: float
+    amount_usd: Decimal = _Field(gt=0, max_digits=15, decimal_places=2)
     bank_reference: str         # the reference on the bank statement line (makes this safe to repeat)
     currency: str = "USD"
     notes: str = ""
@@ -124,7 +126,7 @@ def confirm_credit(body: ManualCredit, db: Session = Depends(get_db), current_us
         result = payments.confirm_credit_manually(
             db, payment_reference=body.payment_reference, amount_minor=money.usd_to_minor(body.amount_usd),
             currency=body.currency, bank_reference=body.bank_reference)
-    except payments.PaymentError as exc:
+    except (payments.PaymentError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     _audit(db, actor_user_id=current_user.id, actor_role=current_user.role.value, entity_type="bank_credit",
            entity_id=body.bank_reference, action="credit_confirmed_manually", before_state=None,
@@ -143,4 +145,25 @@ def resolve_transaction(transaction_id: str, db: Session = Depends(get_db), curr
     _audit(db, actor_user_id=current_user.id, actor_role=current_user.role.value, entity_type="transaction",
            entity_id=transaction_id, action="needs_review_resolved", before_state="needs_review",
            after_state="fee_collected", notes=None)
+    return result
+
+
+class Iso20022In(_BM):
+    xml: str = _Field(max_length=2_000_000)   # a camt.052 / camt.053 / camt.054 message from First Hawaiian Bank
+
+
+@router.post("/import-iso20022")
+def import_iso20022(body: Iso20022In, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Admin: post the booked credits from a bank-issued ISO 20022 statement or notification. Same matching and
+    ledger rules as the bank webhook (exact fee match = revenue, anything else = review). Safe to repeat: the
+    bank's own entry reference is the id. Credits without a PRA- reference, not yet booked, or reversals are
+    listed under skipped and are not posted."""
+    _require_admin(current_user)
+    try:
+        result = payments.import_iso20022_credits(db, body.xml)
+    except payments.PaymentError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    _audit(db, actor_user_id=current_user.id, actor_role=current_user.role.value, entity_type="bank_statement",
+           entity_id=result["message_type"], action="iso20022_imported", before_state=None,
+           after_state=f"posted={len(result['posted'])} skipped={len(result['skipped'])}", notes=None)
     return result

@@ -33,7 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.services import memory_lock, money
+from app.services import credit_rules, iso20022, memory_lock, money
 from app.models.enums import BankEventStatus, TransactionStatus
 from app.models.ledger import BankEvent, LedgerEntry, SettlementDestination
 from app.models.transaction import Transaction
@@ -202,20 +202,12 @@ def _apply_credit(db: Session, event: InboundCreditEvent) -> dict:
         .first()
     )
 
-    if txn is None:
-        status = BankEventStatus.UNMATCHED
-        entity = "UNASSIGNED"
-        credit_account = "UNAPPLIED_RECEIPTS"
-    else:
-        entity = txn.entity_code
-        fee_minor = txn.platform_fee_minor
-        exact = (
-            event.currency == txn.currency
-            and event.amount_minor == fee_minor
-            and txn.status == TransactionStatus.PENDING
-        )
-        status = BankEventStatus.APPLIED if exact else BankEventStatus.NEEDS_REVIEW
-        credit_account = "REVENUE" if exact else "UNAPPLIED_RECEIPTS"
+    decision = credit_rules.decide_credit(
+        txn.status.value if txn else None, txn.currency if txn else None,
+        txn.platform_fee_minor if txn else None, event.currency, event.amount_minor)
+    status = BankEventStatus(decision.event_status)
+    credit_account = decision.credit_account
+    entity = txn.entity_code if txn else "UNASSIGNED"
 
     try:
         db.add(BankEvent(
@@ -251,15 +243,11 @@ def _apply_credit(db: Session, event: InboundCreditEvent) -> dict:
         metadata={"bank_reference": event.bank_reference},
     )
 
-    if txn is not None:
+    if txn is not None and decision.new_txn_status is not None:
         previous_status = txn.status.value
         txn.bank_reference = event.bank_reference
         txn.received_at = datetime.utcnow()
-        txn.status = (
-            TransactionStatus.FEE_COLLECTED
-            if status == BankEventStatus.APPLIED
-            else TransactionStatus.NEEDS_REVIEW
-        )
+        txn.status = TransactionStatus(decision.new_txn_status)
         memory_lock.capture(
             db,
             memory_lock.EventType.PAYMENT_STATUS_CHANGED,
@@ -317,3 +305,39 @@ def resolve_needs_review(db: Session, transaction_id: str) -> dict:
     txn.status = TransactionStatus.FEE_COLLECTED
     db.commit()
     return {"transaction_id": txn.id, "status": txn.status.value, "fee_minor": txn.platform_fee_minor, "credited_minor": int(credited)}
+
+
+def import_iso20022_credits(db: Session, xml_text: str) -> dict:
+    """Post the booked credits from a bank-issued ISO 20022 statement or notification (camt.052/053/054).
+
+    Each credit goes through exactly the same matching and ledger rules as a signed bank notification
+    (_apply_credit): an exact fee match becomes revenue, anything else is held for review. It is safe to
+    repeat, because the bank's own entry reference is the idempotency key. Credits that carry no PRA-
+    payment reference, are not yet booked, or are reversals are reported and NOT posted."""
+    try:
+        parsed = iso20022.parse_camt(xml_text)
+    except ValueError as exc:
+        raise PaymentError(f"Not a usable ISO 20022 message: {exc}") from exc
+    posted, skipped = [], []
+    for c in parsed["credits"]:
+        why = None
+        if not c["booked"]:
+            why = f"status {c['status'] or 'unknown'} is not booked"
+        elif not c["event_id"]:
+            why = "no bank entry reference to use as an id"
+        elif not c["payment_reference"]:
+            why = "no PRA- payment reference found in the remittance information"
+        if why:
+            skipped.append({"event_id": c["event_id"], "amount_minor": c["amount_minor"], "currency": c["currency"], "reason": why})
+            continue
+        try:
+            event = InboundCreditEvent(
+                event_id=c["event_id"], event_type="credit.received", payment_reference=c["payment_reference"],
+                bank_reference=c["bank_reference"], currency=c["currency"], amount_minor=c["amount_minor"])
+        except ValidationError as exc:
+            skipped.append({"event_id": c["event_id"], "amount_minor": c["amount_minor"], "currency": c["currency"], "reason": f"invalid: {exc.errors()[0]['msg']}"})
+            continue
+        posted.append(_apply_credit(db, event))
+    return {"message_type": parsed["message_type"], "account_suffix": parsed["account_suffix"],
+            "posted": posted, "skipped": skipped, "reversals_ignored": len(parsed["reversals"]),
+            "warnings": parsed["warnings"]}

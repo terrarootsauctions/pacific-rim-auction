@@ -19,3 +19,11 @@ log in with your admin email and password. `GET /healthz` should show `{"status"
 Render settings used: FHB_ACCOUNT_NUMBER (checkout), FHB_WEBHOOK_SECRET (bank notifications),
 REPLY_IO_API_KEY, REPLY_IO_WEBHOOK_SECRET, OPENAI_API_KEY + ASTRA_MODEL (legal drafts), LEAD_SOURCES_JSON (optional).
 Details: LEADS.md, ASTRA.md.
+
+## ISO 20022 statements and the revenue report (admin only)
+
+- `POST /api/v1/admin/tools/camt-preview` {"xml": "..."} reads a bank-issued camt.052 / camt.053 / camt.054 message and lists its credits. Nothing is posted.
+- `POST /api/v1/payments/import-iso20022` {"xml": "..."} posts the booked credits. Same rules as the bank webhook: an exact fee match on a pending transaction is revenue; anything else is held for review. Safe to repeat (the bank's entry reference is the id). Credits with no `PRA-` reference, not yet booked, or reversals are listed under `skipped` and not posted.
+- `GET /api/v1/admin/tools/revenue?since=2026-11-12` shows what the ledger recorded from First Hawaiian Bank credits since that date (Hawaii time), plus cash that arrived but is held for review. It reads the ledger; it is not a bank balance, so reconcile it against the statement.
+- This reads ISO 20022 messages; it is not a compliance certification. Ask First Hawaiian Bank which camt messages it issues and how they are delivered.
+- `POST /api/v1/payments/confirm-credit` takes `amount_usd` as an exact decimal (for example `7500.00`).
