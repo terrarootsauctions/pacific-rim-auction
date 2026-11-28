@@ -171,8 +171,7 @@ says was a guess (not the bank's real specification), and any credit that did no
   The 5-8% clamp matches your Stage B fee band and stays as is.
 
 ## 15. Revenue estimate follows the entity structure
-`est_revenue` per lead: unclaimed funds held = 100% (Stage A, not while claims are closed); physical property flagged
-`probate` or `vacant` (what the umbrella gathers) = 100% of assessed value, auctioned by TerraRoots; any other property =
-5% of assessed value through the marketplace (low end of 5-8%). A property is counted once, by one path. Estimates from the
-record's own numbers, not forecasts. To change which flags count as TerraRoots property, edit `TERRAROOTS_FLAGS` in
-`services/lead_engine.py`.
+`est_revenue` per lead: unclaimed funds held = 100% (Stage A, not while claims are closed); every physical property lead,
+whatever its flag, is gathered by the umbrella and auctioned by TerraRoots = 100% of assessed value. A lead is counted by
+its larger path (funds or property). Estimates come from the record's own numbers; they are gross sale value, not forecasts
+of what will close and not net of anything.

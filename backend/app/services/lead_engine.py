@@ -332,21 +332,21 @@ def split_owner_name(owner: Optional[str]) -> Tuple[Optional[str], Optional[str]
 STAGE_B_RATE = 0.05   # low end of the 5-8% marketplace fee band (the platform clamps fees to 5-8%)
 
 
-TERRAROOTS_FLAGS = {"probate", "vacant"}   # physical property the umbrella gathers (estates, abandoned) -> auctioned by TerraRoots
+# Every physical property lead (every flag, and unflagged) is gathered by the umbrella and auctioned by TerraRoots at 100%.
 
 
 def revenue_estimate(lead: dict) -> dict:
     """What a lead could be worth, from the owner's revenue model - an ESTIMATE from the record's own numbers.
       stage_a_funds:    unclaimed money held for the owner - Stage A keeps 100% of proceeds (not while claims are closed).
-      stage_a_property: physical property the umbrella gathers (probate or vacant/abandoned) is auctioned by
-                        TerraRoots, which takes 100% of the sale - estimated at 100% of assessed value.
-      stage_b:          any other property sold through the marketplace - 5% of assessed value (low end of 5-8%).
-    A property earns stage_a_property or stage_b, never both. 'best' is the larger of funds and the property path."""
+      stage_a_property: every physical property lead is gathered by the umbrella and auctioned by TerraRoots, which
+                        takes 100% of the sale - estimated at 100% of assessed value.
+      stage_b:          0 (the marketplace's 5-8% applies to sales made on that marketplace, not to these leads).
+    'best' is the larger of funds and the property value."""
     fl = lead.get("flags") or []
     funds = round(lead.get("amount_owed") or 0, 2) if ("unclaimed_funds" in fl and "claims_expired" not in fl) else 0.0
     value = lead.get("assessed_value") or 0
-    prop_a = round(value, 2) if (TERRAROOTS_FLAGS & set(fl)) else 0.0
-    prop_b = 0.0 if prop_a else round(value * STAGE_B_RATE, 2)
+    prop_a = round(value, 2)
+    prop_b = 0.0   # kept for the report shape; no property is estimated at the marketplace rate any more
     best = max(funds, prop_a, prop_b)
     basis = "none" if best == 0 else ("stage_a_funds" if best == funds else ("stage_a_property" if best == prop_a else "stage_b"))
     return {"stage_a_funds": funds, "stage_a_property": prop_a, "stage_b": prop_b, "best": best, "basis": basis}
