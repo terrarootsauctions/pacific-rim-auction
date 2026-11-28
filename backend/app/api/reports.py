@@ -7,6 +7,7 @@ not in Python. Admin and compliance officers only.
   GET /reports/assets-by-dormancy-decade   count and value by the decade the asset went dormant (1840s to now)
   GET /reports/claims-by-status     claim intakes per status and country
   GET /reports/commission           closed sales, gross sales and platform commission per currency
+  GET /reports/go-live              what is blocking revenue right now, with the exact next call for each
   GET /reports/revenue-pipeline     uncollected winners + where every unclaimed property sits on the way to a sale
 
 Money is stored in minor units (cents). Commission = winning bid x the
@@ -24,6 +25,7 @@ from app.core.deps import get_current_user
 from app.models.asset import Asset
 from app.models.claim_intake import ClaimIntake
 from app.models.enums import AssetStatus, UserRole
+from app.models.jurisdiction_node import JurisdictionNode, NodeStatus
 from app.models.listing import Listing
 from app.models.transaction import Transaction, TransactionStatus
 from app.models.user import User
@@ -183,3 +185,34 @@ def revenue_pipeline(db: Session = Depends(get_db), _: User = Depends(require_re
                         "estimated_fee_usd_at_standard_rate": round(value * 0.05, 2)}
     return {"winners": winners, "unclaimed_property_funnel": funnel,
             "notes": "Fee estimates use 5% on the records' own estimated values; they are not forecasts of what will close."}
+
+
+@router.get("/go-live")
+def go_live(db: Session = Depends(get_db), _: User = Depends(require_reviewer)) -> dict:
+    """Read-only. Counts what is stuck between 'asset found' and 'money collected', and lists the exact call that
+    moves each blocker. Nothing here changes data; every step is made by a person (or the bulk call) as listed."""
+    a = Asset
+    verified = db.query(func.count(a.id)).filter(a.status == AssetStatus.VERIFIED).scalar() or 0
+    dnh_pending = db.query(func.count(a.id)).filter(a.status == AssetStatus.VERIFIED, a.do_no_harm_cleared == "pending").scalar() or 0
+    dnh_flagged = db.query(func.count(a.id)).filter(a.status == AssetStatus.VERIFIED, a.do_no_harm_cleared == "flagged").scalar() or 0
+    unverified = db.query(func.count(a.id)).filter(a.status.in_([AssetStatus.SOURCED, AssetStatus.UNDER_REVIEW])).scalar() or 0
+    nodes = {_name(st): n for st, n in db.query(JurisdictionNode.status, func.count(JurisdictionNode.id)).group_by(JurisdictionNode.status).all()}
+    active = nodes.get(_name(NodeStatus.ACTIVE), 0)
+    live = db.query(func.count(Listing.id)).filter(Listing.is_live.is_(True)).scalar() or 0
+    closed_winners = db.query(func.count(Listing.id)).filter(Listing.closed_at.isnot(None), Listing.winning_bid_minor.isnot(None)).scalar() or 0
+    steps = []
+    if unverified:
+        steps.append({"blocker": f"{unverified} assets not verified yet", "call": "PATCH /api/v1/assets/{asset_id}/status", "body": {"status": "verified"}})
+    if dnh_pending:
+        steps.append({"blocker": f"{dnh_pending} verified assets waiting on Do No Harm", "call": "POST /api/v1/assets/do-no-harm/bulk", "body": {"reviewed_by": "<your name>"}})
+    if dnh_flagged:
+        steps.append({"blocker": f"{dnh_flagged} assets flagged by Do No Harm - need a person's look", "call": "PATCH /api/v1/assets/{asset_id}/do-no-harm", "body": {"do_no_harm_cleared": "cleared", "reviewed_by": "<your name>"}})
+    if active == 0:
+        steps.append({"blocker": "no country is ACTIVE, so no listing can go live anywhere", "call": "PATCH /api/v1/jurisdiction-nodes/{node_id}/review", "body": {"status": "active", "reviewed_by": "<legal reviewer>"}})
+    if verified and not live:
+        steps.append({"blocker": "no live listing yet", "call": "POST /api/v1/listings (then the daily recheck publishes it)", "body": "asset_id, listing_type, title, price"})
+    if closed_winners:
+        steps.append({"blocker": "closed auctions exist - check money waiting", "call": "GET /api/v1/reports/revenue-pipeline", "body": None})
+    return {"assets": {"unverified": unverified, "verified": verified, "do_no_harm_pending": dnh_pending, "do_no_harm_flagged": dnh_flagged},
+            "jurisdiction_nodes_by_status": nodes, "active_countries": active, "live_listings": live,
+            "closed_auctions_with_winner": closed_winners, "next_steps": steps or [{"blocker": "none found", "call": None, "body": None}]}
