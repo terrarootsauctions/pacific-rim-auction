@@ -5,7 +5,7 @@ Open `GET /api/v1/reports/go-live` any time: it lists what is blocking revenue r
 Open `<your Render address ending .onrender.com>/docs` (or your domain once it points at Render). Tap **Authorize**,
 log in with your admin email and password. `GET /healthz` should show `{"status":"ok"}`.
 
-1. YOU  `POST /api/v1/assets/do-no-harm/bulk` body `{"reviewed_by":"Donovan"}` - repeat until `more_remaining` is false.
+1. AUTOMATIC  Do No Harm screens itself every 5 minutes and expels anything not legal (LEADS.md section 17); the bulk call is still there for manual use.
 2. YOU  `PATCH /api/v1/jurisdiction-nodes/{id}/review` - status ACTIVE + reviewer name, per country with completed legal review.
         `GET /api/v1/jurisdiction-nodes/coverage` shows how many are ACTIVE.
 3. Lead search runs by itself (built-in sources). Watch it: `GET /api/v1/leads/sources/status`.

@@ -183,3 +183,11 @@ With `LEAD_SOURCES_JSON` empty, the worker runs two built-in sources (Norfolk an
 ## 18. What is blocking revenue right now
 `GET /reports/go-live` (admin or compliance officer, read-only): counts of assets by stage, jurisdiction nodes by status, live listings and
 closed auctions, plus `next_steps` - each blocker with the exact call and body that clears it. Run it first and follow the list.
+
+## 17. Do No Harm screens itself (no call needed)
+Do No Harm = nothing that is not legal goes forward; what is not legal is expelled. A background screen runs every 5 minutes
+(`AUTO_SCREEN_ENABLED=true`, `AUTO_SCREEN_INTERVAL_SECONDS=300`). Each VERIFIED asset still `pending` is cleared, unless its country's
+node is RESTRICTED / SUSPENDED / check-failed or its claimant fails the sanctions screen: then it is flagged and REJECTED (expelled).
+Every decision is audited (reviewer `auto-screen`, with the reason). Passing does not make anything live: the country's legal-review node
+must be ACTIVE, with the lawful basis and, for real property, the three inspections. `POST /assets/do-no-harm/bulk` and
+`PATCH /assets/{id}/do-no-harm` still work for manual calls.

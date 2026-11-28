@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     #   "flags":"tax_delinquent"}]. Empty = worker idles. See LEADS.md.
     lead_sources_json: str = ""
     lead_loop_enabled: bool = True
+    # Automatic Do No Harm legality screen of verified assets (see services/auto_screen.py)
+    auto_screen_enabled: bool = True
+    auto_screen_interval_seconds: int = 300
     lead_loop_interval_seconds: int = 600
     auction_close_interval_seconds: int = 15
     memory_verify_interval_seconds: int = 3600
