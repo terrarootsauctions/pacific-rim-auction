@@ -1,5 +1,7 @@
 # Go-live checklist (everything here is in main; steps marked YOU need an admin login)
 
+Open `GET /api/v1/reports/go-live` any time: it lists what is blocking revenue right now and the exact call for each.
+
 Open `<your Render address ending .onrender.com>/docs` (or your domain once it points at Render). Tap **Authorize**,
 log in with your admin email and password. `GET /healthz` should show `{"status":"ok"}`.
 

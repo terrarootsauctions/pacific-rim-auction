@@ -179,3 +179,7 @@ of what will close and not net of anything.
 ## 16. Starts on its own
 With `LEAD_SOURCES_JSON` empty, the worker runs two built-in sources (Norfolk and Richmond tax-delinquent tables). Setting
 `LEAD_SOURCES_JSON` replaces them. `GET /leads/sources/status` shows progress and any rejected-row reasons.
+
+## 18. What is blocking revenue right now
+`GET /reports/go-live` (admin or compliance officer, read-only): counts of assets by stage, jurisdiction nodes by status, live listings and
+closed auctions, plus `next_steps` - each blocker with the exact call and body that clears it. Run it first and follow the list.
