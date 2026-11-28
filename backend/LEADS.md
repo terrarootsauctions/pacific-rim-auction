@@ -175,3 +175,7 @@ says was a guess (not the bank's real specification), and any credit that did no
 whatever its flag, is gathered by the umbrella and auctioned by TerraRoots = 100% of assessed value. A lead is counted by
 its larger path (funds or property). Estimates come from the record's own numbers; they are gross sale value, not forecasts
 of what will close and not net of anything.
+
+## 16. Starts on its own
+With `LEAD_SOURCES_JSON` empty, the worker runs two built-in sources (Norfolk and Richmond tax-delinquent tables). Setting
+`LEAD_SOURCES_JSON` replaces them. `GET /leads/sources/status` shows progress and any rejected-row reasons.

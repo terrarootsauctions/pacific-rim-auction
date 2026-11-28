@@ -28,10 +28,19 @@ MAX_PAGES_PER_SOURCE_PER_CYCLE = 50
 SOURCE_TIME_BUDGET_SECONDS = 420
 
 
+# Used when LEAD_SOURCES_JSON is empty, so the worker starts on its own. Setting LEAD_SOURCES_JSON replaces these.
+DEFAULT_SOURCES = [
+    {"name": "norfolk-tax-delinquent", "domain": "data.norfolk.gov", "dataset_id": "7qie-z5gv",
+     "timezone": "America/New_York", "page_size": 2000, "flags": "tax_delinquent"},
+    {"name": "richmond-tax-delinquent", "domain": "data.richmondgov.com", "dataset_id": "83t5-hbac",
+     "timezone": "America/New_York", "page_size": 2000, "flags": "tax_delinquent"},
+]
+
+
 def load_sources(raw: str) -> List[dict]:
     """Parses LEAD_SOURCES_JSON. Bad entries are skipped (and logged), not fatal."""
     if not (raw or "").strip():
-        return []
+        raw = json.dumps(DEFAULT_SOURCES)
     try:
         items = json.loads(raw)
     except ValueError:
