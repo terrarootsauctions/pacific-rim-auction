@@ -169,3 +169,10 @@ says was a guess (not the bank's real specification), and any credit that did no
 * Still required in Render: `FHB_ACCOUNT_NUMBER` (checkout is refused without it) and, to accept bank notifications,
   `FHB_WEBHOOK_SECRET`. Each transaction's fee rate is clamped to 5-8% by the platform's fee code.
   The 5-8% clamp matches your Stage B fee band and stays as is.
+
+## 15. Revenue estimate follows the entity structure
+`est_revenue` per lead: unclaimed funds held = 100% (Stage A, not while claims are closed); physical property flagged
+`probate` or `vacant` (what the umbrella gathers) = 100% of assessed value, auctioned by TerraRoots; any other property =
+5% of assessed value through the marketplace (low end of 5-8%). A property is counted once, by one path. Estimates from the
+record's own numbers, not forecasts. To change which flags count as TerraRoots property, edit `TERRAROOTS_FLAGS` in
+`services/lead_engine.py`.
