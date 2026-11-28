@@ -1,5 +1,5 @@
 """Shared lead saving: used by the leads API and by the continuous follow-the-sun lead worker."""
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
