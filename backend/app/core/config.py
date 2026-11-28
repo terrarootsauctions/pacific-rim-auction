@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     #   "flags":"tax_delinquent"}]. Empty = worker idles. See LEADS.md.
     lead_sources_json: str = ""
     lead_loop_enabled: bool = True
+    # Self-healing of stuck revenue (see services/self_heal.py)
+    self_heal_enabled: bool = True
+    self_heal_interval_seconds: int = 300
     # Automatic Do No Harm legality screen of verified assets (see services/auto_screen.py)
     auto_screen_enabled: bool = True
     auto_screen_interval_seconds: int = 300
