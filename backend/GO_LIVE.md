@@ -70,3 +70,8 @@ Honest gaps flagged, not glossed over: PK and BD have no enacted national data-p
 Middle East/Maghreb (IL JO LB MA TN DZ), post-Soviet/Balkans (UA GE AM AZ KZ UZ BY RS BA ME MK AL MD), Latin America/Caribbean (PA CR GT DO UY PY VE BO SV HN NI HT CU JM TT GY SR), Africa (TZ UG RW ZM ZW BW MU NA MZ MW SN CI CM BJ BF ML GA MG ET).
 Honest gaps kept, not papered over: GT, VE, BO, SV, HN, HT, GY, SR, NA, MZ, CM have no comprehensive national data-protection statute identified — noted as such with the fallback applying, not a fabricated act.
 67 countries remain unprofiled.
+
+## Batch 4 — FINAL: remaining 67 countries (190/190 seeded)
+Small-island states, Caribbean, Pacific, Gulf-adjacent, and conflict/fragile states: AF AD AO AG BS BB BZ BT BN BI KH CV CF TD KM CG CD DJ DM GQ ER SZ FJ GM GD GN GW IR IQ KI KG LA LS LR LY MV MH MR FM MC MN MM NR NP NE PW PG KN LC VC WS SM ST SC SL SB SO SS SD SY TJ TG TO TM TV VU YE.
+All 190 countries now carry a rule_status of "seeded" (none left "unprofiled" — the listing gate no longer blocks any country for lack of a rule set). Conflict/fragile/closed states (AF CF ER GW IR IQ LY MM NE SO SS SD SY TM YE) and several micro-states/islands are marked honestly as having no functioning enforcement or no enacted statute, with the most-protective fallback applying — not a fabricated law.
+Every row stays "seeded," never "verified," until SI reviews it (POST /country-profiles/bulk with source_citation, rule_status=verified). Seeding ≠ legal sign-off.
