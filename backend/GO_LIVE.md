@@ -65,3 +65,8 @@ Remaining unprofiled: 158 countries.
 14 researched non-EU: CL CO PE EC KE GH QA OM BH KW PK BD LK MY.
 Honest gaps flagged, not glossed over: PK and BD have no enacted national data-protection law yet (draft bills only) — noted in-row rather than invented.
 122 countries remain unprofiled.
+
+## Batch 3: 55 more countries (123/190 seeded)
+Middle East/Maghreb (IL JO LB MA TN DZ), post-Soviet/Balkans (UA GE AM AZ KZ UZ BY RS BA ME MK AL MD), Latin America/Caribbean (PA CR GT DO UY PY VE BO SV HN NI HT CU JM TT GY SR), Africa (TZ UG RW ZM ZW BW MU NA MZ MW SN CI CM BJ BF ML GA MG ET).
+Honest gaps kept, not papered over: GT, VE, BO, SV, HN, HT, GY, SR, NA, MZ, CM have no comprehensive national data-protection statute identified — noted as such with the fallback applying, not a fabricated act.
+67 countries remain unprofiled.
