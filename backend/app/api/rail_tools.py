@@ -16,7 +16,7 @@ from app.models.user import User
 from app.core.config import get_settings
 from app.services import sanctions
 from app.services import (
-    account_validation, fhb_rail, iso20022, ledger_consolidation, pipeline_runner, revenue_report, workflow_graph,
+    account_validation, auction_calendar, auction_events_data, fhb_rail, iso20022, ledger_consolidation, pipeline_runner, revenue_report, workflow_graph,
 )
 
 router = APIRouter(prefix="/admin/tools", tags=["admin-tools"])
@@ -82,6 +82,17 @@ def revenue(since: str, until: Optional[str] = None, db: Session = Depends(get_d
     events = [(b.received_at, b.status.value, b.currency, b.amount_minor)
               for b in db.query(BankEvent).filter(BankEvent.received_at >= start).all()]
     return revenue_report.summarize(ledger, events, start, end)
+
+
+@router.get("/auctions")
+def auctions(days: int = 7, admin: User = Depends(require_admin)):
+    """What is open today, in the next 24 hours and in the next `days` days (Hawaii time), from the verified
+    auction calendar, with separate counts per category and region. Read-only. It lists only events that were
+    read from a named source; a missing count is reported as unknown, never zero."""
+    from datetime import datetime, timezone
+    if not 1 <= days <= 120:
+        raise HTTPException(status_code=422, detail="days must be 1 to 120")
+    return auction_calendar.upcoming(auction_events_data.EVENTS, datetime.now(timezone.utc), days)
 
 
 @router.get("/workflow")

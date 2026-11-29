@@ -27,3 +27,8 @@ Details: LEADS.md, ASTRA.md.
 - `GET /api/v1/admin/tools/revenue?since=2026-11-12` shows what the ledger recorded from First Hawaiian Bank credits since that date (Hawaii time), plus cash that arrived but is held for review. It reads the ledger; it is not a bank balance, so reconcile it against the statement.
 - This reads ISO 20022 messages; it is not a compliance certification. Ask First Hawaiian Bank which camt messages it issues and how they are delivered.
 - `POST /api/v1/payments/confirm-credit` takes `amount_usd` as an exact decimal (for example `7500.00`).
+
+## Auction calendar and live lead sources
+
+- `GET /api/v1/admin/tools/auctions?days=7` (admin, read-only) lists what starts today, in the next 24 hours and in the next N days (Hawaii time), with separate counts for properties, vehicles, equipment and other, and for Hawaii, mainland and international. It reads `app/services/auction_events_data.py`: add an event there only after reading it from the source page, and set `verified_on`. An unknown count is shown as unknown, never as zero.
+- The follow-the-sun lead worker now has three built-in sources when `LEAD_SOURCES_JSON` is empty: Norfolk VA and Richmond VA (Eastern time) and Sonoma County CA defaulted taxes (Pacific time). If `LEAD_SOURCES_JSON` is set in Render, it replaces these, so add the Sonoma entry there too. `GET /leads/sources/status` shows each source's progress and rejected-row reasons.

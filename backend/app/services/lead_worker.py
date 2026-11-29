@@ -34,6 +34,12 @@ DEFAULT_SOURCES = [
      "timezone": "America/New_York", "page_size": 2000, "flags": "tax_delinquent"},
     {"name": "richmond-tax-delinquent", "domain": "data.richmondgov.com", "dataset_id": "83t5-hbac",
      "timezone": "America/New_York", "page_size": 2000, "flags": "tax_delinquent"},
+    # Sonoma County, CA defaulted secured taxes (about 9,800 rows, updated 2026-11-24). The table has no owner name,
+    # no separate state column and carries one row per tax year (rows merge by assessment number, largest amount kept).
+    {"name": "sonoma-ca-defaulted-tax", "domain": "data.sonomacounty.ca.gov", "dataset_id": "bp8v-uax7",
+     "timezone": "America/Los_Angeles", "page_size": 2000, "flags": "tax_delinquent",
+     "mapping": {"address": "location_address", "city": "location_city_state", "parcel_id": "assessment_number",
+                 "amount_owed": "defaultamt", "assessed_value": "billednetvalue", "mailing_address": "mailaddress1"}},
 ]
 
 
