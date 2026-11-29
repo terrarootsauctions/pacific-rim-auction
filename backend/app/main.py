@@ -53,6 +53,8 @@ async def lifespan(_app: FastAPI):
         if status:
             log.warning("[bootstrap] %s", status)
         evolution.get_params(db)
+        from app.services import country_profiles
+        log.warning("[country-profiles] seeded %s new", country_profiles.seed_profiles(db))
         for line in principal_decisions.apply_recorded_decisions(db):
             log.warning("[principal-decision] %s", line)
     stop = asyncio.Event()
@@ -116,6 +118,8 @@ app.include_router(outreach.router, prefix=settings.api_v1_prefix)
 app.include_router(leads.router, prefix=settings.api_v1_prefix)
 app.include_router(si.router, prefix=settings.api_v1_prefix)
 app.include_router(jurisdiction_nodes.router, prefix=settings.api_v1_prefix)
+from app.api import country_profiles as _cp  # noqa: E402
+app.include_router(_cp.router, prefix=settings.api_v1_prefix)
 app.include_router(legal_review.router, prefix=settings.api_v1_prefix)
 app.include_router(audit_log.router, prefix=settings.api_v1_prefix)
 app.include_router(memory.router, prefix=settings.api_v1_prefix)

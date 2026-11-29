@@ -11,6 +11,7 @@ from app.models.lawful_basis import LawfulBasis  # noqa: F401
 from app.models.entity_handoff import EntityHandoff  # noqa: F401
 from app.models.transaction import Transaction  # noqa: F401
 from app.models.jurisdiction_node import JurisdictionNode  # noqa: F401
+from app.models.country_legal_profile import CountryLegalProfile  # noqa: F401
 from app.models.audit_log import AuditLog  # noqa: F401
 from app.models.precedent_log import PrecedentLog  # noqa: F401
 from app.models.ledger import BankEvent, LedgerEntry, SettlementDestination  # noqa: F401

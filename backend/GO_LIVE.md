@@ -49,3 +49,6 @@ Lead worker and outreach loops now run every 5 minutes by default.
 ## Processor mandate lines 1-10: adopt / skip
 Adopted: owner-claim stop (POST /admin/listings/{id}/owner-claim; held listings cannot take bids or close/award a winner); seller self-bid block and compliance hold on bids (already live); 3 entities/Hawaii law handled outside code.
 Not adopted: Node packet gate (needs its own DB + SI token); per-country "most protective" and UCC 2-328 checks (no per-country data/models; legal190 has 13 real rule sets, rest generic); related-bidder shill linkage (not modelled); fee band 3-5% (kept 5-8% per owner's 11-28 instruction; change platform_fee_min/max in core/config.py if 3-5% is final).
+
+## Country legal profiles (190)
+Table country_legal_profiles, seeded at startup from app/data/country_profiles.json: 13 countries "seeded" (AU BR CA FR DE IN JP SG ZA CH AE GB US), 177 "unprofiled". Listings are blocked in any country that is "unprofiled" (compliance.jurisdiction_node_cleared). Load a country's real rule set with POST /country-profiles/bulk (rule_status seeded, or verified with source_citation); GET /country-profiles/summary shows counts. No law is auto-filled for the 177.

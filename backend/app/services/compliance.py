@@ -133,6 +133,10 @@ def jurisdiction_node_cleared(db: Session, country_code: str, region_code: str =
     being cleared. Only ACTIVE status (real legal review completed)
     clears it. This is the guardrail that keeps 'build the structure
     ahead of need' from quietly becoming 'approve ahead of review.'"""
+    from app.services.country_profiles import country_rules_ok
+    rules_ok, rules_reason = country_rules_ok(db, country_code)
+    if not rules_ok:
+        return False, rules_reason
     node = get_jurisdiction_node(db, country_code, region_code)
     if not node:
         return False, f"No jurisdiction node found for {country_code}/{region_code or 'national'}."
