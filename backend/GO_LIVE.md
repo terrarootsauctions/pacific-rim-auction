@@ -52,3 +52,10 @@ Not adopted: Node packet gate (needs its own DB + SI token); per-country "most p
 
 ## Country legal profiles (190)
 Table country_legal_profiles, seeded at startup from app/data/country_profiles.json: 13 countries "seeded" (AU BR CA FR DE IN JP SG ZA CH AE GB US), 177 "unprofiled". Listings are blocked in any country that is "unprofiled" (compliance.jurisdiction_node_cleared). Load a country's real rule set with POST /country-profiles/bulk (rule_status seeded, or verified with source_citation); GET /country-profiles/summary shows counts. No law is auto-filled for the 177.
+
+## Batch 1: researched country legal profiles (19 countries)
+Moved from unprofiled to seeded with a cited auction/consumer and data-protection law for each:
+MX, CN, SA, ID, TR, IT, ES, NL, RU, SE, NO, PL, TH, VN, PH, NG, EG, AR, NZ.
+Now 32 of 190 countries seeded (13 original + 19 new). Each has source_citation; status stays "seeded" until SI verifies and marks "verified".
+Data gap found: South Korea is missing from the packet's 190-country list entirely (not just unprofiled) — no row exists for it under any code. Needs SI to confirm the intended code/name and add it; until then South Korea cannot be listed at all, profiled or not.
+Remaining unprofiled: 158 countries.

@@ -12,18 +12,27 @@ _SEED = Path(__file__).resolve().parent.parent / "data" / "country_profiles.json
 
 
 def seed_profiles(db: Session) -> int:
-    """Insert any missing country (never overwrites reviewed rows)."""
-    have = {c for (c,) in db.query(CountryLegalProfile.country_code).all()}
+    """Insert any missing country. For a country already in the table,
+    upgrade unprofiled -> seeded using the researched seed file, but never
+    touch a row a human has already marked 'verified'."""
+    existing = {p.country_code: p for p in db.query(CountryLegalProfile).all()}
     n = 0
     for r in json.loads(_SEED.read_text()):
-        if r["code"] in have:
-            continue
-        db.add(CountryLegalProfile(
-            country_code=r["code"], country_name=r["name"], auction_law=r["auction_law"],
-            data_law=r["data_law"], disclosure=r["disclosure"], cooling_off_days=r["cooling_off_days"],
-            protective_score=r["protective_score"], notes=r["notes"], rule_status=r["rule_status"],
-        ))
-        n += 1
+        p = existing.get(r["code"])
+        if p is None:
+            db.add(CountryLegalProfile(
+                country_code=r["code"], country_name=r["name"], auction_law=r["auction_law"],
+                data_law=r["data_law"], disclosure=r["disclosure"], cooling_off_days=r["cooling_off_days"],
+                protective_score=r["protective_score"], notes=r["notes"], rule_status=r["rule_status"],
+                source_citation=r.get("source_citation"),
+            ))
+            n += 1
+        elif p.rule_status == "unprofiled" and r["rule_status"] == "seeded":
+            p.auction_law, p.data_law = r["auction_law"], r["data_law"]
+            p.disclosure, p.cooling_off_days = r["disclosure"], r["cooling_off_days"]
+            p.protective_score, p.notes = r["protective_score"], r["notes"]
+            p.source_citation, p.rule_status = r.get("source_citation"), "seeded"
+            n += 1
     db.commit()
     return n
 
