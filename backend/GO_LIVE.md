@@ -37,3 +37,7 @@ Details: LEADS.md, ASTRA.md.
 Set OUTREACH_AUTOPUSH_CAMPAIGN_ID (a real Reply.io campaign id) and REPLY_IO_API_KEY in Render to turn it on.
 Optional: OUTREACH_AUTOPUSH_DAILY_CAP (50), _PER_CYCLE (10), _MIN_SCORE (0), _INTERVAL_SECONDS (900).
 Only leads with an email are contacted; opted-out emails and claims-closed leads are skipped.
+
+## Machine lead intake (for the SI / automation)
+Set SI_INTAKE_TOKEN in Render (a long random secret). Then POST /leads/intake with header X-Intake-Token and body
+{"records":[{...}], "mapping": optional, "source": optional}. Max 1000 records per call. Empty token = route closed.

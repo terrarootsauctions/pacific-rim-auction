@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     lead_sources_json: str = ""
     lead_loop_enabled: bool = True
     # Automatic owner outreach to leads that have an email (off until a Reply.io campaign id is set)
+    # Shared secret for machine lead intake (POST /leads/intake, header X-Intake-Token). Empty = route disabled.
+    si_intake_token: str = ""
     outreach_autopush_campaign_id: str = ""
     outreach_autopush_daily_cap: int = 50
     outreach_autopush_per_cycle: int = 10

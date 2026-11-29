@@ -5,7 +5,7 @@ contactable ones to Reply.io outreach (opted-out emails are never sent). See LEA
 """
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from app.core.deps import get_current_user
 from app.models.enums import UserRole
 from app.models.property_lead import LEAD_STATUSES, LeadSourceCursor, PropertyLead
 from app.models.user import User
-from app.services import lead_engine, outreach, outreach_events, public_sources
+from app.services import intake_auth, lead_engine, outreach, outreach_events, public_sources
 from app.services.lead_ingest import _to_dict, ingest_rows
 from app.services.outreach import OutreachCampaignType
 
@@ -60,6 +60,28 @@ class ImportOpenData(BaseModel):
 @router.post("/import")
 def import_records(body: ImportRecords, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     return _ingest(db, body.records, body.mapping, body.source)
+
+
+class IntakeRecords(BaseModel):
+    records: List[dict]
+    mapping: Optional[Dict[str, str]] = None
+    source: Optional[str] = None
+
+
+@router.post("/intake")
+def machine_intake(body: IntakeRecords, db: Session = Depends(get_db),
+                   x_intake_token: Optional[str] = Header(None)):
+    """For automation (the SI) to post leads with no login. Needs header X-Intake-Token equal to the
+    SI_INTAKE_TOKEN set in Render; with no token set, this route is closed. Same cleaning, de-duplication and
+    scoring as /leads/import. Max 1000 records per call. It only adds leads; it cannot read, send or change anything else."""
+    from app.core.config import get_settings
+    if not get_settings().si_intake_token:
+        raise HTTPException(status_code=503, detail="Machine intake is not enabled (SI_INTAKE_TOKEN not set)")
+    if not intake_auth.token_ok(x_intake_token, get_settings().si_intake_token):
+        raise HTTPException(status_code=401, detail="Invalid intake token")
+    if len(body.records) > 1000:
+        raise HTTPException(status_code=422, detail="Max 1000 records per call")
+    return _ingest(db, body.records, body.mapping, body.source or "si-intake")
 
 
 @router.post("/import-csv")
