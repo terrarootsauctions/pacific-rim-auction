@@ -31,7 +31,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
-    admin, assets, audit_log, auth, bids, claims, crystal, entities, jurisdiction_nodes, lawful_basis, listings, memory,
+    admin, assets, audit_log, auth, bids, claims, clay, crystal, entities, jurisdiction_nodes, lawful_basis, listings, memory,
     governance, leads, legal_review, outreach, payments, rail_tools, reports, si, users, ws,
 )
 from app.core.config import get_settings
@@ -125,6 +125,7 @@ app.include_router(audit_log.router, prefix=settings.api_v1_prefix)
 app.include_router(memory.router, prefix=settings.api_v1_prefix)
 app.include_router(ws.router)
 app.include_router(crystal.router)
+app.include_router(clay.router, prefix=settings.api_v1_prefix)
 
 
 @app.get("/")

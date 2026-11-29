@@ -122,6 +122,12 @@ class Settings(BaseSettings):
     # webhooks). Long and random. Unset = the webhook receiver refuses everything.
     reply_io_webhook_secret: str = ""
 
+    # Clay (clay.com) enrichment integration: outbound push of sourced leads for
+    # skip-tracing/contact enrichment, and the inbound webhook Clay calls back with results.
+    clay_webhook_secret: str = ""
+    clay_outbound_webhook_url: str = ""
+    clay_api_key: str = ""
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     @model_validator(mode="after")
