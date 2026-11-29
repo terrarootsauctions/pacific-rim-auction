@@ -18,7 +18,7 @@ from app.models.enums import UserRole
 from app.models.listing import Listing
 from app.models.transaction import Transaction, TransactionStatus
 from app.models.user import User
-from app.services import payments
+from app.services import heartbeat, payments
 from app.services.audit import record_audit_event
 from app.services.fees import calculate_fee_minor_from_bps
 
@@ -76,9 +76,11 @@ async def heal_loop(stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
             res = await asyncio.to_thread(_cycle)
+            heartbeat.beat("self_heal", interval, res)
             if res.get("payments_started") or res.get("needs_review_resolved"):
                 log.info("self-heal: %s", res)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            heartbeat.beat("self_heal", interval, error=repr(exc))
             log.exception("self-heal cycle failed; will retry")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)

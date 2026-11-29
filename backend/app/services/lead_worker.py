@@ -20,7 +20,7 @@ from typing import List, Optional
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.models.property_lead import LeadSourceCursor
-from app.services import follow_the_sun, lead_ingest, public_sources
+from app.services import follow_the_sun, heartbeat, lead_ingest, public_sources
 
 log = logging.getLogger("pacific_rim.leads")
 
@@ -137,9 +137,11 @@ async def lead_loop(stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
             done = await asyncio.to_thread(_cycle_sync)
+            heartbeat.beat("lead_worker", interval, f"{len(done)} source pass(es)")
             if done:
                 log.info("lead worker pass: %s", done)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            heartbeat.beat("lead_worker", interval, error=repr(exc))
             log.exception("lead worker cycle failed; will retry")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)

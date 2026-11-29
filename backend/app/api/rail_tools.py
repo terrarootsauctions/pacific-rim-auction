@@ -84,6 +84,15 @@ def revenue(since: str, until: Optional[str] = None, db: Session = Depends(get_d
     return revenue_report.summarize(ledger, events, start, end)
 
 
+@router.get("/loops")
+def loops(admin: User = Depends(require_admin)):
+    """Heartbeat of every background loop in this running instance: last run time, cycles done, last result/error,
+    and whether it is overdue. Resets on restart. A loop missing from the list has not completed a cycle yet
+    (or is switched off by its setting)."""
+    from app.services import heartbeat
+    return {"loops": heartbeat.snapshot()}
+
+
 @router.get("/auctions")
 def auctions(days: int = 7, admin: User = Depends(require_admin)):
     """What is open today, in the next 24 hours and in the next `days` days (Hawaii time), from the verified

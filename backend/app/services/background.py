@@ -9,7 +9,7 @@ from datetime import datetime
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
-from app.services import auction_engine, memory_lock, publisher
+from app.services import auction_engine, heartbeat, memory_lock, publisher
 from app.services.realtime import manager
 
 log = logging.getLogger("pacific_rim.background")
@@ -30,11 +30,13 @@ async def close_loop(stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
             events = await asyncio.to_thread(_close_due_sync)
+            heartbeat.beat("auction_close", interval, f"{len(events)} closed")
             for e in events:
                 lid = e.get("listing_id")
                 if lid:
                     await manager.broadcast(lid, e)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            heartbeat.beat("auction_close", interval, error=repr(exc))
             log.exception("auction close cycle failed; will retry")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)

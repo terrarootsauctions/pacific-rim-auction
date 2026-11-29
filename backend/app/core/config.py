@@ -53,14 +53,14 @@ class Settings(BaseSettings):
     outreach_autopush_daily_cap: int = 50
     outreach_autopush_per_cycle: int = 10
     outreach_autopush_min_score: int = 0
-    outreach_autopush_interval_seconds: int = 900
+    outreach_autopush_interval_seconds: int = 300
     # Self-healing of stuck revenue (see services/self_heal.py)
     self_heal_enabled: bool = True
     self_heal_interval_seconds: int = 300
     # Automatic Do No Harm legality screen of verified assets (see services/auto_screen.py)
     auto_screen_enabled: bool = True
     auto_screen_interval_seconds: int = 300
-    lead_loop_interval_seconds: int = 600
+    lead_loop_interval_seconds: int = 300
     auction_close_interval_seconds: int = 15
     memory_verify_interval_seconds: int = 3600
     gate_recheck_interval_seconds: int = 86400  # daily pass over listings still waiting on the gate

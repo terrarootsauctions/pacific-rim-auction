@@ -41,3 +41,7 @@ Only leads with an email are contacted; opted-out emails and claims-closed leads
 ## Machine lead intake (for the SI / automation)
 Set SI_INTAKE_TOKEN in Render (a long random secret). Then POST /leads/intake with header X-Intake-Token and body
 {"records":[{...}], "mapping": optional, "source": optional}. Max 1000 records per call. Empty token = route closed.
+
+## Loop heartbeat
+GET /admin/tools/loops (admin) shows each background loop's last run, cycles, last result/error and overdue flag.
+Lead worker and outreach loops now run every 5 minutes by default.

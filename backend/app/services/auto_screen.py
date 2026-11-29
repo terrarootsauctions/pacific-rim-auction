@@ -19,7 +19,7 @@ from app.models.asset import Asset
 from app.models.enums import AssetStatus, UserRole
 from app.models.jurisdiction_node import NodeStatus
 from app.models.user import User
-from app.services import compliance, sanctions
+from app.services import compliance, heartbeat, sanctions
 from app.services.audit import record_audit_event
 
 log = logging.getLogger("pacific_rim.autoscreen")
@@ -69,9 +69,11 @@ async def screen_loop(stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
             res = await asyncio.to_thread(_cycle)
+            heartbeat.beat("auto_screen", interval, res)
             if res.get("screened"):
                 log.info("auto-screen: %s", res)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            heartbeat.beat("auto_screen", interval, error=repr(exc))
             log.exception("auto-screen cycle failed; will retry")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)

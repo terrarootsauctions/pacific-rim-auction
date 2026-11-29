@@ -50,13 +50,16 @@ def _cycle_sync() -> dict:
 
 async def autopush_loop(stop: asyncio.Event) -> None:
     from app.core.config import get_settings
+    from app.services import heartbeat
     interval = max(300, get_settings().outreach_autopush_interval_seconds)
     while not stop.is_set():
         try:
             done = await asyncio.to_thread(_cycle_sync)
+            heartbeat.beat("outreach_autopush", interval, done or "nothing to send")
             if done:
                 log.info("outreach autopush: %s", done)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            heartbeat.beat("outreach_autopush", interval, error=repr(exc))
             log.exception("outreach autopush cycle failed; will retry")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
