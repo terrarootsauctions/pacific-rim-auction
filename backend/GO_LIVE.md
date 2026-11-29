@@ -45,3 +45,7 @@ Set SI_INTAKE_TOKEN in Render (a long random secret). Then POST /leads/intake wi
 ## Loop heartbeat
 GET /admin/tools/loops (admin) shows each background loop's last run, cycles, last result/error and overdue flag.
 Lead worker and outreach loops now run every 5 minutes by default.
+
+## Processor mandate lines 1-10: adopt / skip
+Adopted: owner-claim stop (POST /admin/listings/{id}/owner-claim; held listings cannot take bids or close/award a winner); seller self-bid block and compliance hold on bids (already live); 3 entities/Hawaii law handled outside code.
+Not adopted: Node packet gate (needs its own DB + SI token); per-country "most protective" and UCC 2-328 checks (no per-country data/models; legal190 has 13 real rule sets, rest generic); related-bidder shill linkage (not modelled); fee band 3-5% (kept 5-8% per owner's 11-28 instruction; change platform_fee_min/max in core/config.py if 3-5% is final).

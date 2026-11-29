@@ -248,6 +248,10 @@ def close_due_auctions(db: Session, now: Optional[datetime] = None) -> List[Dict
         if listing is None or listing.closed_at is not None:
             db.rollback()
             continue
+        if listing.compliance_hold:
+            # Owner claim / legal hold: no hammer, no winner, until released.
+            db.rollback()
+            continue
         events = close_listing(db, listing, now)
         db.commit()
         for e in events:

@@ -238,6 +238,36 @@ def set_compliance_hold(
     return {"listing_id": listing.id, "compliance_hold": listing.compliance_hold}
 
 
+class OwnerClaimRequest(BaseModel):
+    note: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/listings/{listing_id}/owner-claim")
+def owner_claim_stop(
+    listing_id: str,
+    body: OwnerClaimRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Unclaimed-property stop: owner claimed before hammer. Blocks bids and
+    closing until an admin lifts the hold. Refuses once already closed."""
+    listing = db.query(Listing).filter(Listing.id == listing_id).first()
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    if listing.closed_at is not None:
+        raise HTTPException(status_code=409, detail="Already closed; handle as post-sale reversal")
+    before = f"compliance_hold={listing.compliance_hold}"
+    listing.compliance_hold = True
+    listing.compliance_hold_reason = "OWNER_CLAIM: " + body.note
+    db.commit()
+    record_audit_event(
+        db, actor_user_id=admin.id, actor_role=admin.role.value,
+        entity_type="listing", entity_id=listing.id, action="owner_claim_stop",
+        before_state=before, after_state="compliance_hold=True", notes=body.note,
+    )
+    return {"listing_id": listing.id, "compliance_hold": True, "reason": listing.compliance_hold_reason}
+
+
 # --------------------------------------------------------------------------
 # Autonomous Algorithm Evolution: bounded, evidence-gated, fully recorded.
 # --------------------------------------------------------------------------
