@@ -36,7 +36,7 @@ from app.api import (
 )
 from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
-from app.services import auto_screen, background, self_heal, bootstrap, evolution, lead_worker, memory_lock, principal_decisions, sanctions
+from app.services import auto_screen, background, self_heal, bootstrap, evolution, lead_worker, outreach_autopush, memory_lock, principal_decisions, sanctions
 
 settings = get_settings()
 log = logging.getLogger("pacific_rim")
@@ -65,6 +65,8 @@ async def lifespan(_app: FastAPI):
         ]
         if settings.lead_loop_enabled:
             tasks.append(asyncio.create_task(lead_worker.lead_loop(stop)))
+        if settings.outreach_autopush_campaign_id:
+            tasks.append(asyncio.create_task(outreach_autopush.autopush_loop(stop)))
         if settings.self_heal_enabled:
             tasks.append(asyncio.create_task(self_heal.heal_loop(stop)))
         if settings.auto_screen_enabled:

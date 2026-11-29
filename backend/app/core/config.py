@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     #   "flags":"tax_delinquent"}]. Empty = worker idles. See LEADS.md.
     lead_sources_json: str = ""
     lead_loop_enabled: bool = True
+    # Automatic owner outreach to leads that have an email (off until a Reply.io campaign id is set)
+    outreach_autopush_campaign_id: str = ""
+    outreach_autopush_daily_cap: int = 50
+    outreach_autopush_per_cycle: int = 10
+    outreach_autopush_min_score: int = 0
+    outreach_autopush_interval_seconds: int = 900
     # Self-healing of stuck revenue (see services/self_heal.py)
     self_heal_enabled: bool = True
     self_heal_interval_seconds: int = 300
