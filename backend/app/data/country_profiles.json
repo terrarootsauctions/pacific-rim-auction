@@ -2,13 +2,14 @@
  {
   "code": "AF",
   "name": "Afghanistan",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code (pre-2021) \u2014 no functioning consumer-protection enforcement under current authorities",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. civil code only; no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "civil code only; no functioning enforcement"
  },
  {
   "code": "AL",
@@ -37,35 +38,38 @@
  {
   "code": "AD",
   "name": "Andorra",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Andorra + consumer protection law",
+  "data_law": "Qualified Law 29/2021 on Personal Data Protection",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Qualified Law 29/2021",
+  "rule_status": "seeded",
+  "source_citation": "Qualified Law 29/2021"
  },
  {
   "code": "AO",
   "name": "Angola",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Angola + consumer protection law",
+  "data_law": "Lei de Prote\u00e7\u00e3o de Dados Pessoais, Lei 22/11 (2011)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Lei 22/11 (2011)",
+  "rule_status": "seeded",
+  "source_citation": "Lei 22/11 (2011)"
  },
  {
   "code": "AG",
   "name": "Antigua and Barbuda",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection law",
+  "data_law": "Data Protection Act, 2013",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection Act 2013",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection Act 2013"
  },
  {
   "code": "AR",
@@ -129,13 +133,14 @@
  {
   "code": "BS",
   "name": "Bahamas",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + Consumer Protection Act",
+  "data_law": "Data Protection (Privacy of Personal Information) Act, 2003",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection Act 2003",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection Act 2003"
  },
  {
   "code": "BH",
@@ -164,13 +169,14 @@
  {
   "code": "BB",
   "name": "Barbados",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection law",
+  "data_law": "Data Protection Act, 2019-29",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection Act 2019-29",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection Act 2019-29"
  },
  {
   "code": "BY",
@@ -199,13 +205,14 @@
  {
   "code": "BZ",
   "name": "Belize",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + Consumer Protection Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "BJ",
@@ -222,13 +229,14 @@
  {
   "code": "BT",
   "name": "Bhutan",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil and Criminal Procedure Code of Bhutan",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "BO",
@@ -280,13 +288,14 @@
  {
   "code": "BN",
   "name": "Brunei",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Contracts Act + consumer protection regs",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "BG",
@@ -315,24 +324,26 @@
  {
   "code": "BI",
   "name": "Burundi",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Burundi",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "KH",
   "name": "Cambodia",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code + Law on Consumer Protection (2019)",
+  "data_law": "No enacted data-protection law as of 2026 (draft bill only); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law on Consumer Protection 2019; data-protection law still draft",
+  "rule_status": "seeded",
+  "source_citation": "Law on Consumer Protection 2019; data-protection law still draft"
  },
  {
   "code": "CM",
@@ -360,35 +371,38 @@
  {
   "code": "CV",
   "name": "Cabo Verde",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Cabo Verde + consumer protection law",
+  "data_law": "Lei da Protec\u00e7\u00e3o de Dados Pessoais, Lei 133/V/2001",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Lei 133/V/2001",
+  "rule_status": "seeded",
+  "source_citation": "Lei 133/V/2001"
  },
  {
   "code": "CF",
   "name": "Central African Republic",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 fragile-state enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. fragile-state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "fragile-state, no functioning enforcement"
  },
  {
   "code": "TD",
   "name": "Chad",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Chad",
+  "data_law": "Loi sur la Protection des Donn\u00e9es \u00e0 Caract\u00e8re Personnel (2015)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Loi 2015 (data protection)",
+  "rule_status": "seeded",
+  "source_citation": "Loi 2015 (data protection)"
  },
  {
   "code": "CL",
@@ -429,35 +443,38 @@
  {
   "code": "KM",
   "name": "Comoros",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Comoros",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "CG",
   "name": "Congo",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Congo (Rep.)",
+  "data_law": "Law No. 29-2019 on the protection of personal data",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law 29-2019",
+  "rule_status": "seeded",
+  "source_citation": "Law 29-2019"
  },
  {
   "code": "CD",
   "name": "Congo Democratic Republic",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 fragile-state enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. fragile-state, no comprehensive national law enacted",
+  "rule_status": "seeded",
+  "source_citation": "fragile-state, no comprehensive national law enacted"
  },
  {
   "code": "CR",
@@ -546,24 +563,26 @@
  {
   "code": "DJ",
   "name": "Djibouti",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Djibouti",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "DM",
   "name": "Dominica",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "DO",
@@ -616,24 +635,26 @@
  {
   "code": "GQ",
   "name": "Equatorial Guinea",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Equatorial Guinea",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "ER",
   "name": "Eritrea",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 closed-state enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. closed state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "closed state, no functioning enforcement"
  },
  {
   "code": "EE",
@@ -650,13 +671,14 @@
  {
   "code": "SZ",
   "name": "Eswatini",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection regs",
+  "data_law": "Data Protection Act, 2022",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection Act 2022",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection Act 2022"
  },
  {
   "code": "ET",
@@ -673,13 +695,14 @@
  {
   "code": "FJ",
   "name": "Fiji",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + Fijian Competition and Consumer Commission Act",
+  "data_law": "No enacted data-protection law as of 2026 (draft bill only); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Online Safety Act covers only part; standalone data law still draft",
+  "rule_status": "seeded",
+  "source_citation": "Online Safety Act covers only part; standalone data law still draft"
  },
  {
   "code": "FI",
@@ -719,13 +742,14 @@
  {
   "code": "GM",
   "name": "Gambia",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection regs",
+  "data_law": "Data Protection and Privacy Act, 2023",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection and Privacy Act 2023",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection and Privacy Act 2023"
  },
  {
   "code": "GE",
@@ -777,13 +801,14 @@
  {
   "code": "GD",
   "name": "Grenada",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "GT",
@@ -800,24 +825,26 @@
  {
   "code": "GN",
   "name": "Guinea",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Guinea",
+  "data_law": "Law L/2016 on Cybersecurity and Personal Data Protection",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law L/2016",
+  "rule_status": "seeded",
+  "source_citation": "Law L/2016"
  },
  {
   "code": "GW",
   "name": "Guinea-Bissau",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 fragile-state enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. fragile-state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "fragile-state, no functioning enforcement"
  },
  {
   "code": "GY",
@@ -905,24 +932,26 @@
  {
   "code": "IR",
   "name": "Iran",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code + Islamic Penal Code consumer provisions \u2014 sanctions jurisdiction",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive data-protection statute identified; sanctions exposure applies",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive data-protection statute identified; sanctions exposure applies"
  },
  {
   "code": "IQ",
   "name": "Iraq",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 fragile-state enforcement",
+  "data_law": "No enacted data-protection law as of 2026 (draft bill only); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. data-protection bill drafted, not enacted",
+  "rule_status": "seeded",
+  "source_citation": "data-protection bill drafted, not enacted"
  },
  {
   "code": "IE",
@@ -1022,13 +1051,14 @@
  {
   "code": "KI",
   "name": "Kiribati",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "KW",
@@ -1045,24 +1075,26 @@
  {
   "code": "KG",
   "name": "Kyrgyzstan",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Kyrgyzstan",
+  "data_law": "Law on Personal Information (2008, amended 2021)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law on Personal Information (2008)",
+  "rule_status": "seeded",
+  "source_citation": "Law on Personal Information (2008)"
  },
  {
   "code": "LA",
   "name": "Laos",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Laos",
+  "data_law": "Law on Protection of Personal Data (2024)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law on Protection of Personal Data 2024",
+  "rule_status": "seeded",
+  "source_citation": "Law on Protection of Personal Data 2024"
  },
  {
   "code": "LV",
@@ -1091,35 +1123,38 @@
  {
   "code": "LS",
   "name": "Lesotho",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection regs",
+  "data_law": "Data Protection Act, 2012",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection Act 2012",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection Act 2012"
  },
  {
   "code": "LR",
   "name": "Liberia",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Liberia",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "LY",
   "name": "Libya",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 conflict-state enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. conflict state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "conflict state, no functioning enforcement"
  },
  {
   "code": "LI",
@@ -1196,13 +1231,14 @@
  {
   "code": "MV",
   "name": "Maldives",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Maldives",
+  "data_law": "No enacted data-protection law as of 2026 (draft bill only); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. data-protection bill drafted, not enacted",
+  "rule_status": "seeded",
+  "source_citation": "data-protection bill drafted, not enacted"
  },
  {
   "code": "ML",
@@ -1231,24 +1267,26 @@
  {
   "code": "MH",
   "name": "Marshall Islands",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "MR",
   "name": "Mauritania",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Mauritania",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "MU",
@@ -1277,13 +1315,14 @@
  {
   "code": "FM",
   "name": "Micronesia",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "MD",
@@ -1300,24 +1339,26 @@
  {
   "code": "MC",
   "name": "Monaco",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Monaco + consumer protection law",
+  "data_law": "Law No. 1.565 (2024), updating Act No. 1.165 of 1993 on personal data",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law 1.565 (2024)",
+  "rule_status": "seeded",
+  "source_citation": "Law 1.565 (2024)"
  },
  {
   "code": "MN",
   "name": "Mongolia",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Mongolia",
+  "data_law": "Law on Personal Data Protection (2021)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law on Personal Data Protection 2021",
+  "rule_status": "seeded",
+  "source_citation": "Law on Personal Data Protection 2021"
  },
  {
   "code": "ME",
@@ -1358,13 +1399,14 @@
  {
   "code": "MM",
   "name": "Myanmar",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 martial-law enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. post-coup state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "post-coup state, no functioning enforcement"
  },
  {
   "code": "NA",
@@ -1381,24 +1423,26 @@
  {
   "code": "NR",
   "name": "Nauru",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "NP",
   "name": "Nepal",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code (Muluki Ains) + consumer protection law",
+  "data_law": "National Privacy Act, 2018 (2075 BS)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. National Privacy Act 2018",
+  "rule_status": "seeded",
+  "source_citation": "National Privacy Act 2018"
  },
  {
   "code": "NL",
@@ -1439,13 +1483,14 @@
  {
   "code": "NE",
   "name": "Niger",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 fragile-state enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. post-coup state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "post-coup state, no functioning enforcement"
  },
  {
   "code": "NG",
@@ -1510,13 +1555,14 @@
  {
   "code": "PW",
   "name": "Palau",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "PA",
@@ -1533,13 +1579,14 @@
  {
   "code": "PG",
   "name": "Papua New Guinea",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + ITU consumer-protection framework",
+  "data_law": "No enacted data-protection law as of 2026 (draft bill only); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Digital Government and Data Protection Act still in draft (2026)",
+  "rule_status": "seeded",
+  "source_citation": "Digital Government and Data Protection Act still in draft (2026)"
  },
  {
   "code": "PY",
@@ -1652,68 +1699,74 @@
  {
   "code": "KN",
   "name": "Saint Kitts and Nevis",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "LC",
   "name": "Saint Lucia",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection regs",
+  "data_law": "Data Protection Act, 2011",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection Act 2011",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection Act 2011"
  },
  {
   "code": "VC",
   "name": "Saint Vincent and the Grenadines",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "WS",
   "name": "Samoa",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "SM",
   "name": "San Marino",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of San Marino + consumer protection law",
+  "data_law": "Law No. 171 of 2004, Protection of Personal Data",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law 171/2004",
+  "rule_status": "seeded",
+  "source_citation": "Law 171/2004"
  },
  {
   "code": "ST",
   "name": "Sao Tome and Principe",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Sao Tome and Principe",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "SA",
@@ -1754,24 +1807,26 @@
  {
   "code": "SC",
   "name": "Seychelles",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection regs",
+  "data_law": "Data Protection Act, 2003 (as amended)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection Act 2003",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection Act 2003"
  },
  {
   "code": "SL",
   "name": "Sierra Leone",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection regs",
+  "data_law": "No enacted data-protection law as of 2026 (draft bill only); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Cybersecurity and Crime Act 2021 covers only part; no standalone data-protection act",
+  "rule_status": "seeded",
+  "source_citation": "Cybersecurity and Crime Act 2021 covers only part; no standalone data-protection act"
  },
  {
   "code": "SG",
@@ -1811,24 +1866,26 @@
  {
   "code": "SB",
   "name": "Solomon Islands",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "SO",
   "name": "Somalia",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 no functioning national enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. conflict state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "conflict state, no functioning enforcement"
  },
  {
   "code": "ZA",
@@ -1844,13 +1901,14 @@
  {
   "code": "SS",
   "name": "South Sudan",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 no functioning national enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. conflict state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "conflict state, no functioning enforcement"
  },
  {
   "code": "ES",
@@ -1879,13 +1937,14 @@
  {
   "code": "SD",
   "name": "Sudan",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 no functioning national enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. conflict state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "conflict state, no functioning enforcement"
  },
  {
   "code": "SR",
@@ -1925,24 +1984,26 @@
  {
   "code": "SY",
   "name": "Syria",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 no functioning national enforcement, sanctions jurisdiction",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. conflict state, sanctions exposure, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "conflict state, sanctions exposure, no functioning enforcement"
  },
  {
   "code": "TJ",
   "name": "Tajikistan",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Tajikistan",
+  "data_law": "Law on Personal Data (2018)",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law on Personal Data 2018",
+  "rule_status": "seeded",
+  "source_citation": "Law on Personal Data 2018"
  },
  {
   "code": "TZ",
@@ -1971,24 +2032,26 @@
  {
   "code": "TG",
   "name": "Togo",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code of Togo + consumer protection law",
+  "data_law": "Law No. 2019-014 on the protection of personal data",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Law 2019-014",
+  "rule_status": "seeded",
+  "source_citation": "Law 2019-014"
  },
  {
   "code": "TO",
   "name": "Tonga",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "TT",
@@ -2029,24 +2092,26 @@
  {
   "code": "TM",
   "name": "Turkmenistan",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 closed-state enforcement",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. closed state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "closed state, no functioning enforcement"
  },
  {
   "code": "TV",
   "name": "Tuvalu",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act",
+  "data_law": "No comprehensive national data-protection statute identified as of 2026; most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. no comprehensive act identified",
+  "rule_status": "seeded",
+  "source_citation": "no comprehensive act identified"
  },
  {
   "code": "UG",
@@ -2132,13 +2197,14 @@
  {
   "code": "VU",
   "name": "Vanuatu",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Sale of Goods Act + consumer protection regs",
+  "data_law": "No enacted data-protection law as of 2026 (draft bill only); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. Data Protection and Privacy Act still a bill (2024 draft), not enacted",
+  "rule_status": "seeded",
+  "source_citation": "Data Protection and Privacy Act still a bill (2024 draft), not enacted"
  },
  {
   "code": "VE",
@@ -2167,13 +2233,14 @@
  {
   "code": "YE",
   "name": "Yemen",
-  "auction_law": "Civil Code / Sale of Goods - Local",
-  "data_law": "Local Data Protection - Most Protective Fallback",
+  "auction_law": "Civil Code \u2014 no functioning national enforcement, conflict state",
+  "data_law": "No functioning national consumer/data-protection enforcement identified (conflict/fragile state); most-protective fallback applies pending SI verification.",
   "disclosure": "HIGH",
   "cooling_off_days": 14,
   "protective_score": 85,
-  "notes": "Fallback: Apply most protective rule. If local law requires disclosure and another forbids it, PAUSE and escalate to SI.",
-  "rule_status": "unprofiled"
+  "notes": "Researched rule set, pending SI verification. conflict state, no functioning enforcement",
+  "rule_status": "seeded",
+  "source_citation": "conflict state, no functioning enforcement"
  },
  {
   "code": "ZM",
