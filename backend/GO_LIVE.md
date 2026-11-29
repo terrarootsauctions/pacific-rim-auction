@@ -75,3 +75,8 @@ Honest gaps kept, not papered over: GT, VE, BO, SV, HN, HT, GY, SR, NA, MZ, CM h
 Small-island states, Caribbean, Pacific, Gulf-adjacent, and conflict/fragile states: AF AD AO AG BS BB BZ BT BN BI KH CV CF TD KM CG CD DJ DM GQ ER SZ FJ GM GD GN GW IR IQ KI KG LA LS LR LY MV MH MR FM MC MN MM NR NP NE PW PG KN LC VC WS SM ST SC SL SB SO SS SD SY TJ TG TO TM TV VU YE.
 All 190 countries now carry a rule_status of "seeded" (none left "unprofiled" — the listing gate no longer blocks any country for lack of a rule set). Conflict/fragile/closed states (AF CF ER GW IR IQ LY MM NE SO SS SD SY TM YE) and several micro-states/islands are marked honestly as having no functioning enforcement or no enacted statute, with the most-protective fallback applying — not a fabricated law.
 Every row stays "seeded," never "verified," until SI reviews it (POST /country-profiles/bulk with source_citation, rule_status=verified). Seeding ≠ legal sign-off.
+
+## Clay (clay.com) integration
+Outbound: POST /clay/push sends sourced leads (status "new") to the Clay incoming-webhook URL (CLAY_OUTBOUND_WEBHOOK_URL) for enrichment; marks them "pushed_to_clay".
+Inbound: POST /clay/webhooks/result/{secret} receives Clay's enriched rows back and runs them through the same lead_ingest pipeline as every other source (column aliasing, scoring, dedupe). Secret compared constant-time; wrong secret = 404, same pattern as the Reply.io webhook.
+Needs from SI/you: CLAY_WEBHOOK_SECRET, CLAY_OUTBOUND_WEBHOOK_URL (and CLAY_API_KEY if a direct API call is added later) set as Render env vars; then call /clay/push to start enrichment.
