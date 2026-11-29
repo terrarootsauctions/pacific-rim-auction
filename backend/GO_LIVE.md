@@ -59,3 +59,9 @@ MX, CN, SA, ID, TR, IT, ES, NL, RU, SE, NO, PL, TH, VN, PH, NG, EG, AR, NZ.
 Now 32 of 190 countries seeded (13 original + 19 new). Each has source_citation; status stays "seeded" until SI verifies and marks "verified".
 Data gap found: South Korea is missing from the packet's 190-country list entirely (not just unprofiled) — no row exists for it under any code. Needs SI to confirm the intended code/name and add it; until then South Korea cannot be listed at all, profiled or not.
 Remaining unprofiled: 158 countries.
+
+## Batch 2: 36 more countries (68/190 seeded)
+22 EU/EEA states on the common EU baseline (GDPR 2016/679 + Consumer Rights Directive 2011/83/EU implementing law): AT BE BG HR CY CZ DK EE FI GR HU IS IE LV LI LT LU MT PT RO SK SI.
+14 researched non-EU: CL CO PE EC KE GH QA OM BH KW PK BD LK MY.
+Honest gaps flagged, not glossed over: PK and BD have no enacted national data-protection law yet (draft bills only) — noted in-row rather than invented.
+122 countries remain unprofiled.
