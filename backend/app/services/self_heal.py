@@ -18,7 +18,7 @@ from app.models.enums import UserRole
 from app.models.listing import Listing
 from app.models.transaction import Transaction, TransactionStatus
 from app.models.user import User
-from app.services import heartbeat, payments
+from app.services import heartbeat, loop_lease, payments
 from app.services.audit import record_audit_event
 from app.services.fees import calculate_fee_minor_from_bps
 
@@ -68,6 +68,8 @@ def heal_once(db, limit: int = 200) -> dict:
 
 def _cycle() -> dict:
     with SessionLocal() as db:
+        if not loop_lease.acquire(db, "self_heal"):
+            return {"skipped": "another instance holds the lease this cycle"}
         return heal_once(db)
 
 
