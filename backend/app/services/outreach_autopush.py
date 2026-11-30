@@ -29,12 +29,14 @@ def _cycle_sync() -> dict:
     from app.core.config import get_settings
     from app.core.database import SessionLocal
     from app.models.property_lead import PropertyLead
-    from app.services import revenue_report
+    from app.services import loop_lease, revenue_report
     s = get_settings()
     if not s.outreach_autopush_campaign_id or not s.reply_io_api_key:
         return {}
     db = SessionLocal()
     try:
+        if not loop_lease.acquire(db, "outreach_autopush"):
+            return {"skipped": "another instance holds the lease this cycle"}
         since = revenue_report.day_start_utc(datetime.now(revenue_report.HST).date().isoformat())
         sent_today = db.query(PropertyLead).filter(PropertyLead.status == "contacted",
                                                    PropertyLead.updated_at >= since).count()

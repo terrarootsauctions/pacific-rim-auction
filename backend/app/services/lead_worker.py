@@ -20,7 +20,7 @@ from typing import List, Optional
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.models.property_lead import LeadSourceCursor
-from app.services import follow_the_sun, heartbeat, lead_ingest, public_sources
+from app.services import follow_the_sun, heartbeat, lead_ingest, loop_lease, public_sources
 
 log = logging.getLogger("pacific_rim.leads")
 

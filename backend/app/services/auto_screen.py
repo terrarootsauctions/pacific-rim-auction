@@ -19,7 +19,7 @@ from app.models.asset import Asset
 from app.models.enums import AssetStatus, UserRole
 from app.models.jurisdiction_node import NodeStatus
 from app.models.user import User
-from app.services import compliance, heartbeat, sanctions
+from app.services import compliance, heartbeat, loop_lease, sanctions
 from app.services.audit import record_audit_event
 
 log = logging.getLogger("pacific_rim.autoscreen")
@@ -61,6 +61,8 @@ def screen_batch(db, limit: int = 500) -> dict:
 
 def _cycle() -> dict:
     with SessionLocal() as db:
+        if not loop_lease.acquire(db, "auto_screen"):
+            return {"skipped": "another instance holds the lease this cycle"}
         return screen_batch(db)
 
 

@@ -85,3 +85,11 @@ Needs from SI/you: CLAY_WEBHOOK_SECRET, CLAY_OUTBOUND_WEBHOOK_URL (and CLAY_API_
 New tables: pile_entities (seeded: 1=Pacific Rim Auctions, 2=Terra Roots, 3=Pacific Rim Auctions LLC - placeholder name, pending confirmation), piles, pile_contacts, pile_outreach_log.
 API: /pile-tracker/entities, /piles, /contacts, GET /contacts/to-verify, /outreach-log.
 No endpoint sends an email, escalates, moves money, or auto-approves a claim. Every write is a human recording or hand-correcting a field. A contact only reaches VERIFIED_BY_ME via a human PATCH call.
+
+## Autoscaling readiness: per-loop leader election
+Added background_loop_leases table + app/services/loop_lease.py: each background loop claims a time-boxed lease before doing any work; if another instance already holds it, this instance's cycle is skipped entirely (no rows read, nothing sent twice). Lease auto-expires and is picked up by another instance if the leader dies - no manual failover.
+Applied to: self_heal, auto_screen, gate_recheck (background.py), lead_worker, outreach_autopush (the one that sends real emails - the highest double-send risk).
+Not changed (already safe without a lease): auction close_loop and memory verify_loop - these already use row-level `with_for_update(skip_locked=True)`, so multiple instances dividing up the same rows is correct, not a race.
+Not changed: sanctions refresh_loop - it refreshes an in-memory list per process; every instance should run that independently, a lease would be wrong here.
+Verified with real SQL against a local test Postgres: instance A holds a fresh lease -> instance B's claim attempt affects 0 rows (blocked) -> after the lease expires, B's claim succeeds. Could not run the Python wrapper itself in this session (sqlalchemy/psycopg2 not installed, network installs disabled here) - the raw SQL tested is identical to what loop_lease.py executes.
+/healthz already exists for Render health checks - no change needed there.

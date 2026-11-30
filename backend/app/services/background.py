@@ -9,7 +9,7 @@ from datetime import datetime
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
-from app.services import auction_engine, heartbeat, memory_lock, publisher
+from app.services import auction_engine, heartbeat, loop_lease, memory_lock, publisher
 from app.services.realtime import manager
 
 log = logging.getLogger("pacific_rim.background")
@@ -61,6 +61,8 @@ async def verify_loop(stop: asyncio.Event) -> None:
 
 def _recheck_sync():
     with SessionLocal() as db:
+        if not loop_lease.acquire(db, "gate_recheck"):
+            return {"skipped": "another instance holds the lease this cycle"}
         return publisher.recheck_all(db, datetime.utcnow())
 
 
