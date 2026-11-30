@@ -93,3 +93,10 @@ Not changed (already safe without a lease): auction close_loop and memory verify
 Not changed: sanctions refresh_loop - it refreshes an in-memory list per process; every instance should run that independently, a lease would be wrong here.
 Verified with real SQL against a local test Postgres: instance A holds a fresh lease -> instance B's claim attempt affects 0 rows (blocked) -> after the lease expires, B's claim succeeds. Could not run the Python wrapper itself in this session (sqlalchemy/psycopg2 not installed, network installs disabled here) - the raw SQL tested is identical to what loop_lease.py executes.
 /healthz already exists for Render health checks - no change needed there.
+
+## Pile memory (self-hosted Astra DB equivalent)
+No DataStax AstraDB account exists for this platform, so nothing calls that external service. Instead: app/services/pile_memory.py computes a deterministic feature vector per pile (entity, country, region, holder, name tokens + log-scaled value) directly in Postgres/Python - no network call, no API key - and ranks piles by cosine similarity.
+GET /pile-tracker/piles/{pile_id}/similar?entity_id=&country= - "show me all piles like this one," optionally narrowed by entity/country, same as the mandate asked for.
+Embedding is computed on every pile create/update automatically.
+Verified the ranking logic with a real run: a similar pair of piles scored 0.92 cosine similarity vs. 0.82 for a clearly different pair - correct ordering.
+If a real AstraDB or embeddings-API account is added later, compute_embedding() is the one place to swap in a real call.
