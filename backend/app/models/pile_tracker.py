@@ -10,7 +10,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy import JSON, Column, DateTime, Enum, ForeignKey, Numeric, String, Text
 
 from app.core.database import Base
 
@@ -68,6 +68,7 @@ class Pile(Base):
     status = Column(Enum(PileStatus), default=PileStatus.SOURCED, nullable=False, index=True)
     date_sourced = Column(DateTime, default=datetime.utcnow)
     notes = Column(Text, nullable=True)
+    embedding = Column(JSON, nullable=True)  # self-hosted pile-memory vector; see app/services/pile_memory.py
 
 
 class PileContact(Base):

@@ -20,6 +20,7 @@ from app.models.pile_tracker import (
     PileStatus, ReplyStatus, SentBy, VerificationStatus,
 )
 from app.models.user import User
+from app.services import pile_memory
 
 router = APIRouter(prefix="/pile-tracker", tags=["pile-tracker"])
 
@@ -78,6 +79,7 @@ def create_pile(body: PileIn, db: Session = Depends(get_db), user: User = Depend
         raise HTTPException(422, "unknown entity_id")
     p = Pile(**body.model_dump())
     db.add(p); db.commit(); db.refresh(p)
+    pile_memory.upsert_embedding(db, p)  # pile memory: this pile is now findable by similarity
     return _pile_dict(p)
 
 
@@ -105,7 +107,19 @@ def update_pile(pile_id: str, body: PilePatch, db: Session = Depends(get_db), us
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(p, k, v)
     db.commit()
+    pile_memory.upsert_embedding(db, p)  # re-embed - fields that drive similarity may have changed
     return _pile_dict(p)
+
+
+@router.get("/piles/{pile_id}/similar")
+def similar_piles(pile_id: str, top_k: int = 5, entity_id: Optional[str] = None,
+                   country: Optional[str] = None, db: Session = Depends(get_db)):
+    """"Show me all piles like this one" - the pile-memory lookup. Narrow with
+    entity_id and/or country, same as the mandate asked for."""
+    p = db.query(Pile).filter(Pile.pile_id == pile_id).first()
+    if not p:
+        raise HTTPException(404, "pile not found")
+    return pile_memory.find_similar(db, pile_id, top_k=top_k, entity_id=entity_id, country=country)
 
 
 # ---------------- Contacts ----------------
