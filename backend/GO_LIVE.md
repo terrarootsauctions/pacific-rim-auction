@@ -80,3 +80,8 @@ Every row stays "seeded," never "verified," until SI reviews it (POST /country-p
 Outbound: POST /clay/push sends sourced leads (status "new") to the Clay incoming-webhook URL (CLAY_OUTBOUND_WEBHOOK_URL) for enrichment; marks them "pushed_to_clay".
 Inbound: POST /clay/webhooks/result/{secret} receives Clay's enriched rows back and runs them through the same lead_ingest pipeline as every other source (column aliasing, scoring, dedupe). Secret compared constant-time; wrong secret = 404, same pattern as the Reply.io webhook.
 Needs from SI/you: CLAY_WEBHOOK_SECRET, CLAY_OUTBOUND_WEBHOOK_URL (and CLAY_API_KEY if a direct API call is added later) set as Render env vars; then call /clay/push to start enrichment.
+
+## 3-entity pile/contact/outreach tracker (manual-only)
+New tables: pile_entities (seeded: 1=Pacific Rim Auctions, 2=Terra Roots, 3=Pacific Rim Auctions LLC - placeholder name, pending confirmation), piles, pile_contacts, pile_outreach_log.
+API: /pile-tracker/entities, /piles, /contacts, GET /contacts/to-verify, /outreach-log.
+No endpoint sends an email, escalates, moves money, or auto-approves a claim. Every write is a human recording or hand-correcting a field. A contact only reaches VERIFIED_BY_ME via a human PATCH call.
