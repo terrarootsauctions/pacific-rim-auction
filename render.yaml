@@ -17,6 +17,11 @@ services:
     dockerContext: ./backend
     healthCheckPath: /healthz
     autoDeploy: true
+    scaling:
+      minInstances: 1
+      maxInstances: 4
+      targetCPUPercent: 60
+      targetMemoryPercent: 70
     envVars:
       - key: ENVIRONMENT
         value: production
