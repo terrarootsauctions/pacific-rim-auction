@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.models.asset_category import AssetCategory
 from app.models.enums import UserRole
 from app.models.pile_tracker import (
     OutreachLogEntry, Pile, PileContact, PileEntity,
@@ -58,6 +59,7 @@ def list_entities(db: Session = Depends(get_db)):
 # ---------------- Piles ----------------
 class PileIn(BaseModel):
     entity_id: str
+    category_code: Optional[str] = None  # tag against app/data/asset_categories.json
     pile_name: str
     source_url: Optional[str] = None
     source_description: Optional[str] = None
@@ -77,6 +79,8 @@ def _pile_dict(p: Pile) -> dict:
 def create_pile(body: PileIn, db: Session = Depends(get_db), user: User = Depends(require_admin)):
     if not db.query(PileEntity).filter(PileEntity.entity_id == body.entity_id).first():
         raise HTTPException(422, "unknown entity_id")
+    if body.category_code and not db.query(AssetCategory).filter(AssetCategory.category_code == body.category_code).first():
+        raise HTTPException(422, "unknown category_code - see GET /asset-categories/")
     p = Pile(**body.model_dump())
     db.add(p); db.commit(); db.refresh(p)
     pile_memory.upsert_embedding(db, p)  # pile memory: this pile is now findable by similarity
@@ -84,17 +88,21 @@ def create_pile(body: PileIn, db: Session = Depends(get_db), user: User = Depend
 
 
 @router.get("/piles")
-def list_piles(entity_id: Optional[str] = None, status: Optional[PileStatus] = None, db: Session = Depends(get_db)):
+def list_piles(entity_id: Optional[str] = None, status: Optional[PileStatus] = None,
+                category_code: Optional[str] = None, db: Session = Depends(get_db)):
     q = db.query(Pile)
     if entity_id:
         q = q.filter(Pile.entity_id == entity_id)
     if status:
         q = q.filter(Pile.status == status)
+    if category_code:
+        q = q.filter(Pile.category_code == category_code)
     return [_pile_dict(p) for p in q.order_by(Pile.date_sourced.desc()).all()]
 
 
 class PilePatch(BaseModel):
     status: Optional[PileStatus] = None
+    category_code: Optional[str] = None
     estimated_value: Optional[float] = None
     notes: Optional[str] = None
 
@@ -104,6 +112,8 @@ def update_pile(pile_id: str, body: PilePatch, db: Session = Depends(get_db), us
     p = db.query(Pile).filter(Pile.pile_id == pile_id).first()
     if not p:
         raise HTTPException(404, "pile not found")
+    if body.category_code and not db.query(AssetCategory).filter(AssetCategory.category_code == body.category_code).first():
+        raise HTTPException(422, "unknown category_code - see GET /asset-categories/")
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(p, k, v)
     db.commit()

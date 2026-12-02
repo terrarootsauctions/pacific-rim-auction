@@ -1,0 +1,215 @@
+[
+  {
+    "category_code": "BANKING_CAPITAL_MARKETS",
+    "category_name": "Banking, Financial Services, and Capital Markets",
+    "description": "Dormant checking/savings accounts, uncashed cashier's checks, matured CDs, unredeemed dividends, stocks, bonds, and mutual funds remitted to state or national treasuries after statutory dormancy periods.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "missingmoney.com (NAUPA), state treasury unclaimed-property sites"
+  },
+  {
+    "category_code": "INSURANCE_PENSION",
+    "category_name": "Insurance and Pension Administration",
+    "description": "Unclaimed life insurance death benefits, matured annuities, demutualization shares, uncollected pension payouts turned over to unclaimed property divisions or national guaranty agencies.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "state unclaimed-property databases, NOLHGA, PBGC (US pensions)"
+  },
+  {
+    "category_code": "REAL_ESTATE_ZOMBIE",
+    "category_name": "Real Estate, Municipal Tax, Mortgage Lending, and Zombie Properties",
+    "description": "Tax-delinquent buildings, foreclosed estates, vacant land, foreclosure surplus funds, and zombie properties in stalled foreclosures, moving through county tax-lien/tax-deed sales, code enforcement, or court/trustee surplus holds.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "county tax-delinquency rolls, county foreclosure-surplus lists (no national database)"
+  },
+  {
+    "category_code": "MARITIME_AVIATION",
+    "category_name": "Maritime, Aviation, and Transportation",
+    "description": "Abandoned yachts, commercial vessels, aircraft, impounded vehicles, unclaimed freight/cargo liquidated by port authorities, marinas, airport operators, or customs.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "FAA Civil Aviation Registry, state abandoned-vessel law, CBP/GSA auctions (separate systems, no single lookup)"
+  },
+  {
+    "category_code": "NATURAL_RESOURCES_MINING",
+    "category_name": "Natural Resources, Mining, and Energy",
+    "description": "Expired/relinquished mining claims (gold, silver, lithium, diamonds), mineral royalties held in suspense, orphaned oil/gas leases.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "state unclaimed-property (TX/OK/NM/WY mineral royalties), BLM LR2000 (US federal mining claims)",
+    "notes": "The mine/claim itself is not unclaimed property; only the royalty/dividend stream escheats."
+  },
+  {
+    "category_code": "LEGAL_PROBATE_BANKRUPTCY",
+    "category_name": "Legal, Probate, and Bankruptcy Estates",
+    "description": "Intestate estates without known heirs (bona vacantia), liquidated corporate inventory, jewelry, fine art, and commercial equipment administered by probate courts, public administrators, or bankruptcy trustees.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "UK bona vacantia list (gov.uk) is directly queryable; most other countries are county/court record only",
+    "notes": "UK's list is an exception within this category - treat as DIRECT_QUERYABLE only for UK."
+  },
+  {
+    "category_code": "RETAIL_UTILITIES_SAFE_DEPOSIT",
+    "category_name": "Retail, Utilities, and Safe-Deposit Custodians",
+    "description": "Unclaimed utility deposits, unredeemed gift cards/credits where applicable, abandoned bank safe-deposit box contents inventoried, escheated, and sold at public auction.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "state unclaimed-property databases"
+  },
+  {
+    "category_code": "IP_MEDIA_ROYALTIES",
+    "category_name": "Intellectual Property, Media, and Digital Royalties",
+    "description": "Uncollected music/publishing royalties, film/TV residuals, patent licensing fees, abandoned domain names.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "ASCAP/BMI/SoundExchange each publish their own unclaimed-royalty lists",
+    "notes": "The three royalty societies listed are real and queryable; patent licensing fees and general abandoned IP have no claims database."
+  },
+  {
+    "category_code": "TAX_CUSTOMS_JUDICIAL_ESCROW",
+    "category_name": "Tax Authorities, Customs, and Judicial Escrow",
+    "description": "Undelivered tax refunds, overpaid customs duties, uncollected court-ordered restitution, bail bond refunds, class-action settlement checks held in suspense before sweeping to consolidated funds.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "IRS/state 'where's my refund' tools are direct; restitution and bail refunds are county-court only; class-action settlements are per-case via each settlement administrator site"
+  },
+  {
+    "category_code": "GOV_SEIZURES_SURPLUS",
+    "category_name": "Government Seizures, Law Enforcement, and Surplus Property",
+    "description": "Forfeited real estate, seized luxury goods, vehicles, industrial machinery, electronics, decommissioned government fleet/equipment liquidated through public government auctions after final forfeiture.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "GSA Auctions, U.S. Marshals Service asset sales, state/local police auction sites"
+  },
+  {
+    "category_code": "AG_TIMBER_WATER_LAND",
+    "category_name": "Agricultural, Timber, Water, and Land Concessions",
+    "description": "Lapsed agricultural leases, unclaimed farm subsidies, timber harvesting rights, water allocations, rural estate parcels reclaimed by agriculture, forestry, or land boards.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "internal agency records only, not consumer-searchable"
+  },
+  {
+    "category_code": "SOVEREIGN_DEBT_HISTORICAL",
+    "category_name": "Sovereign Debt, War/Treaty Claims, and Historical Securities",
+    "description": "Matured unredeemed government treasury bonds, sovereign bearer coupons, adjudicated international claims commission awards.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "TreasuryDirect/TreasuryHunt (US savings bonds) is directly queryable; bearer bonds and foreign war/treaty claims require specialist archival research"
+  },
+  {
+    "category_code": "CORPORATE_LIQUIDATIONS_MERGERS",
+    "category_name": "Corporate Liquidations, Mergers, and Shareholder Dissent Funds",
+    "description": "Unexchanged merger/acquisition shares, uncollected tender-offer payouts, dissolved corporation residual assets, unclaimed creditor dividends held by paying agents, liquidators, or corporate receivers.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "escheats to state unclaimed-property databases"
+  },
+  {
+    "category_code": "DIGITAL_CRYPTO_NEOBANK",
+    "category_name": "Digital Assets, Crypto Custodians, and Neobank Accounts",
+    "description": "Dormant centralized exchange balances, unclaimed custodial wallets, inactive e-money/fintech balances subject to dormancy notices or court-supervised liquidation.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "no public unclaimed registry exists for this category as of 2026"
+  },
+  {
+    "category_code": "CULTURAL_ARTIFACTS_ANTIQUITIES",
+    "category_name": "Cultural Artifacts, Antiquities, and Museum Deaccessions",
+    "description": "Unclaimed archaeological finds (treasure trove), unclaimed vault fine art, deaccessioned institutional collections regulated by cultural/heritage authorities and public sale laws.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "UK Treasure Act is a reporting duty, not a claims portal; no general claims database"
+  },
+  {
+    "category_code": "HISTORICAL_1845_2026",
+    "category_name": "Historical Monies & Property (1845-2026 Scope)",
+    "description": "Custodial escheatment funds held in perpetuity under modern statutes (e.g. Hawaii HRS Chapter 523A) versus instruments/estates extinguished by statutory redemption cutoffs, war/treaty settlements, or bona vacantia windows.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "archival/probate research only; no searchable database for pre-20th-century instruments"
+  },
+  {
+    "category_code": "COMMERCIAL_AR_VENDOR_CREDIT",
+    "category_name": "Commercial Accounts Receivable & Vendor Credit Balances",
+    "description": "Unapplied customer overpayments, uncashed vendor checks, duplicate invoice remittances, unclaimed B2B rebates held on corporate ledgers before mandatory escheatment.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "escheats to state unclaimed-property databases"
+  },
+  {
+    "category_code": "PAYROLL_SEVERANCE_BENEFITS",
+    "category_name": "Payroll, Severance, and Employee Benefit Plans",
+    "description": "Uncashed wages, final paychecks, unclaimed commissions, deferred compensation, unallocated profit-sharing/401(k)/ESPP distributions.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "state unclaimed-property databases"
+  },
+  {
+    "category_code": "ABSENTEE_FREEHOLDER_ENFRANCHISEMENT",
+    "category_name": "Missing Freeholder & Absentee Landlord Leasehold Enfranchisement",
+    "description": "Properties where the ground-rent freeholder has vanished, allowing leaseholders or public receivers to apply for statutory vesting orders or court-supervised buyouts while ground-rent funds sit in court escrow.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "UK-specific court process, not a searchable database"
+  },
+  {
+    "category_code": "PRIVATE_TRUST_DISTRIBUTIONS",
+    "category_name": "Unclaimed Trust Distributions & Private Fiduciary Accounts",
+    "description": "Undistributed family/testamentary trusts where beneficiaries could not be located, dormant escrow accounts held by law firms, title companies, or trust banks.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "held by individual fiduciaries unless/until escheated to state unclaimed property, at which point it becomes DIRECT_QUERYABLE"
+  },
+  {
+    "category_code": "CONSUMER_REBATE_LAYAWAY_COOP",
+    "category_name": "Consumer Rebate, Layaway, and Membership Equity Accounts",
+    "description": "Unclaimed cooperative patronage dividends, expired layaway deposits, uncashed consumer product settlement/rebate checks.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "escheats to state unclaimed-property databases"
+  },
+  {
+    "category_code": "RAILROAD_CANAL_HISTORICAL_SECURITIES",
+    "category_name": "Railroad, Canal, and Historical Infrastructure Securities (1845-Present)",
+    "description": "Unredeemed 19th/20th-century bearer bonds, land-grant debentures, unexchanged stock certificates from merged or nationalized transit/utility corporations.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "transfer-agent and archival research only"
+  },
+  {
+    "category_code": "SELF_STORAGE_WAREHOUSE_LIEN",
+    "category_name": "Self-Storage, Warehouse, and Bailee Lien Liquidations",
+    "description": "Abandoned household goods, commercial stock, machinery, collectibles held in bonded warehouses/storage, liquidated via statutory warehouseman's lien sale after notice expires.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "individual facility auction notices; not a pre-sale claims database"
+  },
+  {
+    "category_code": "ABANDONED_IP_ORPHAN_WORKS",
+    "category_name": "Abandoned Intellectual Property & Orphan Works",
+    "description": "Lapsed patents, unrenewed trademarks, commercial copyrights whose rights-holders are untraceable, governed by national IP offices and orphan-works licensing frameworks.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "no claim-this portal exists; national IP office registries only show lapse status"
+  },
+  {
+    "category_code": "FOREIGN_SOVEREIGN_CROSS_BORDER",
+    "category_name": "Foreign Sovereign & Cross-Border Custodian Registries",
+    "description": "Unclaimed assets held by foreign nationals in overseas custodial funds.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "France Caisse des Depots (Ciclade), UK Unclaimed Assets Register, Australia ASIC Moneysmart"
+  },
+  {
+    "category_code": "UNIDENTIFIED_CASH_SUSPENSE",
+    "category_name": "Unidentified Cash & Miscellaneous Suspense Ledgers",
+    "description": "Unreconciled wire transfers, unidentified incoming bank credits, suspense-account balances carried by financial institutions and corporations prior to statutory reporting.",
+    "queryability": "NO_DATABASE",
+    "example_sources": "internal to institutions, never made public before escheatment"
+  },
+  {
+    "category_code": "MILITARY_VETERANS_SOVEREIGN_AWARDS",
+    "category_name": "Military, Veterans, and Sovereign Award Custodies",
+    "description": "Unclaimed military back-pay, veterans' benefit arrears, service medals, historical military-service land or pension warrants.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "DFAS unclaimed-pay search, VA unclaimed benefits"
+  },
+  {
+    "category_code": "EMINENT_DOMAIN_CONDEMNATION",
+    "category_name": "Eminent Domain & Condemnation Compensation Deposits",
+    "description": "Unclaimed just-compensation awards deposited into court registries by governments or utilities acquiring land from missing or disputed titleholders.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "per-court registry only, not centralized"
+  },
+  {
+    "category_code": "BANKRUPTCY_UNCLAIMED_DIVIDENDS",
+    "category_name": "Bankruptcy Unclaimed Dividends & Receivership Funds",
+    "description": "Uncashed creditor distribution checks from Chapter 7/11 bankruptcies, receiverships, and insolvencies deposited with bankruptcy court clerks or national insolvency services.",
+    "queryability": "DIRECT_QUERYABLE",
+    "example_sources": "U.S. Courts unclaimed-funds locator"
+  },
+  {
+    "category_code": "CUSTOMS_POSTAL_UNDELIVERABLE",
+    "category_name": "Customs Bonded & Postal Undeliverable Merchandise",
+    "description": "Unclaimed international parcels, commercial shipments, seized contraband cleared for public disposal through national postal auctions and customs liquidation portals.",
+    "queryability": "FRAGMENTED_MANUAL",
+    "example_sources": "USPS/CBP/GSA liquidation sale listings; a liquidation-sale channel, not a claim-back system"
+  }
+]

@@ -100,3 +100,19 @@ GET /pile-tracker/piles/{pile_id}/similar?entity_id=&country= - "show me all pil
 Embedding is computed on every pile create/update automatically.
 Verified the ranking logic with a real run: a similar pair of piles scored 0.92 cosine similarity vs. 0.82 for a clearly different pair - correct ordering.
 If a real AstraDB or embeddings-API account is added later, compute_embedding() is the one place to swap in a real call.
+
+## Asset-category taxonomy (30 categories, honest queryability tags)
+Reference data model for Pacific Rim Auctions sourcing: 30 unclaimed/dormant/abandoned
+asset categories (banking, insurance, real estate/zombie properties, maritime/aviation,
+mining/mineral royalties, probate/bona vacantia, IP/royalties, tax/customs, gov surplus,
+agricultural, sovereign debt, corporate liquidations, crypto/neobank, cultural artifacts,
+1845-2026 historical, commercial AR, payroll, trust distributions, consumer rebate,
+railroad/canal historical securities, self-storage liens, orphan IP, foreign sovereign
+registries, suspense ledgers, military/veteran awards, eminent domain, bankruptcy
+dividends, customs/postal). Each category tagged DIRECT_QUERYABLE, FRAGMENTED_MANUAL,
+or NO_DATABASE - an honest flag for whether a real public claims database exists, not
+a claim that one does.
+New table: asset_categories (seeded at boot from app/data/asset_categories.json).
+API: GET /asset-categories/, GET /asset-categories/summary.
+Pile.category_code (nullable FK) added - piles can be tagged against this taxonomy,
+validated on create/patch.
