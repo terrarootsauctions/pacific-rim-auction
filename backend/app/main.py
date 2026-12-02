@@ -57,6 +57,8 @@ async def lifespan(_app: FastAPI):
         log.warning("[country-profiles] seeded %s new", country_profiles.seed_profiles(db))
         from app.api import pile_tracker as _pt_seed
         log.warning("[pile-tracker] seeded %s entities", _pt_seed.seed_entities(db))
+        from app.services import asset_categories as _ac_seed
+        log.warning("[asset-categories] %s", _ac_seed.seed_asset_categories(db))
         for line in principal_decisions.apply_recorded_decisions(db):
             log.warning("[principal-decision] %s", line)
     stop = asyncio.Event()
@@ -122,6 +124,8 @@ app.include_router(si.router, prefix=settings.api_v1_prefix)
 app.include_router(jurisdiction_nodes.router, prefix=settings.api_v1_prefix)
 from app.api import country_profiles as _cp  # noqa: E402
 app.include_router(_cp.router, prefix=settings.api_v1_prefix)
+from app.api import asset_categories as _ac  # noqa: E402
+app.include_router(_ac.router, prefix=settings.api_v1_prefix)
 from app.api import pile_tracker as _pt  # noqa: E402
 app.include_router(_pt.router, prefix=settings.api_v1_prefix)
 app.include_router(legal_review.router, prefix=settings.api_v1_prefix)

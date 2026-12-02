@@ -58,6 +58,7 @@ class Pile(Base):
     __tablename__ = "piles"
     pile_id = Column(String, primary_key=True, default=_id)
     entity_id = Column(String, ForeignKey("pile_entities.entity_id"), nullable=False, index=True)
+    category_code = Column(String, ForeignKey("asset_categories.category_code"), nullable=True, index=True)
     pile_name = Column(String, nullable=False)
     source_url = Column(Text, nullable=True)
     source_description = Column(Text, nullable=True)
