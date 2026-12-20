@@ -182,7 +182,7 @@ def revenue_pipeline(db: Session = Depends(get_db), _: User = Depends(require_re
         n, v = db.query(func.count(Asset.id), func.sum(Asset.estimated_value_usd)).filter(*conds).one()
         value = float(v or 0)
         funnel[name] = {"assets": n, "estimated_value_usd": round(value, 2),
-                        "estimated_fee_usd_at_standard_rate": round(value * 0.05, 2)}
+                        "estimated_fee_usd_at_standard_rate": round(value * 0.03, 2)}
     return {"winners": winners, "unclaimed_property_funnel": funnel,
             "notes": "Fee estimates use 5% on the records' own estimated values; they are not forecasts of what will close."}
 

@@ -96,8 +96,8 @@ class Settings(BaseSettings):
     fhb_webhook_secret: str = ""
 
     # --- Platform fee (the "rake"), as decimals e.g. 0.05 = 5% ---
-    platform_fee_min: float = 0.05
-    platform_fee_max: float = 0.08
+    platform_fee_min: float = 0.03
+    platform_fee_max: float = 0.05
 
     # --- OFAC sanctions screening: ON by default, fail-closed. Set SANCTIONS_SCREENING_ENABLED=false only to switch it off. ---
     sanctions_screening_enabled: bool = True

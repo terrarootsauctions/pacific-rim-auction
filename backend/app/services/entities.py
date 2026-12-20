@@ -6,7 +6,7 @@ The three separate entities (PURE, no database). They are never merged:
   terraroots            TerraRoots Global Realty Solutions LLC: auctions the
                         physical properties the umbrella hands to it.
   pacific_rim_auctions_llc  the marketplace for buying and selling properties;
-                        earns the 5-8% rolling commission.
+                        earns the 3-5% rolling commission.
 
 Pacific Rim Coin Exchange is a different company and is not part of this.
 """
