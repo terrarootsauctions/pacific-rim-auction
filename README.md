@@ -43,9 +43,7 @@ async def lifespan(app: FastAPI):
     logger.info("BOOT | Starting Pacific Rim Auctions Production Engine...")
     init_db()
     task = asyncio.create_task(keep_alive_worker())
-    yield
-    task.cancel()
-    logger.info("SHUTDOWN | Pacific Rim Auctions gracefully stopped.")
+    
 
 
 app = FastAPI(title="Pacific Rim Auctions", lifespan=lifespan)
@@ -239,7 +237,7 @@ async def create_bank_rail_checkout(req: BankRailCheckoutRequest):
     conn.close()
 
     bank_details = {
-        "bank_name": os.getenv("BANK_NAME", "First Online Bank"),
+        "bank_name": os.getenv(Primary"BANK_NAME", "First Hawaiian Bank"/"Kauai Federal Credit Union Bank" Failover.
         "account_holder": os.getenv("BANK_ACCOUNT_HOLDER", "Pacific Rim Auctions"),
         "routing_number": os.getenv("BANK_ROUTING_NUMBER", "CONFIGURE_IN_RENDER_ENV"),
         "account_number": os.getenv("BANK_ACCOUNT_NUMBER", "CONFIGURE_IN_RENDER_ENV"),
@@ -304,7 +302,7 @@ services:
       - key: PYTHONUNBUFFERED
         value: "1"
       - key: BANK_NAME
-        value: "First Online Bank"
+        value: "First Hawaiian Bank"Primary/ "Kauai Federal Credit Union Bank"is the failover. 
       - key: BANK_ACCOUNT_HOLDER
         value: "Pacific Rim Auctions"
       - key: BANK_ROUTING_NUMBER
