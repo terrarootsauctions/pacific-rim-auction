@@ -38,5 +38,292 @@ Here is one consolidated list covering the claimable money and physical property
 ​Customs Bonded & Postal Undeliverable Merchandise: Unclaimed international parcels, commercial shipments, and seized contraband cleared for public disposal through national postal auctions and customs liquidation portals.
 Collect from all. "100% revenue" deposit into the primary, my First Hawaiian Bank account,"routing number"528800012"account number"0030804261 / Secondary,Kauai Federal credit union routing number "321379915" account number "60107933101"banking rail the "failover"
 collect 3% to 5% revenue from all closing cost from the marketplace, Pacific Rim Auctions LLC where properties are sold and bought. From distressed properties,foreclosure and ultra luxury properties. 
+async def lifespan(app: FastAPI):
+    logger.info("BOOT | Starting Pacific Rim Auctions Production Engine...")
+    init_db()
+    task = asyncio.create_task(keep_alive_worker())
+    yield
+    task.cancel()
+    logger.info("SHUTDOWN | Pacific Rim Auctions gracefully stopped.")
+
+
+app = FastAPI(title="Pacific Rim Auctions", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def request_telemetry(request: Request, call_next):
+    start_time = datetime.now(timezone.utc)
+    response = await call_next(request)
+    duration_ms = (datetime.now(timezone.utc) - start_time).total_seconds() * 1000
+    client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown")
+    logger.info(f"HTTP {request.method} {request.url.path} | Status: {response.status_code} | {duration_ms:.1f}ms | IP: {client_ip}")
+    return response
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.error(f"UNHANDLED_EXCEPTION on {request.url.path}: {exc}")
+    return JSONResponse(status_code=500, content={"status": "error", "detail": "Internal platform error recovered."})
+
+
+@app.get("/health")
+@app.get("/ping")
+async def health_check():
+    return {
+        "platform": "Pacific Rim Auctions",
+        "status": "OPERATIONAL",
+        "settlement_rail": "FIRST_ONLINE_BANK_DIRECT",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+class BidRequest(BaseModel):
+    auction_id: str
+    bidder_name: str
+    bid_amount: float
+
+
+class BankRailCheckoutRequest(BaseModel):
+    auction_id: str
+    buyer_name: str
+    buyer_email: Optional[str] = ""
+    rail_type: str = "RTP_FEDNOW"
+    amount: float
+
+
+class BankRailWebhookPayload(BaseModel):
+    reference_id: str
+    status: str
+    settled_amount: Optional[float] = None
+
+
+@app.get("/", response_class=HTMLResponse)
+async def home():
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, title, current_bid, highest_bidder, status FROM auctions")
+    auctions = cursor.fetchall()
+    conn.close()
+
+    rows_html = "".join(
+        f"""
+        <div class="lot">
+            <h3>{a[1]} ({a[0]})</h3>
+            <p><strong>Current Bid:</strong> ${a[2]:,.2f} USD | <strong>Leader:</strong> {a[3]} | <strong>Status:</strong> {a[4]}</p>
+        </div>
+        """
+        for a in auctions
+    )
+
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Pacific Rim Auctions | Direct Bank-Rail Settlement</title>
+        <style>
+            body {{ font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 40px auto; padding: 20px; color: #111; background: #f8fafc; }}
+            .card {{ background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }}
+            .lot {{ border-left: 4px solid #0f172a; padding-left: 14px; margin-bottom: 16px; }}
+            input, select {{ width: 100%; padding: 10px; margin: 6px 0 14px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }}
+            button {{ background: #0f172a; color: #fff; border: none; padding: 12px 20px; font-size: 15px; font-weight: 600; border-radius: 6px; cursor: pointer; width: 100%; }}
+            button:hover {{ background: #1e293b; }}
+            #settlement-box {{ margin-top: 18px; padding: 16px; background: #f1f5f9; border-radius: 8px; display: none; }}
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <h1>Pacific Rim Auctions</h1>
+            <p>Live Production Auction &amp; Direct Bank-Rail Settlement Engine (First Online Bank)</p>
+            {rows_html}
+        </div>
+
+        <div class="card">
+            <h2>Direct Bank-Rail Checkout (ACH / RTP / FedNow / Wire)</h2>
+            <input type="text" id="auction_id" value="PRA-1001" placeholder="Auction Lot ID" />
+            <input type="text" id="buyer_name" placeholder="Buyer Full Name or Company" required />
+            <input type="email" id="buyer_email" placeholder="Buyer Email for Settlement Receipt" />
+            <select id="rail_type">
+                <option value="RTP_FEDNOW">Instant Bank Rail (RTP / FedNow)</option>
+                <option value="ACH">Standard ACH Transfer</option>
+                <option value="WIRE">Domestic Wire Transfer</option>
+            </select>
+            <input type="number" id="amount" value="2500.00" step="0.01" />
+            <button onclick="initiateSettlement()">Generate Direct Bank-Rail Settlement Instruction</button>
+            <div id="settlement-box"></div>
+        </div>
+
+        <script>
+            async function initiateSettlement() {{
+                const payload = {{
+                    auction_id: document.getElementById('auction_id').value,
+                    buyer_name: document.getElementById('buyer_name').value,
+                    buyer_email: document.getElementById('buyer_email').value,
+                    rail_type: document.getElementById('rail_type').value,
+                    amount: parseFloat(document.getElementById('amount').value)
+                }};
+                const res = await fetch('/api/checkout/bank-rails', {{
+                    method: 'POST',
+                    headers: {{ 'Content-Type': 'application/json' }},
+                    body: JSON.stringify(payload)
+                }});
+                const data = await res.json();
+                const box = document.getElementById('settlement-box');
+                box.style.display = 'block';
+                if (data.reference_id) {{
+                    box.innerHTML = `
+                        <h3>Direct Bank-Rail Instruction Active</h3>
+                        <p><strong>Reference ID (Memo):</strong> <code>${{data.reference_id}}</code></p>
+                        <p><strong>Receiving Institution:</strong> ${{data.bank.bank_name}}</p>
+                        <p><strong>Account Holder:</strong> ${{data.bank.account_holder}}</p>
+                        <p><strong>Routing Number:</strong> <code>${{data.bank.routing_number}}</code></p>
+                        <p><strong>Account Number:</strong> <code>${{data.bank.account_number}}</code></p>
+                        <p><strong>Settlement Amount:</strong> $${{data.amount.toFixed(2)}} USD (${{data.rail_type}})</p>
+                    `;
+                }} else {{
+                    box.innerHTML = `<p style="color:red;">${{data.detail || 'Error creating checkout'}}</p>`;
+                }}
+            }}
+        </script>
+    </body>
+    </html>
+    """
+
+
+@app.post("/api/auctions/bid")
+async def place_bid(bid: BidRequest):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT current_bid, status FROM auctions WHERE id = ?", (bid.auction_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Auction lot not found.")
+    if row[1] != "LIVE":
+        conn.close()
+        raise HTTPException(status_code=400, detail="Auction is closed.")
+    if bid.bid_amount <= row[0]:
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"Bid must exceed current bid of ${row[0]:,.2f}")
+
+    cursor.execute(
+        "UPDATE auctions SET current_bid = ?, highest_bidder = ? WHERE id = ?",
+        (bid.bid_amount, bid.bidder_name, bid.auction_id),
+    )
+    conn.commit()
+    conn.close()
+    logger.info(f"NEW_BID | Lot: {bid.auction_id} | Amount: ${bid.bid_amount:,.2f} | Bidder: {bid.bidder_name}")
+    return {"status": "ACCEPTED", "auction_id": bid.auction_id, "new_bid": bid.bid_amount}
+
+
+@app.post("/api/checkout/bank-rails")
+async def create_bank_rail_checkout(req: BankRailCheckoutRequest):
+    if not req.buyer_name or req.amount <= 0:
+        raise HTTPException(status_code=400, detail="Valid buyer name and positive amount are required.")
+
+    reference_id = f"PRA-{uuid.uuid4().hex[:8].upper()}"
+    now = datetime.now(timezone.utc).isoformat()
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO bank_rail_ledger (reference_id, auction_id, buyer_name, buyer_email, rail_type, amount, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'PENDING_SETTLEMENT', ?)
+        """,
+        (reference_id, req.auction_id, req.buyer_name, req.buyer_email, req.rail_type, req.amount, now),
+    )
+    conn.commit()
+    conn.close()
+
+    bank_details = {
+        "bank_name": os.getenv("BANK_NAME", "First Online Bank"),
+        "account_holder": os.getenv("BANK_ACCOUNT_HOLDER", "Pacific Rim Auctions"),
+        "routing_number": os.getenv("BANK_ROUTING_NUMBER", "CONFIGURE_IN_RENDER_ENV"),
+        "account_number": os.getenv("BANK_ACCOUNT_NUMBER", "CONFIGURE_IN_RENDER_ENV"),
+    }
+
+    logger.info(f"CHECKOUT_CREATED | Ref: {reference_id} | Lot: {req.auction_id} | Rail: {req.rail_type} | Amount: ${req.amount:,.2f}")
+    return {
+        "status": "INSTRUCTION_GENERATED",
+        "reference_id": reference_id,
+        "rail_type": req.rail_type,
+        "amount": req.amount,
+        "bank": bank_details,
+    }
+
+
+@app.post("/api/webhooks/bank-rails")
+async def bank_rail_webhook(
+    payload: BankRailWebhookPayload,
+    x_bank_signature: Optional[str] = Header(default=None),
+):
+    expected_secret = os.getenv("BANK_RAILS_WEBHOOK_SECRET")
+    if expected_secret and x_bank_signature != expected_secret:
+        logger.warning(f"WEBHOOK_REJECTED | Invalid signature for Ref: {payload.reference_id}")
+        raise HTTPException(status_code=401, detail="Unauthorized webhook signature")
+
+    now = datetime.now(timezone.utc).isoformat()
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE bank_rail_ledger SET status = ?, settled_at = ? WHERE reference_id = ?",
+        (payload.status.upper(), now, payload.reference_id),
+    )
+    updated = cursor.rowcount
+    conn.commit()
+    conn.close()
+
+    if updated:
+        logger.info(f"REVENUE_SETTLED | Ref: {payload.reference_id} | Status: {payload.status.upper()} | Amount: {payload.settled_amount}")
+    else:
+        logger.info(f"WEBHOOK_UNMATCHED | Ref: {payload.reference_id} | Status: {payload.status.upper()}")
+
+    return {"received": True, "reference_id": payload.reference_id}
+
+
+--- FILE 2: requirements.txt ---
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+httpx==0.27.2
+pydantic==2.9.2
+
+
+--- FILE 3: render.yaml ---
+services:
+  - type: web
+    name: pacific-rim-auctions
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: BANK_NAME
+        value: "First Online Bank"
+      - key: BANK_ACCOUNT_HOLDER
+        value: "Pacific Rim Auctions"
+      - key: BANK_ROUTING_NUMBER
+        sync: false
+      - key: BANK_ACCOUNT_NUMBER
+        sync: false
+      - key: BANK_RAILS_WEBHOOK_SECRET
+        sync: false
+
+import hashlib import json from datetime import datetime, timezone def verified_db_lookup(db_conn, query: str, params: tuple, key_column: str): # 1. Execute directly against the database (outside the LLM) cursor = db_conn.cursor() cursor.execute(query, params) columns = [col[0] for col in cursor.description] rows = [dict(zip(columns, row)) for row in cursor.fetchall()] # 2. Deterministic gate: fail immediately if no record exists if not rows: raise ValueError(f"VERIFICATION_FAILED: 0 rows returned for params={params}") # 3. Generate tamper-evident audit receipt raw_json = json.dumps(rows, sort_keys=True, default=str) receipt = { "verified_at": datetime.now(timezone.utc).isoformat(), "row_count": len(rows), "sha256": hashlib.sha256(raw_json.encode()).hexdigest(), "valid_keys": {str(r[key_column]) for r in rows}, } return rows, receipt def verify_ai_claim(ai_output: dict, rows: list[dict], receipt: dict, key_column: str, value_column: str): # 4. Cross-check AI's claimed ID and value against actual DB rows claimed_id = str(ai_output.get(key_column)) if claimed_id not in receipt["valid_keys"]: raise AssertionError(f"HALLUCINATION_BLOCKED: ID {claimed_id} not in DB result") matching_row = next(r for r in rows if str(r[key_column]) == claimed_id) if str(ai_output.get(value_column)) != str(matching_row[value_column]): raise
+AssertionError( f"MISMATCH_BLOCKED: AI said {ai_output.get(value_column)}, DB has {matching_row[value_column]}" ) return True
+}; } export function assertAiMatchesDb(aiJson, dbResult, idField, checkField) { const claimedId = String(aiJson[idField]); if (!dbResult.audit.validIds.has(claimedId)) { throw new Error(`HALLUCINATION_BLOCKED: ${claimedId} does not exist in DB output`); } const actualRow
+= dbResult.rows.find((r) => String(r[idField]) === claimedId); if (String(aiJson[checkField]) !== String(actualRow[checkField])) { throw new Error(`VALUE_MISMATCH: AI=${aiJson[checkField]} vs DB=${actualRow[checkField]}`); } return true;
+}; } export function assertAiMatchesDb(aiJson, dbResult, idField, checkField) { const claimedId = String(aiJson[idField]); if (!dbResult.audit.validIds.has(claimedId)) { throw new Error(`HALLUCINATION_BLOCKED: ${claimedId} does not exist in DB output`); } const actualRow
+= dbResult.rows.find((r) => String(r[idField]) === claimedId); if (String(aiJson[checkField]) !== String(actualRow[checkField])) { throw new Error(`VALUE_MISMATCH: AI=${aiJson[checkField]} vs DB=${actualRow[checkField]}`); } return true;
+
+
+
+Use code with caution.
+
+
 
 
