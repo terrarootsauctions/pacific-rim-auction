@@ -38,7 +38,7 @@ Here is one consolidated list covering the claimable money and physical property
 ​Customs Bonded & Postal Undeliverable Merchandise: Unclaimed international parcels, commercial shipments, and seized contraband cleared for public disposal through national postal auctions and customs liquidation portals.
 Collecting "100% revenue" deposit into the primary, my First Hawaiian Bank account,"routing number"528800012"account number"0030804261 / Secondary,Kauai Federal credit union routing number "321379915" account number "60107933101"banking rail the "failover"
 collect 3% to 5% revenue from all closing cost from the marketplace, Pacific Rim Auctions LLC where properties are sold and bought. From distressed properties,foreclosure and ultra luxury properties. 
-set into the platform, for Pacific Rim Auctions,TerraRoots Global Realty Solutions LLC,and Pacific Rim Auctions LLC,is 5000 nodes following the sun
+set into the platform, for Pacific Rim Auctions,TerraRoots Global Realty Solutions LLC,and Pacific Rim Auctions LLC,Headless Platform with 5000 nodes following the sun.
 async def lifespan(app: FastAPI):
     logger.info("BOOT | Starting Pacific Rim Auctions Production Engine...")
     init_db()
@@ -306,11 +306,10 @@ services:
       - key: BANK_ACCOUNT_HOLDER
         value: "Pacific Rim Auctions"
       - key: BANK_ROUTING_NUMBER
-        sync: false
+        sync: 
       - key: BANK_ACCOUNT_NUMBER
-        sync: false
-      - key: BANK_RAILS_WEBHOOK_SECRET
-        sync: false
+        sync: 
+      
 
 import hashlib import json from datetime import datetime, timezone def verified_db_lookup(db_conn, query: str, params: tuple, key_column: str): # 1. Execute directly against the database (outside the LLM) cursor = db_conn.cursor() cursor.execute(query, params) columns = [col[0] for col in cursor.description] rows = [dict(zip(columns, row)) for row in cursor.fetchall()] # 2. Deterministic gate: fail immediately if no record exists if not rows: raise ValueError(f"VERIFICATION_FAILED: 0 rows returned for params={params}") # 3. Generate tamper-evident audit receipt raw_json = json.dumps(rows, sort_keys=True, default=str) receipt = { "verified_at": datetime.now(timezone.utc).isoformat(), "row_count": len(rows), "sha256": hashlib.sha256(raw_json.encode()).hexdigest(), "valid_keys": {str(r[key_column]) for r in rows}, } return rows, receipt def verify_ai_claim(ai_output: dict, rows: list[dict], receipt: dict, key_column: str, value_column: str): # 4. Cross-check AI's claimed ID and value against actual DB rows claimed_id = str(ai_output.get(key_column)) if claimed_id not in receipt["valid_keys"]: raise AssertionError(f"HALLUCINATION_BLOCKED: ID {claimed_id} not in DB result") matching_row = next(r for r in rows if str(r[key_column]) == claimed_id) if str(ai_output.get(value_column)) != str(matching_row[value_column]): raise
 AssertionError( f"MISMATCH_BLOCKED: AI said {ai_output.get(value_column)}, DB has {matching_row[value_column]}" ) return True
