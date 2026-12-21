@@ -37,5 +37,6 @@ Here is one consolidated list covering the claimable money and physical property
 ​Bankruptcy Unclaimed Dividends & Receivership Funds: Uncashed creditor distribution checks from Chapter 7/11 bankruptcies, receiverships, and insolvencies deposited with bankruptcy court clerks or national insolvency services.
 ​Customs Bonded & Postal Undeliverable Merchandise: Unclaimed international parcels, commercial shipments, and seized contraband cleared for public disposal through national postal auctions and customs liquidation portals.
 Collect from all. "100% revenue" deposit into the primary, my First Hawaiian Bank account,"routing number"528800012"account number"0030804261 / Secondary,Kauai Federal credit union routing number "321379915" account number "60107933101"banking rail the "failover"
+collect 3% to 5% revenue from all closing cost from the marketplace, Pacific Rim Auctions LLC where properties are sold and bought. From distressed properties,foreclosure and ultra luxury properties. 
 
 
