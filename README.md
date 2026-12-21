@@ -38,7 +38,7 @@ Here is one consolidated list covering the claimable money and physical property
 ​Customs Bonded & Postal Undeliverable Merchandise: Unclaimed international parcels, commercial shipments, and seized contraband cleared for public disposal through national postal auctions and customs liquidation portals.
 Collecting "100% revenue" deposit into the primary, my First Hawaiian Bank account,"routing number"528800012"account number"0030804261 / Secondary,Kauai Federal credit union routing number "321379915" account number "60107933101"banking rail the "failover"
 collect 3% to 5% revenue from all closing cost from the marketplace, Pacific Rim Auctions LLC where properties are sold and bought. From distressed properties,foreclosure and ultra luxury properties. 
-set into the platform, for Pacific Rim Auctions,TerraRoots Global Realty Solutions LLC,and Pacific Rim Auctions LLC,Headless Platform with 5000 nodes following the sun,Revenue Driven. 
+set into the platform, for "Pacific Rim Auctions,EIN:(46-5563739)TerraRoots Global Realty Solutions LLC,EIN:(41-3026470)and Pacific Rim Auctions LLC,EIN:(41-3078238),with DCCA clearance,in good standing,Headless Platform with 5000 nodes following the sun,Revenue Driven."Doing No Harm","Following the Laws of the Land" upon every country Pacific Rim Auctions,TerraRoots Global Realty Solutions LLC and,Pacific Rim Auctions LLC,enters upon.
 async def lifespan(app: FastAPI):
     logger.info("BOOT | Starting Pacific Rim Auctions Production Engine...")
     init_db()
