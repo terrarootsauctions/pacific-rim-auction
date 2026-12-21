@@ -1,4 +1,4 @@
-I#First Hawaiian Bank primary/Kauai Federal credit union,as failover 
+I#First Hawaiian Bank primary/Kauai Federal credit union bank,as failover 
 # pacific-rim-auction
 Pacific Rim Auctions: Global Unclaimed Asset Marketplace
 
@@ -73,7 +73,7 @@ async def health_check():
     return {
         "platform": "Pacific Rim Auctions",
         "status": "OPERATIONAL",
-        "settlement_rail": "FIRST_HAWAIIAN_BANK/KAUAI_FEDERAL_CREDIT _UNION_BANK_FAILOVER_DIRECT",
+        "settlement_rail": PRIMARY_FIRST_HAWAIIAN_BANK/KAUAI_FEDERAL_CREDIT_UNION_BANK_FAILOVER_DIRECT",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
