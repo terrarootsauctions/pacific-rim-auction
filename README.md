@@ -73,7 +73,7 @@ async def health_check():
     return {
         "platform": "Pacific Rim Auctions",
         "status": "OPERATIONAL",
-        "settlement_rail": "FIRST_ONLINE_BANK_DIRECT",
+        "settlement_rail": "FIRST_HAWAIIAN_BANK/KAUAI_FEDERAL_CREDIT _UNION_BANK_FAILOVER_DIRECT",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
