@@ -1209,6 +1209,29 @@ def benchmark_projection_next_month():
 
 # To see it:
 # print(benchmark_projection_next_month())
+# ===== REVENUE DRIVEN - FIRST IN THE DOOR =====
+REVENUE_MODE = "revenue_driven"
+FIRST_IN_DOOR = True
+FOLLOW_THE_SUN = True
+
+# Order of work: collect first, marketplace second, everything else after
+REVENUE_PRIORITY = [
+    "unclaimed_property",
+    "probate",
+    "foreclosure",
+    "zombie",
+    "gov_vehicle",
+    "luxury",
+    "yacht",
+]
+
+def revenue_first_sort(items):
+    # items = list of dicts with "category"
+    rank = {c: i for i, c in enumerate(REVENUE_PRIORITY)}
+    return sorted(items, key=lambda x: rank.get(x.get("category", ""), 99))
+
+def is_revenue_work(category):
+    return category in REVENUE_PRIORITY
 
 
 
