@@ -1232,6 +1232,9 @@ def revenue_first_sort(items):
 
 def is_revenue_work(category):
     return category in REVENUE_PRIORITY
+def benchmark_projection_next_month():
+    # Revenue first: unclaimed collection runs before marketplace fee
+    return benchmark_projection_next_month_revenue_first()
 
 
 
