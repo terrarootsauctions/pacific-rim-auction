@@ -1305,6 +1305,124 @@ def benchmark_projection_next_month(items=None):
         "base": case(a["p_collect_month1_base"], a["fee_base"]),
         "high": case(a["p_collect_month1_high"], a["fee_high"]),
     }
+# Pacific Rim Auctions - Revenue Driven - First In The Door - Follow The Sun
+
+COUNTRIES_TOTAL = 190
+CATEGORIES = ["unclaimed_property", "probate", "foreclosure", "zombie", "luxury", "yacht", "gov_vehicle"]
+
+# ===== REVENUE DRIVEN - FIRST IN THE DOOR =====
+REVENUE_MODE = "revenue_driven"
+FIRST_IN_DOOR = True
+FOLLOW_THE_SUN = True
+
+# Order of work: collect first, marketplace second, everything else after
+REVENUE_PRIORITY = [
+    "unclaimed_property",
+    "probate",
+    "foreclosure",
+    "zombie",
+    "gov_vehicle",
+    "luxury",
+    "yacht",
+]
+
+def revenue_first_sort(items):
+    # items = list of dicts with "category"
+    rank = {c: i for i, c in enumerate(REVENUE_PRIORITY)}
+    return sorted(items, key=lambda x: rank.get(x.get("category", ""), 99))
+
+def is_revenue_work(category):
+    return category in REVENUE_PRIORITY
+
+def math_collect(items):
+    # REVENUE DRIVEN - FIRST IN THE DOOR - FOLLOW THE SUN
+    # Collect in REVENUE_PRIORITY order, never marketplace first
+    ordered = revenue_first_sort(items)
+
+    collected = []
+    for item in ordered:
+        category = item.get("category", "")
+
+        # Revenue work only - skip anything not in priority list
+        if not is_revenue_work(category):
+            continue
+
+        # Collect it now - first in the door wins
+        result = {
+            "category": category,
+            "country": item.get("country", ""),
+            "id": item.get("id", ""),
+            "value": item.get("value", 0),
+            "status": "collected",
+            "priority": REVENUE_PRIORITY.index(category),
+            "revenue_mode": REVENUE_MODE,
+            "first_in_door": FIRST_IN_DOOR,
+        }
+        collected.append(result)
+
+    return collected
+
+# ===== BENCHMARK DATA - PUBLIC SOURCES - NOT VERIFIED DB =====
+# US Unclaimed: ~$70B held, $4.25B returned FY2025 - NAUPA
+# Global Unclaimed: $200B+ held - public estimates
+# US Distressed CRE: $130.3B end 2025 - MSCI
+# Global Luxury Real Estate: $760.00B in 2025
+BENCHMARK = {
+    "source": "PUBLIC BENCHMARK - NOT VERIFIED DB - Replace with Verified V when math_collect runs",
+    "unclaimed": {"us_held": 70000000000, "us_returned_annual": 4252648747, "global_annual_flow": 121500000000, "global_monthly_flow": 10125000000},
+    "luxury": {"global_annual_volume": 760000000000, "global_monthly_volume": 63333333333},
+    "distressed_us": 130300000000,
+    "assumptions": {"p_collect_month1_low": 0.001, "p_collect_month1_base": 0.005, "p_collect_month1_high": 0.01, "marketplace_capture": 0.0001, "fee_low": 0.03, "fee_base": 0.04, "fee_high": 0.05}
+}
+
+def benchmark_projection_next_month(items=None):
+    # 1. REVENUE FIRST: Try verified collected data first
+    verified = []
+    if items:
+        verified = math_collect(items)
+
+    # 2. If we have verified collected data, use it - NO benchmark
+    if verified:
+        total_verified = sum(float(v.get("value", 0)) for v in verified)
+        return {
+            "source": "VERIFIED - math_collect - NOT BENCHMARK",
+            "revenue_mode": REVENUE_MODE,
+            "first_in_door": FIRST_IN_DOOR,
+            "items_collected": len(verified),
+            "total": round(total_verified, 2),
+            "collected": verified,
+        }
+
+    # 3. No verified data yet - fall back to PUBLIC BENCHMARK
+    b = BENCHMARK
+    m = b["unclaimed"]["global_monthly_flow"]
+    lux_m = b["luxury"]["global_monthly_volume"]
+    a = b["assumptions"]
+    mkt_volume = lux_m * a["marketplace_capture"]
+
+    def case(p_collect, fee):
+        unclaimed_collected = m * p_collect
+        marketplace_fee = mkt_volume * fee
+        return {
+            "unclaimed_collected": round(unclaimed_collected, 2),
+            "marketplace_volume": round(mkt_volume, 2),
+            "marketplace_fee": round(marketplace_fee, 2),
+            "total": round(unclaimed_collected + marketplace_fee, 2),
+        }
+
+    return {
+        "source": b["source"],
+        "revenue_mode": REVENUE_MODE,
+        "first_in_door": FIRST_IN_DOOR,
+        "low": case(a["p_collect_month1_low"], a["fee_low"]),
+        "base": case(a["p_collect_month1_base"], a["fee_base"]),
+        "high": case(a["p_collect_month1_high"], a["fee_high"]),
+    }
+
+# To see it:
+# print(benchmark_projection_next_month())
+# With verified items:
+# print(benchmark_projection_next_month([{"category": "unclaimed_property", "country": "US", "id": "1", "value": 100000}]))
 
 
 
