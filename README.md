@@ -1153,6 +1153,34 @@ def benchmark_projection_next_month():
 
 # To see it:
 # print(benchmark_projection_next_month())
+def benchmark_projection_next_month():
+    b = BENCHMARK
+    m = b["unclaimed"]["global_monthly_flow"]
+    lux_m = b["luxury"]["global_monthly_volume"]
+    a = b["assumptions"]
+
+    # Marketplace volume captured, then fee applied
+    mkt_volume = lux_m * a["marketplace_capture"]
+
+    def case(p_collect, fee):
+        unclaimed_collected = m * p_collect
+        marketplace_fee = mkt_volume * fee
+        return {
+            "unclaimed_collected": round(unclaimed_collected, 2),
+            "marketplace_volume": round(mkt_volume, 2),
+            "marketplace_fee": round(marketplace_fee, 2),
+            "total": round(unclaimed_collected + marketplace_fee, 2),
+        }
+
+    return {
+        "source": b["source"],
+        "low": case(a["p_collect_month1_low"], a["fee_low"]),
+        "base": case(a["p_collect_month1_base"], a["fee_base"]),
+        "high": case(a["p_collect_month1_high"], a["fee_high"]),
+    }
+
+# To see it:
+# print(benchmark_projection_next_month())
 
 
 
