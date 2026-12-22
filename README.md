@@ -676,6 +676,94 @@ git add main.py requirements.txt render.yaml
 git commit -m "One full file: Vault + Adopt/Drop Claude SDK + AgentCore + Devin PR-only + Platform + Bank Rail"
 git push origin main
 echo "DONE - ONE FILE PUSHED - Render auto-deploying"
+cd ~/pacific-rim-auction
+cat > backend/capture.py << 'PYEOF'
+# backend/capture.py - Pacific Rim Auctions - CAPTURE STACK
+# Bright Data CAPTURE + Claude UNDERSTANDING + Vault + Verify DB PROOF
+# LIVE ONLY - DO NO HARM - FOLLOW LAWS OF THE LAND - SI IS HUMAN IN THE LOOP
+# Public government sources ONLY. No private, no login, no paywall.
+import hashlib, json, os, sqlite3
+from datetime import datetime, timezone
+
+# ===== ADOPT / DROP SWITCHES - ONE PLACE =====
+ADOPT_BRIGHTDATA_RESIDENTIAL = True   # ADOPT: 150M+ IPs, 195 countries
+ADOPT_BRIGHTDATA_UNLOCKER = True      # ADOPT: CAPTCHA / block bypass for gov registries
+ADOPT_BRIGHTDATA_DATASETS = True      # ADOPT: pre-built structured datasets - fastest
+ADOPT_BRIGHTDATA_SCRAPER_API = True   # ADOPT: structured JSON back
+DROP_BRIGHTDATA_DATACENTER_ONLY = True # DROP: gets blocked
+DROP_BRIGHTDATA_SERP = True           # DROP: don't need Google, need official registries
+DROP_PRIVATE_LOGIN_PAYWALL = True     # DROP: public gov sources ONLY
+
+ADOPT_CLAUDE_SDK = True               # ADOPT: brain
+ADOPT_CLAUDE_COMPUTER_USE = True      # ADOPT: JS-heavy portals
+ADOPT_CLAUDE_SKILLS = True            # ADOPT: 1 Skill per country
+DROP_CLAUDE_MANAGED = True            # DROP: hosted, no ZDR
+DROP_CLAUDE_1000_SWARM = True         # DROP: cap at 10
+CLAUDE_MAX_PARALLEL = 10
+
+ADOPT_VAULT = True
+ADOPT_VERIFY_DB = True
+DROP_UNVERIFIED_CLAIMS = True         # DROP: no DB row = no number
+
+DB_PATH = os.getenv("DB_PATH", "pacific_rim.db")
+
+# ===== VAULT =====
+def get_secret(name: str):
+    v = os.getenv(name, "")
+    if not v: raise RuntimeError(f"VAULT_MISSING: {name} not in Render Env Vars")
+    return v
+
+# ===== VERIFY DB - PROOF - OUTSIDE LLM =====
+def verified_db_lookup(query: str, params: tuple, key_column: str):
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute(query, params)
+    cols = [c[0] for c in cur.description]
+    rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    conn.close()
+    if not rows: raise ValueError(f"VERIFICATION_FAILED: 0 rows for {params}")
+    raw = json.dumps(rows, sort_keys=True, default=str)
+    receipt = {"verified_at": datetime.now(timezone.utc).isoformat(), "row_count": len(rows), "sha256": hashlib.sha256(raw.encode()).hexdigest(), "valid_keys": {str(r[key_column]) for r in rows}}
+    return rows, receipt
+
+def verify_ai_claim(ai_output: dict, rows: list, receipt: dict, key_column: str, value_column: str):
+    claimed = str(ai_output.get(key_column))
+    if claimed not in receipt["valid_keys"]: raise AssertionError(f"HALLUCINATION_BLOCKED: {claimed} not in DB")
+    match = next(r for r in rows if str(r[key_column]) == claimed)
+    if str(ai_output.get(value_column)) != str(match[value_column]): raise AssertionError(f"MISMATCH_BLOCKED: AI {ai_output.get(value_column)} vs DB {match[value_column]}")
+    return True
+
+# ===== BRIGHT DATA - CAPTURE - BEST ATTRIBUTES ONLY =====
+def brightdata_config():
+    # ADOPT: Residential + Unlocker + Datasets + Scraper API
+    # Keys from Vault only
+    return {
+        "adopt": {"residential_proxies_195_countries": ADOPT_BRIGHTDATA_RESIDENTIAL, "web_unlocker": ADOPT_BRIGHTDATA_UNLOCKER, "datasets": ADOPT_BRIGHTDATA_DATASETS, "scraper_api_json": ADOPT_BRIGHTDATA_SCRAPER_API},
+        "drop": {"datacenter_only": DROP_BRIGHTDATA_DATACENTER_ONLY, "serp": DROP_BRIGHTDATA_SERP, "private_login_paywall": DROP_PRIVATE_LOGIN_PAYWALL},
+        "api_key_from": "BRIGHTDATA_API_KEY - Render Env Vars / Vault ONLY",
+        "zone": os.getenv("BRIGHTDATA_ZONE", "pacific_rim_capture"),
+        "countries": 190, "mode": "public_government_sources_only", "laws": "DO_NO_HARM_FOLLOW_LAWS_OF_LAND",
+    }
+
+def capture_request_for_country(country_code: str, source_type: str):
+    # source_type: unclaimed_property | probate | foreclosure | zombie | luxury | gov_vehicle | yacht
+    # DROP gate: only public gov sources
+    allowed = ["unclaimed_property", "probate", "foreclosure", "zombie", "luxury", "gov_vehicle", "yacht"]
+    if source_type not in allowed: raise ValueError(f"DROP: source_type {source_type} not allowed")
+    if DROP_PRIVATE_LOGIN_PAYWALL and source_type in ["private", "login", "paywall"]: raise ValueError("DROP: private/login/paywall blocked")
+    return {"country": country_code, "source_type": source_type, "capture_tool": "BrightData Web Unlocker + Residential 195 countries", "understanding_tool": "Claude Agent SDK + Skills", "proof_tool": "Vault + verified_db_lookup", "rules": ["public_only", "respect_robots", "respect_rate_limit", "no_personal_data", "do_no_harm"]}
+
+# ===== CLAUDE - UNDERSTANDING =====
+def claude_config():
+    return {"adopt_sdk": ADOPT_CLAUDE_SDK, "adopt_computer_use": ADOPT_CLAUDE_COMPUTER_USE, "adopt_skills": ADOPT_CLAUDE_SKILLS, "drop_managed": DROP_CLAUDE_MANAGED, "drop_1000_swarm": DROP_CLAUDE_1000_SWARM, "max_parallel": CLAUDE_MAX_PARALLEL, "model": "claude-sonnet-5.5", "api_key_from": "ANTHROPIC_API_KEY - Vault ONLY", "job": "read Bright Data JSON, extract fields, structure for DB, NEVER invent numbers"}
+
+def get_capture_stack():
+    return {"brightdata_capture": brightdata_config(), "claude_understanding": claude_config(), "vault": ADOPT_VAULT, "verify_db": ADOPT_VERIFY_DB, "drop_unverified": DROP_UNVERIFIED_CLAIMS, "rules": ["SI IS HUMAN IN THE LOOP", "NO AGENT MOVES MONEY", "NO DATA = NO NUMBER", "DO NO HARM - FOLLOW LAWS OF THE LAND"]}
+PYEOF
+git add backend/capture.py
+git commit -m "Capture Stack: Bright Data ADOPT Residential/Unlocker/Datasets/Scraper, Claude ADOPT SDK, Vault + Verify DB Proof"
+git push origin main
+echo "DONE - CAPTURE STACK PUSHED"
 
 
 
