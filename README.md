@@ -1235,6 +1235,33 @@ def is_revenue_work(category):
 def benchmark_projection_next_month():
     # Revenue first: unclaimed collection runs before marketplace fee
     return benchmark_projection_next_month_revenue_first()
+def math_collect(items):
+    # REVENUE DRIVEN - FIRST IN THE DOOR - FOLLOW THE SUN
+    # Collect in REVENUE_PRIORITY order, never marketplace first
+    ordered = revenue_first_sort(items)
+
+    collected = []
+    for item in ordered:
+        category = item.get("category", "")
+
+        # Revenue work only - skip anything not in priority list
+        if not is_revenue_work(category):
+            continue
+
+        # Collect it now - first in the door wins
+        result = {
+            "category": category,
+            "country": item.get("country", ""),
+            "id": item.get("id", ""),
+            "value": item.get("value", 0),
+            "status": "collected",
+            "priority": REVENUE_PRIORITY.index(category),
+            "revenue_mode": REVENUE_MODE,
+            "first_in_door": FIRST_IN_DOOR,
+        }
+        collected.append(result)
+
+    return collected
 
 
 
