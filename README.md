@@ -312,6 +312,94 @@ services:
 
 import hashlib import json from datetime import datetime, timezone def verified_db_lookup(db_conn, query: str, params: tuple, key_column: str): # 1. Execute directly against the database (outside the LLM) cursor = db_conn.cursor() cursor.execute(query, params) columns = [col[0] for col in cursor.description] rows = [dict(zip(columns, row)) for row in cursor.fetchall()] # 2. Deterministic gate: fail immediately if no record exists if not rows: raise ValueError(f"VERIFICATION_FAILED: 0 rows returned for params={params}") # 3. Generate tamper-evident audit receipt raw_json = json.dumps(rows, sort_keys=True, default=str) receipt = { "verified_at": datetime.now(timezone.utc).isoformat(), "row_count": len(rows), "sha256": hashlib.sha256(raw_json.encode()).hexdigest(), "valid_keys": {str(r[key_column]) for r in rows}, } return rows, receipt def verify_ai_claim(ai_output: dict, rows: list[dict], receipt: dict, key_column: str, value_column: str): # 4. Cross-check AI's claimed ID and value against actual DB rows claimed_id = str(ai_output.get(key_column)) if claimed_id not in receipt["valid_keys"]: raise AssertionError(f"HALLUCINATION_BLOCKED: ID {claimed_id} not in DB result") matching_row = next(r for r in rows if str(r[key_column]) == claimed_id) if str(ai_output.get(value_column)) != str(matching_row[value_column]): raise
 AssertionError( f"MISMATCH_BLOCKED: AI said {ai_output.get(value_column)}, DB has {matching_row[value_column]}" ) return True
+cd ~/pacific-rim-auction 2>/dev/null || cd ~/storage/shared/pacific-rim-auction 2>/dev/null || cd ~ && cd pacific-rim-auction
+mkdir -p backend
+cat > backend/vault.py << 'PYEOF'
+# backend/vault.py - Pacific Rim Auctions Vault
+# LIVE ONLY - No secrets in code. All values from Render Env Vars / Vault.
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
+
+def _mask(value: str, show_last: int = 4):
+    if not value:
+        return "NOT_CONFIGURED"
+    value = str(value)
+    if len(value) <= show_last:
+        return "****"
+    return "****" + value[-show_last:]
+
+def _audit(action: str, rail: str, masked_ref: str):
+    receipt = {
+        "vault_action": action,
+        "rail": rail,
+        "masked_ref": masked_ref,
+        "at": datetime.now(timezone.utc).isoformat(),
+        "sha256": hashlib.sha256(f"{action}:{rail}:{masked_ref}".encode()).hexdigest()[:16]
+    }
+    print(f"VAULT_AUDIT | {json.dumps(receipt)}")
+    return receipt
+
+def get_bank_rail():
+    primary_routing = os.getenv("BANK_ROUTING_NUMBER", "")
+    if primary_routing:
+        rail = {
+            "rail": "FIRST_HAWAIIAN_PRIMARY",
+            "bank_name": os.getenv("BANK_NAME", "First Hawaiian Bank Primary / Kauai Federal Credit Union Bank failover"),
+            "account_holder": os.getenv("BANK_ACCOUNT_HOLDER", "Pacific Rim Auctions"),
+            "routing_number": primary_routing,
+            "account_number": os.getenv("BANK_ACCOUNT_NUMBER", ""),
+            "routing_masked": _mask(primary_routing),
+            "account_masked": _mask(os.getenv("BANK_ACCOUNT_NUMBER", "")),
+        }
+        _audit("READ_PRIMARY", rail["rail"], rail["account_masked"])
+        return rail
+    rail = {
+        "rail": "KAUAI_FEDERAL_FAILOVER",
+        "bank_name": "Kauai Federal Credit Union Bank - Failover",
+        "account_holder": os.getenv("BANK_ACCOUNT_HOLDER", "Pacific Rim Auctions"),
+        "routing_number": os.getenv("BANK_ROUTING_NUMBER_FAILOVER", ""),
+        "account_number": os.getenv("BANK_ACCOUNT_NUMBER_FAILOVER", ""),
+        "routing_masked": _mask(os.getenv("BANK_ROUTING_NUMBER_FAILOVER", "")),
+        "account_masked": _mask(os.getenv("BANK_ACCOUNT_NUMBER_FAILOVER", "")),
+    }
+    _audit("READ_FAILOVER", rail["rail"], rail["account_masked"])
+    return rail
+
+def get_public_rail_info():
+    rail = get_bank_rail()
+    return {
+        "rail": rail["rail"],
+        "bank_name": rail["bank_name"],
+        "account_holder": rail["account_holder"],
+        "routing_masked": rail["routing_masked"],
+        "account_masked": rail["account_masked"],
+    }
+
+def get_settlement_rail_for_verified_checkout(reference_id: str):
+    rail = get_bank_rail()
+    _audit("SETTLEMENT_ISSUED", rail["rail"], f"REF:{reference_id}")
+    return rail
+PYEOF
+python3 -c "
+import pathlib
+p = pathlib.Path('backend/main.py')
+if not p.exists():
+    p = pathlib.Path('main.py')
+t = p.read_text()
+if 'from vault import' not in t:
+    t = t.replace('from pydantic import BaseModel', 'from pydantic import BaseModel\ntry:\n    from vault import get_settlement_rail_for_verified_checkout, get_public_rail_info\nexcept ImportError:\n    from backend.vault import get_settlement_rail_for_verified_checkout, get_public_rail_info')
+    t = t.replace('bank_details = get_bank_details()', 'bank_details = get_settlement_rail_for_verified_checkout(reference_id)')
+    p.write_text(t)
+    print('PATCHED', p)
+else:
+    print('ALREADY WIRED', p)
+"
+git add backend/vault.py backend/main.py main.py 2>/dev/null; git add backend/vault.py
+git commit -m "Vault integrated: sealed bank rails, masked public, verified checkout only, First Hawaiian primary / Kauai Federal failover"
+git push origin main
+echo "DONE - Vault pushed. Render will auto-deploy."
 
 
 
