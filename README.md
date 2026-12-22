@@ -1,4 +1,4 @@
-8I#First Hawaiian Bank primary/Kauai Federal credit union bank,as failover 
+98I#First Hawaiian Bank primary/Kauai Federal credit union bank,as failover 
 # pacific-rim-auction
 Pacific Rim Auctions: Global Unclaimed Asset Marketplace
 
@@ -1125,6 +1125,34 @@ git add backend/math_collect.py
 git commit -m "Math Collect: BENCHMARK + VERIFIED auto-switch - Next Month Projection Low/Base/High"
 git push origin main
 echo "DONE - MATH COLLECT WITH BENCHMARK + VERIFIED PUSHED - Render will pull it"
+def benchmark_projection_next_month():
+    b = BENCHMARK
+    m = b["unclaimed"]["global_monthly_flow"]
+    lux_m = b["luxury"]["global_monthly_volume"]
+    a = b["assumptions"]
+
+    # Marketplace volume captured, then fee applied
+    mkt_volume = lux_m * a["marketplace_capture"]
+
+    def case(p_collect, fee):
+        unclaimed_collected = m * p_collect
+        marketplace_fee = mkt_volume * fee
+        return {
+            "unclaimed_collected": round(unclaimed_collected, 2),
+            "marketplace_volume": round(mkt_volume, 2),
+            "marketplace_fee": round(marketplace_fee, 2),
+            "total": round(unclaimed_collected + marketplace_fee, 2),
+        }
+
+    return {
+        "source": b["source"],
+        "low": case(a["p_collect_month1_low"], a["fee_low"]),
+        "base": case(a["p_collect_month1_base"], a["fee_base"]),
+        "high": case(a["p_collect_month1_high"], a["fee_high"]),
+    }
+
+# To see it:
+# print(benchmark_projection_next_month())
 
 
 
