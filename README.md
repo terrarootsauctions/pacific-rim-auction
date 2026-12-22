@@ -1262,6 +1262,49 @@ def math_collect(items):
         collected.append(result)
 
     return collected
+def benchmark_projection_next_month(items=None):
+    # 1. REVENUE FIRST: Try verified collected data first
+    verified = []
+    if items:
+        verified = math_collect(items)
+
+    # 2. If we have verified collected data, use it - NO benchmark
+    if verified:
+        total_verified = sum(float(v.get("value", 0)) for v in verified)
+        return {
+            "source": "VERIFIED - math_collect - NOT BENCHMARK",
+            "revenue_mode": REVENUE_MODE,
+            "first_in_door": FIRST_IN_DOOR,
+            "items_collected": len(verified),
+            "total": round(total_verified, 2),
+            "collected": verified,
+        }
+
+    # 3. No verified data yet - fall back to PUBLIC BENCHMARK
+    b = BENCHMARK
+    m = b["unclaimed"]["global_monthly_flow"]
+    lux_m = b["luxury"]["global_monthly_volume"]
+    a = b["assumptions"]
+    mkt_volume = lux_m * a["marketplace_capture"]
+
+    def case(p_collect, fee):
+        unclaimed_collected = m * p_collect
+        marketplace_fee = mkt_volume * fee
+        return {
+            "unclaimed_collected": round(unclaimed_collected, 2),
+            "marketplace_volume": round(mkt_volume, 2),
+            "marketplace_fee": round(marketplace_fee, 2),
+            "total": round(unclaimed_collected + marketplace_fee, 2),
+        }
+
+    return {
+        "source": b["source"],
+        "revenue_mode": REVENUE_MODE,
+        "first_in_door": FIRST_IN_DOOR,
+        "low": case(a["p_collect_month1_low"], a["fee_low"]),
+        "base": case(a["p_collect_month1_base"], a["fee_base"]),
+        "high": case(a["p_collect_month1_high"], a["fee_high"]),
+    }
 
 
 
