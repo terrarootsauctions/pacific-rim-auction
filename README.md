@@ -1007,6 +1007,124 @@ git add backend/math_collect.py
 git commit -m "Math Collection: N,V,P,F,R_TOTAL,Coverage,Accuracy across 190 countries - Verified DB only"
 git push origin main
 echo "DONE - MATH COLLECTION PUSHED - Render will pull it"
+cd ~/pacific-rim-auction
+cat > backend/math_collect.py << 'PYEOF'
+# backend/math_collect.py - Pacific Rim Auctions - MATHEMATICAL COLLECTION
+# BENCHMARK + VERIFIED - Across 190 Countries - Revenue ONLY from Math
+# NO DATA = NO NUMBER - BENCHMARK is labeled BENCHMARK, VERIFIED is labeled VERIFIED
+# DO NO HARM - FOLLOW LAWS OF THE LAND - SI IS HUMAN IN THE LOOP
+import hashlib, json, os, sqlite3
+from datetime import datetime, timezone
+DB_PATH = os.getenv("DB_PATH", "pacific_rim.db")
+COUNTRIES_TOTAL = 190
+CATEGORIES = ["unclaimed_property","probate","foreclosure","zombie","luxury","yacht","gov_vehicle"]
+
+# ===== BENCHMARK DATA - PUBLIC SOURCES - NOT VERIFIED DB =====
+# US Unclaimed: ~$70B held, $4.25B returned FY2025 - NAUPA
+# Global Unclaimed: $200B+ held - public estimates
+# US Distressed CRE: $130.3B end 2025 - MSCI
+# Global Luxury Real Estate: $760.00B in 2025
+BENCHMARK = {
+  "source": "PUBLIC BENCHMARK - NOT VERIFIED DB - Replace with Verified V when math_collect runs",
+  "unclaimed": {"us_held": 70000000000, "us_returned_annual": 4252648747, "global_annual_flow": 12150000000, "global_monthly_flow": 1012500000},
+  "luxury": {"global_annual_volume": 760000000000, "global_monthly_volume": 63333333333},
+  "distressed_us": 130300000000,
+  "assumptions": {"p_collect_month1_low": 0.001, "p_collect_month1_base": 0.005, "p_collect_month1_high": 0.01, "marketplace_capture": 0.0001, "fee_low": 0.03, "fee_base": 0.04, "fee_high": 0.05}
+}
+
+def benchmark_projection_next_month():
+    b = BENCHMARK
+    m = b["unclaimed"]["global_monthly_flow"]
+    lv = b["luxury"]["global_monthly_volume"]
+    # FORMULAS: R = V x P x F
+    low_unclaimed = m * b["assumptions"]["p_collect_month1_low"] * 1.00
+    base_unclaimed = m * b["assumptions"]["p_collect_month1_base"] * 1.00
+    high_unclaimed = m * b["assumptions"]["p_collect_month1_high"] * 1.00
+    low_mkt = lv * b["assumptions"]["marketplace_capture"] * b["assumptions"]["fee_low"]
+    base_mkt = lv * b["assumptions"]["marketplace_capture"] * b["assumptions"]["fee_base"]
+    high_mkt = lv * b["assumptions"]["marketplace_capture"] * b["assumptions"]["fee_high"]
+    # TerraRoots = 0 until verified - DO NOT ESTIMATE PHYSICAL ASSETS
+    return {
+      "mode": "BENCHMARK",
+      "label": "BENCHMARK - Public Data - NOT Verified DB",
+      "next_month": {
+        "low": {"unclaimed": round(low_unclaimed,2), "marketplace": round(low_mkt,2), "terraroots": 0, "total": round(low_unclaimed+low_mkt,2)},
+        "base": {"unclaimed": round(base_unclaimed,2), "marketplace": round(base_mkt,2), "terraroots": 0, "total": round(base_unclaimed+base_mkt,2)},
+        "high": {"unclaimed": round(high_unclaimed,2), "marketplace": round(high_mkt,2), "terraroots": 0, "total": round(high_unclaimed+high_mkt,2)}
+      },
+      "math": "R_unclaimed = V_monthly_flow x P_collect x 1.00 | R_marketplace = V_volume x 0.01% x F",
+      "sources": ["NAUPA FY2025 $4.25B returned, $70B held US", "Global Unclaimed $200B+ public estimate", "MSCI US Distressed $130.3B end 2025", "Global Luxury $760B 2025"],
+      "rule": "Replace V with Verified V when DB has data - BENCHMARK auto-switches to VERIFIED"
+    }
+
+# ===== VERIFIED DB - PROOF - OUTSIDE LLM =====
+def verified_db_lookup(query: str, params: tuple, key_column: str):
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute(query, params)
+    cols = [c[0] for c in cur.description]
+    rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    conn.close()
+    if not rows: raise ValueError(f"VERIFICATION_FAILED: 0 rows for {params}")
+    raw = json.dumps(rows, sort_keys=True, default=str)
+    receipt = {"verified_at": datetime.now(timezone.utc).isoformat(), "row_count": len(rows), "sha256": hashlib.sha256(raw.encode()).hexdigest(), "valid_keys": {str(r[key_column]) for r in rows}}
+    return rows, receipt
+
+def init_math_tables():
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS math_records (record_id TEXT PRIMARY KEY, country_code TEXT, category TEXT, verified_value_usd REAL, source_url TEXT, source_date TEXT, sha256 TEXT, status TEXT DEFAULT 'LIVE')""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS math_projections (country_code TEXT, category TEXT, n_records INTEGER, v_total REAL, p_collect REAL, fee_rate REAL, revenue REAL, coverage REAL, accuracy REAL, updated_at TEXT, PRIMARY KEY(country_code, category))""")
+    conn.commit(); conn.close()
+
+def calculate_country_category(country_code: str, category: str, p_collect: float, fee_rate: float, entity: str):
+    init_math_tables()
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("SELECT record_id, verified_value_usd, source_url FROM math_records WHERE country_code=? AND category=? AND status='LIVE' AND record_id IS NOT NULL AND source_url IS NOT NULL AND verified_value_usd IS NOT NULL", (country_code, category))
+    rows = cur.fetchall()
+    conn.close()
+    N = len(rows)
+    V = sum(float(r[1]) for r in rows) if rows else 0.0
+    if entity == "PRA_100": R = V * p_collect * 1.00
+    elif entity == "PRA_LLC": R = V * p_collect * fee_rate
+    elif entity == "TERRAROOTS": R = V * p_collect * 1.00
+    else: raise ValueError("DROP: unknown entity")
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("INSERT OR REPLACE INTO math_projections (country_code, category, n_records, v_total, p_collect, fee_rate, revenue, coverage, accuracy, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", (country_code, category, N, V, p_collect, fee_rate, R, 0.0, 1.0 if N>0 else 0.0, datetime.now(timezone.utc).isoformat()))
+    conn.commit(); conn.close()
+    return {"country": country_code, "category": category, "entity": entity, "N": N, "V": V, "P": p_collect, "F": fee_rate, "R": R}
+
+def calculate_total_revenue():
+    init_math_tables()
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cur = conn.cursor()
+        cur.execute("SELECT COALESCE(SUM(revenue),0) FROM math_projections")
+        R_TOTAL = cur.fetchone()[0]
+        cur.execute("SELECT COUNT(DISTINCT country_code) FROM math_projections WHERE n_records>0")
+        countries_with_data = cur.fetchone()[0]
+        cur.execute("SELECT COALESCE(SUM(n_records),0) FROM math_projections")
+        total_records = cur.fetchone()[0]
+        conn.close()
+    except Exception:
+        R_TOTAL = 0; countries_with_data = 0; total_records = 0
+    coverage = countries_with_data / COUNTRIES_TOTAL if COUNTRIES_TOTAL else 0
+    # AUTO-SWITCH: If no verified data, return BENCHMARK. If verified data exists, return VERIFIED.
+    if total_records == 0 or R_TOTAL == 0:
+        bench = benchmark_projection_next_month()
+        bench["verified_status"] = {"R_TOTAL_verified": 0, "countries_with_verified_data": 0, "coverage": 0.0, "coverage_display": "0/190", "total_verified_records": 0, "mode": "BENCHMARK - No Verified Data Yet - Showing Benchmark"}
+        return bench
+    return {"mode": "VERIFIED", "label": "VERIFIED - From Your DB Only - NO DATA = NO NUMBER", "R_TOTAL": R_TOTAL, "countries_with_verified_data": countries_with_data, "coverage": coverage, "coverage_display": f"{countries_with_data}/190", "total_verified_records": total_records, "benchmark_for_comparison": benchmark_projection_next_month()["next_month"], "rule": "VERIFIED MODE ACTIVE - Benchmark is now only for comparison"}
+
+def get_math_stack():
+    return {"tool": "Bright Data MCP v5.2.0 - CAPTURE", "understanding": "Claude Agent SDK - STRUCTURE", "proof": "Vault + verified_db_lookup - PROOF", "math": "N, V, P, F, R_TOTAL, Coverage, Accuracy", "countries": 190, "categories": CATEGORIES, "entities": ["PRA_100 - 100%", "PRA_LLC - 3-5%", "TERRAROOTS - 100% physical"], "modes": ["BENCHMARK - Public Data", "VERIFIED - Your DB Only - Auto-Switch"], "rules": ["Public gov sources ONLY", "record_id + source_url + sha256 required", "DROP any unverified record", "DO NO HARM - FOLLOW LAWS OF THE LAND", "SI IS HUMAN IN THE LOOP"]}
+PYEOF
+git add backend/math_collect.py
+git commit -m "Math Collect: BENCHMARK + VERIFIED auto-switch - Next Month Projection Low/Base/High"
+git push origin main
+echo "DONE - MATH COLLECT WITH BENCHMARK + VERIFIED PUSHED - Render will pull it"
 
 
 
