@@ -1423,6 +1423,47 @@ def benchmark_projection_next_month(items=None):
 # print(benchmark_projection_next_month())
 # With verified items:
 # print(benchmark_projection_next_month([{"category": "unclaimed_property", "country": "US", "id": "1", "value": 100000}]))
+# === ADOPT-OR-DROP LOCK - PERMANENT RULE ===
+# Adopt the ATTRIBUTE, not the tool.
+# No DATA = no adopt. No verification = no lock-in.
+
+ADOPTED_ATTRIBUTES = {}  # name -> {"source_tool": "", "verified_score": 0, "adopted_on": ""}
+
+def evaluate_attribute(name, source_tool, verified_score, is_useful, is_safe):
+    """
+    verified_score: 0-100, must come from OUR OWN test, not vendor claim
+    Returns: ADOPTED / DROPPED / REJECTED
+    """
+    if not is_safe:
+        return f"DROPPED: {name} from {source_tool} - failed safety / do-no-harm"
+    if not is_useful:
+        return f"DROPPED: {name} from {source_tool} - not useful for collect/understand/prove/move"
+    if verified_score < 80:
+        return f"REJECTED: {name} from {source_tool} - verified_score {verified_score} < 80, no DATA = no adopt"
+
+    # Adopt ONLY the attribute, not the whole tool
+    ADOPTED_ATTRIBUTES[name] = {
+        "source_tool": source_tool,
+        "verified_score": verified_score,
+        "adopted_on": "now"
+    }
+    return f"ADOPTED ATTRIBUTE: {name} from {source_tool} - score {verified_score}"
+
+def retest_attributes():
+    """Run on a timer. If an adopted attribute falls below 80 on re-test, drop it."""
+    dropped = []
+    for name, info in list(ADOPTED_ATTRIBUTES.items()):
+        # In live code, re-run your real test here and get a new score
+        new_score = info["verified_score"]  # placeholder for live re-test
+        if new_score < 80:
+            del ADOPTED_ATTRIBUTES[name]
+            dropped.append(name)
+    return dropped
+
+# Example - how it would work in real life:
+# evaluate_attribute("faster_matching", "Quantum Tool X", 92, True, True) -> ADOPTED
+# evaluate_attribute("eternal_archive", "Crystal Tool Y", 95, True, True) -> ADOPTED
+# evaluate_attribute("quantum_fusion_hype", "Tool Z", 10, False, True) -> REJECTED
 
 
 
