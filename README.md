@@ -1,4 +1,4 @@
-I#First Hawaiian Bank primary/Kauai Federal credit union bank,as failover 
+8I#First Hawaiian Bank primary/Kauai Federal credit union bank,as failover 
 # pacific-rim-auction
 Pacific Rim Auctions: Global Unclaimed Asset Marketplace
 
@@ -933,6 +933,80 @@ git add backend/pacific_rim_one.py requirements.txt render.yaml
 git commit -m "One Tool One File: Bright Data MCP + Claude + Vault + Verify DB + Math Revenue"
 git push origin main
 echo "DONE - ONE TOOL ONE FILE PUSHED"
+cd ~/pacific-rim-auction
+cat > backend/math_collect.py << 'PYEOF'
+# backend/math_collect.py - Pacific Rim Auctions - MATHEMATICAL COLLECTION
+# Collect mathematically across 190 countries - Revenue ONLY from Verified DB
+# NO DATA = NO NUMBER - NO ESTIMATES - NO AVERAGES FROM OTHER COUNTRIES
+import hashlib, json, os, sqlite3
+from datetime import datetime, timezone
+DB_PATH = os.getenv("DB_PATH", "pacific_rim.db")
+COUNTRIES_TOTAL = 190
+CATEGORIES = ["unclaimed_property","probate","foreclosure","zombie","luxury","yacht","gov_vehicle"]
+
+def verified_db_lookup(query: str, params: tuple, key_column: str):
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute(query, params)
+    cols = [c[0] for c in cur.description]
+    rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    conn.close()
+    if not rows: raise ValueError(f"VERIFICATION_FAILED: 0 rows for {params}")
+    raw = json.dumps(rows, sort_keys=True, default=str)
+    receipt = {"verified_at": datetime.now(timezone.utc).isoformat(), "row_count": len(rows), "sha256": hashlib.sha256(raw.encode()).hexdigest(), "valid_keys": {str(r[key_column]) for r in rows}}
+    return rows, receipt
+
+def init_math_tables():
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("""CREATE TABLE IF NOT EXISTS math_records (record_id TEXT PRIMARY KEY, country_code TEXT, category TEXT, verified_value_usd REAL, source_url TEXT, source_date TEXT, sha256 TEXT, status TEXT DEFAULT 'LIVE')""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS math_projections (country_code TEXT, category TEXT, n_records INTEGER, v_total REAL, p_collect REAL, fee_rate REAL, revenue REAL, coverage REAL, accuracy REAL, updated_at TEXT, PRIMARY KEY(country_code, category))""")
+    conn.commit(); conn.close()
+
+def calculate_country_category(country_code: str, category: str, p_collect: float, fee_rate: float, entity: str):
+    # entity: PRA_100 | PRA_LLC | TERRAROOTS
+    # DROP gate: no record_id, no source_url, no value = DROP, does not enter math
+    init_math_tables()
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("SELECT record_id, verified_value_usd, source_url FROM math_records WHERE country_code=? AND category=? AND status='LIVE' AND record_id IS NOT NULL AND source_url IS NOT NULL AND verified_value_usd IS NOT NULL", (country_code, category))
+    rows = cur.fetchall()
+    conn.close()
+    N = len(rows)
+    V = sum(float(r[1]) for r in rows) if rows else 0.0
+    # MATH - EXACT FORMULAS
+    if entity == "PRA_100": R = V * p_collect * 1.00
+    elif entity == "PRA_LLC": R = V * p_collect * fee_rate  # fee_rate 0.03 to 0.05
+    elif entity == "TERRAROOTS": R = V * p_collect * 1.00
+    else: raise ValueError("DROP: unknown entity")
+    # PROOF - save projection
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("INSERT OR REPLACE INTO math_projections (country_code, category, n_records, v_total, p_collect, fee_rate, revenue, coverage, accuracy, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", (country_code, category, N, V, p_collect, fee_rate, R, 0.0, 1.0 if N>0 else 0.0, datetime.now(timezone.utc).isoformat()))
+    conn.commit(); conn.close()
+    return {"country": country_code, "category": category, "entity": entity, "N": N, "V": V, "P": p_collect, "F": fee_rate, "R": R}
+
+def calculate_total_revenue():
+    init_math_tables()
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("SELECT COALESCE(SUM(revenue),0) FROM math_projections")
+    R_TOTAL = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(DISTINCT country_code) FROM math_projections WHERE n_records>0")
+    countries_with_data = cur.fetchone()[0]
+    cur.execute("SELECT COALESCE(SUM(n_records),0) FROM math_projections")
+    total_records = cur.fetchone()[0]
+    conn.close()
+    coverage = countries_with_data / COUNTRIES_TOTAL if COUNTRIES_TOTAL else 0
+    return {"R_TOTAL": R_TOTAL, "countries_with_verified_data": countries_with_data, "coverage": coverage, "coverage_display": f"{countries_with_data}/190", "total_verified_records": total_records, "rule": "NO DATA = NO NUMBER - If coverage < 190/190, projection is NOT complete"}
+
+def get_math_stack():
+    return {"tool": "Bright Data MCP v5.2.0 - CAPTURE", "understanding": "Claude Agent SDK - STRUCTURE", "proof": "Vault + verified_db_lookup - PROOF", "math": "N, V, P, F, R_TOTAL, Coverage, Accuracy", "countries": 190, "categories": CATEGORIES, "entities": ["PRA_100 - 100%", "PRA_LLC - 3-5%", "TERRAROOTS - 100% physical"], "rules": ["Public gov sources ONLY", "record_id + source_url + sha256 required", "DROP any unverified record", "DO NO HARM - FOLLOW LAWS OF THE LAND", "SI IS HUMAN IN THE LOOP"]}
+PYEOF
+git add backend/math_collect.py
+git commit -m "Math Collection: N,V,P,F,R_TOTAL,Coverage,Accuracy across 190 countries - Verified DB only"
+git push origin main
+echo "DONE - MATH COLLECTION PUSHED - Render will pull it"
 
 
 
