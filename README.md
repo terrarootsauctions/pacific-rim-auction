@@ -302,12 +302,12 @@ services:
       - key: PYTHONUNBUFFERED
         value: "1"
       - key: BANK_NAME
-        value: "First Hawaiian Bank"Primary/ "Kauai Federal Credit Union Bank"is the failover. 
+        value: "First Hawaiian Bank Primary/ "Kauai Federal Credit Union Bank"is the failover. 
       - key: BANK_ACCOUNT_HOLDER
         value: "Pacific Rim Auctions"
-      - key: BANK_ROUTING_NUMBER
+      - key: BANK ROUTING NUMBER
         sync: 
-      - key: BANK_ACCOUNT_NUMBER
+      - key: BANK ACCOUNT NUMBER
         sync: 
       
 
