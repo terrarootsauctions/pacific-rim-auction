@@ -1637,6 +1637,111 @@ def run_forever_365():
         # Wait for next handoff - in live Render, this is a worker / cron, not a sleep loop
         time.sleep(3600)  # check every hour, hand off as sun moves
         # Never break. Never stop. Following the sun.
+# === HANDOFF + RESUME + REVENUE MOVE - NEVER DROP WORK ===
+# Work is HELD, not lost. Picked up next day / next zone until COMPLETED.
+# Only COMPLETED + REVENUE MOVED closes a job.
+
+from datetime import datetime
+import json
+
+# Every job lives here until REVENUE MOVED. This is your Verify DB in live code.
+# In Render, this must be persistent storage / Vault + Verify DB, NOT memory only.
+JOB_QUEUE = {}  # job_id -> job dict
+
+JOB_STATES = ["FOUND", "STARTED", "HELD", "PICKED_UP", "COMPLETED", "REVENUE_MOVED"]
+
+def create_job(job_id, category, country, amount_estimate=None):
+    """FOUND - new work found by math_collect"""
+    JOB_QUEUE[job_id] = {
+        "job_id": job_id,
+        "category": category,  # unclaimed, probate, foreclosure, zombie, gov_vehicle, luxury, yacht, marketplace
+        "country": country,
+        "state": "FOUND",
+        "progress_pct": 0,
+        "last_checkpoint": "started",
+        "days_worked": 0,
+        "created_at": str(datetime.now()),
+        "updated_at": str(datetime.now()),
+        "revenue_moved": False,
+        "revenue_amount_verified": None,
+        "bank_rail": None,
+        "notes": []
+    }
+    return JOB_QUEUE[job_id]
+
+def save_checkpoint(job_id, progress_pct, checkpoint_note):
+    """HELD - sun moved, work not done. SAVE exactly where we are."""
+    job = JOB_QUEUE.get(job_id)
+    if not job:
+        return f"Job {job_id} not found"
+    job["progress_pct"] = progress_pct
+    job["last_checkpoint"] = checkpoint_note
+    job["state"] = "HELD"
+    job["updated_at"] = str(datetime.now())
+    job["notes"].append(f"HELD at {progress_pct}% - {checkpoint_note} - will resume, not restart")
+    return f"HELD: {job_id} saved at {progress_pct}% - {checkpoint_note}"
+
+def pick_up_job(job_id):
+    """PICKED UP - next day / next zone resumes from checkpoint, never from 0"""
+    job = JOB_QUEUE.get(job_id)
+    if not job:
+        return f"Job {job_id} not found"
+    if job["state"] in ["COMPLETED", "REVENUE_MOVED"]:
+        return f"Job {job_id} already {job['state']} - do not rework"
+    job["state"] = "PICKED_UP"
+    job["days_worked"] += 1
+    job["updated_at"] = str(datetime.now())
+    return f"PICKED UP: {job_id} resuming from {job['progress_pct']}% - checkpoint: {job['last_checkpoint']} - Day {job['days_worked']}"
+
+def complete_and_move_revenue(job_id, verified_amount, bank_rail="FIRST_HAWAIIAN_PRIMARY"):
+    """
+    COMPLETED + REVENUE MOVED - ONLY this closes a job.
+    verified_amount must come from verified data, not benchmark.
+    bank_rail: FIRST_HAWAIIAN_PRIMARY, fallback KAUAI_FEDERAL if primary fails.
+    """
+    job = JOB_QUEUE.get(job_id)
+    if not job:
+        return f"Job {job_id} not found"
+    if job["progress_pct"] < 100:
+        return f"Cannot move revenue for {job_id} - only {job['progress_pct']}% complete. Must finish first."
+
+    job["state"] = "COMPLETED"
+    job["revenue_amount_verified"] = verified_amount
+    job["bank_rail"] = bank_rail
+    job["updated_at"] = str(datetime.now())
+    job["notes"].append(f"COMPLETED - verified ${verified_amount} - moving to {bank_rail}")
+
+    # In live code: this is where ISO 20022 collect-only move happens.
+    # No payouts. Collect-only. First Hawaiian primary, Kauai Federal failover.
+    job["state"] = "REVENUE_MOVED"
+    job["revenue_moved"] = True
+    job["progress_pct"] = 100
+    return f"REVENUE MOVED: {job_id} - ${verified_amount} verified -> {bank_rail} - JOB CLOSED"
+
+def follow_sun_with_handoff(active_zone, jobs_for_zone):
+    """
+    Daily loop: pick up ALL HELD jobs first, then start new jobs.
+    HELD jobs always come before new jobs. Never leave old work behind.
+    """
+    results = []
+    # 1. PICK UP HELD WORK FIRST - this is the key
+    held = [j for j in jobs_for_zone if JOB_QUEUE.get(j, {}).get("state") == "HELD"]
+    for job_id in held:
+        results.append(pick_up_job(job_id))
+
+    # 2. START NEW WORK ONLY AFTER HELD IS PICKED UP
+    new = [j for j in jobs_for_zone if JOB_QUEUE.get(j, {}).get("state") == "FOUND"]
+    for job_id in new:
+        JOB_QUEUE[job_id]["state"] = "STARTED"
+        results.append(f"STARTED: {job_id} in {active_zone}")
+
+    return results
+
+# --- EXAMPLE: 4-day job ---
+# Day 1: create_job("UNCLM-JP-001", "unclaimed", "Japan") -> STARTED -> save_checkpoint(..., 40%, "heir docs found")
+# Day 2: pick_up_job("UNCLM-JP-001") -> resumes at 40% -> save_checkpoint(..., 75%, "probate verified")
+# Day 3: pick_up_job("UNCLM-JP-001") -> resumes at 75% -> save_checkpoint(..., 100%, "all verified")
+# Day 4: complete_and_move_revenue("UNCLM-JP-001", 1250000, "FIRST_HAWAIIAN_PRIMARY") -> REVENUE MOVED, CLOSED
 
 
 
