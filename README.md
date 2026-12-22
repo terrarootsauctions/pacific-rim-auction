@@ -1590,6 +1590,53 @@ def fallback_status():
 if __name__ == "__main__":
     print(seek_loop_example())
     print(fallback_status())
+# === FOLLOW-THE-SUN 24/7/365 HEARTBEAT ===
+# Always working where the sun is up. Never sleeps. Never waits for Monday.
+
+import time
+from datetime import datetime, timezone
+
+SUN_ZONES = [
+    {"name": "ASIA_PACIFIC", "utc_start": 22, "utc_end": 6, "note": "NZ, AU, JP, PH, SG - first in the door"},
+    {"name": "ASIA_MIDDLEEAST_AFRICA", "utc_start": 5, "utc_end": 12, "note": "IN, AE, SA, ZA"},
+    {"name": "EUROPE", "utc_start": 7, "utc_end": 16, "note": "UK, FR, DE, CH"},
+    {"name": "AMERICAS", "utc_start": 13, "utc_end": 23, "note": "BR, US East to Hawaii"},
+]
+
+REVENUE_ORDER = ["unclaimed", "probate", "foreclosure", "zombie", "gov_vehicle", "luxury", "yacht", "marketplace"]
+
+def active_sun_zone():
+    """Which zone is in daylight right now? Returns zone name."""
+    hour = datetime.now(timezone.utc).hour
+    # Simple rule: pick zone whose window contains current UTC hour
+    # In live code, use exact sunrise per country - this is the heartbeat wiring
+    for z in SUN_ZONES:
+        if z["utc_start"] < z["utc_end"]:
+            if z["utc_start"] <= hour < z["utc_end"]:
+                return z["name"]
+        else:  # wraps midnight
+            if hour >= z["utc_start"] or hour < z["utc_end"]:
+                return z["name"]
+    return "AMERICAS"  # fallback, never stop
+
+def follow_sun_cycle():
+    """
+    ONE CYCLE = collect in active zone, in revenue-first order.
+    Then hand off to next zone. Run forever.
+    """
+    zone = active_sun_zone()
+    for category in REVENUE_ORDER:
+        # In live code: call math_collect(category=category, zone=zone)
+        print(f"[{datetime.now()}] SUN ZONE: {zone} | COLLECTING: {category} - revenue-first")
+    return f"Cycle complete for {zone} - handing off to next sun zone, no stop"
+
+def run_forever_365():
+    """Secondary fallback heartbeat - 24/7/365, no sleep, no weekend stop."""
+    while True:
+        follow_sun_cycle()
+        # Wait for next handoff - in live Render, this is a worker / cron, not a sleep loop
+        time.sleep(3600)  # check every hour, hand off as sun moves
+        # Never break. Never stop. Following the sun.
 
 
 
