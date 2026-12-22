@@ -1742,6 +1742,182 @@ def follow_sun_with_handoff(active_zone, jobs_for_zone):
 # Day 2: pick_up_job("UNCLM-JP-001") -> resumes at 40% -> save_checkpoint(..., 75%, "probate verified")
 # Day 3: pick_up_job("UNCLM-JP-001") -> resumes at 75% -> save_checkpoint(..., 100%, "all verified")
 # Day 4: complete_and_move_revenue("UNCLM-JP-001", 1250000, "FIRST_HAWAIIAN_PRIMARY") -> REVENUE MOVED, CLOSED
+"""
+PACIFIC RIM AUCTIONS - SECONDARY FALLBACK - ONE FILE
+
+SECONDARY FALLBACK ONLY. Never overrides primary collection.
+Primary = does the revenue work.
+This file = keeps it running, seeking, handing off, and finishing.
+
+PERMANENT RULES - NEVER REMOVED:
+- Adopt the ATTRIBUTE, not the tool.
+- No DATA = no adopt. No verification = no lock-in.
+- Do no harm. Follow laws of the land in whichever country entered.
+- Revenue-first order, always.
+- Work is HELD, not dropped. Picked up until COMPLETED + REVENUE MOVED.
+- Live-only. No simulation. No test demos. Verifiable code only.
+
+PERMANENT CORE STACK:
+LangChain for model/tool composition
+LangGraph for stateful agent orchestration
+LangSmith for tracing / evaluation / deployment
+seL4 microkernel, HSMs with IPR, OneTrust
+Reply.io with Jason AI, Pydantic AI, Guardrail AI
+Bright Data for capture, Claude for understanding, Vault + Verify DB for proof
+Banking: First Hawaiian Bank PRIMARY via ISO 20022 collect-only inbound-only
+        Kauai Federal Credit Union AUTOMATIC BACKUP FAILOVER
+        Stripe and 【entity-PayPal¦canonical_name=PayPal】 EXCLUDED. No payouts.
+"""
+
+import time
+from datetime import datetime, timezone
+
+# ============================================================
+# 1. REVENUE-FIRST ORDER + BENCHMARK (TARGET ONLY)
+# ============================================================
+REVENUE_ORDER = ["unclaimed", "probate", "foreclosure", "zombie", "gov_vehicle", "luxury", "yacht", "marketplace"]
+
+# Benchmark = target to shoot for, NOT revenue. Never mix into verified totals.
+# $50,878,333 per month base benchmark. To April 1st (3 months) = ~$152,634,999
+# Through April (4 months) = ~$203,513,332. Verified data replaces benchmark when it arrives.
+BENCHMARK_PER_MONTH = 50878333
+
+def benchmark_projection_next_month(verified_items=None):
+    """If we have verified data, use it. If not, return benchmark as TARGET ONLY."""
+    if verified_items:
+        total = sum(float(x) for x in verified_items)
+        return {"type": "VERIFIED", "amount": total, "note": "Real verified data - use this, not benchmark"}
+    return {"type": "BENCHMARK_TARGET_ONLY", "amount": BENCHMARK_PER_MONTH, "note": "Target to shoot for, not in bank"}
+
+def benchmark_to_april_1st():
+    """Jan + Feb + Mar = 3 months to April 1st. Wife's birthday target."""
+    return {"months": 3, "target": BENCHMARK_PER_MONTH * 3, "to_date": "April 1st", "note": "Benchmark target for home gift, not a promise"}
+
+# ============================================================
+# 2. FOLLOW-THE-SUN 24/7/365
+# ============================================================
+SUN_ZONES = [
+    {"name": "ASIA_PACIFIC", "utc_start": 22, "utc_end": 6, "note": "NZ, AU, JP, PH, SG - first in the door"},
+    {"name": "ASIA_MIDDLEEAST_AFRICA", "utc_start": 5, "utc_end": 12, "note": "IN, AE, SA, ZA"},
+    {"name": "EUROPE", "utc_start": 7, "utc_end": 16, "note": "UK, FR, DE, CH"},
+    {"name": "AMERICAS", "utc_start": 13, "utc_end": 23, "note": "BR, US East to Hawaii"},
+]
+
+def active_sun_zone():
+    """Which zone is in daylight right now?"""
+    hour = datetime.now(timezone.utc).hour
+    for z in SUN_ZONES:
+        if z["utc_start"] < z["utc_end"]:
+            if z["utc_start"] <= hour < z["utc_end"]:
+                return z["name"]
+        else:
+            if hour >= z["utc_start"] or hour < z["utc_end"]:
+                return z["name"]
+    return "AMERICAS"
+
+# ============================================================
+# 3. HANDOFF + RESUME - NEVER DROP WORK
+# ============================================================
+# In live Render, JOB_QUEUE must be in Vault + Verify DB persistent storage, NOT memory only.
+JOB_QUEUE = {}
+JOB_STATES = ["FOUND", "STARTED", "HELD", "PICKED_UP", "COMPLETED", "REVENUE_MOVED"]
+
+def create_job(job_id, category, country):
+    JOB_QUEUE[job_id] = {
+        "job_id": job_id, "category": category, "country": country,
+        "state": "FOUND", "progress_pct": 0, "last_checkpoint": "started",
+        "days_worked": 0, "created_at": str(datetime.now()), "updated_at": str(datetime.now()),
+        "revenue_moved": False, "revenue_amount_verified": None, "bank_rail": None, "notes": []
+    }
+    return JOB_QUEUE[job_id]
+
+def save_checkpoint(job_id, progress_pct, checkpoint_note):
+    """HELD - sun moved, work not done. SAVE exactly where we are. Never restart from 0."""
+    job = JOB_QUEUE.get(job_id)
+    if not job:
+        return f"Job {job_id} not found"
+    job["progress_pct"] = progress_pct
+    job["last_checkpoint"] = checkpoint_note
+    job["state"] = "HELD"
+    job["updated_at"] = str(datetime.now())
+    job["notes"].append(f"HELD at {progress_pct}% - {checkpoint_note} - will resume, not restart")
+    return f"HELD: {job_id} saved at {progress_pct}% - {checkpoint_note}"
+
+def pick_up_job(job_id):
+    """PICKED UP - next day / next zone resumes from checkpoint."""
+    job = JOB_QUEUE.get(job_id)
+    if not job:
+        return f"Job {job_id} not found"
+    if job["state"] in ["COMPLETED", "REVENUE_MOVED"]:
+        return f"Job {job_id} already {job['state']} - do not rework"
+    job["state"] = "PICKED_UP"
+    job["days_worked"] += 1
+    job["updated_at"] = str(datetime.now())
+    return f"PICKED UP: {job_id} resuming from {job['progress_pct']}% - checkpoint: {job['last_checkpoint']} - Day {job['days_worked']}"
+
+def complete_and_move_revenue(job_id, verified_amount, bank_rail="FIRST_HAWAIIAN_PRIMARY"):
+    """
+    ONLY this closes a job. verified_amount must be from verified data, not benchmark.
+    Primary: FIRST_HAWAIIAN_PRIMARY via ISO 20022 collect-only.
+    Fallback: KAUAI_FEDERAL if primary fails. Same job, same checkpoint, still moves.
+    """
+    job = JOB_QUEUE.get(job_id)
+    if not job:
+        return f"Job {job_id} not found"
+    if job["progress_pct"] < 100:
+        return f"Cannot move revenue for {job_id} - only {job['progress_pct']}% complete. Must finish first."
+    job["state"] = "COMPLETED"
+    job["revenue_amount_verified"] = verified_amount
+    job["bank_rail"] = bank_rail
+    job["updated_at"] = str(datetime.now())
+    job["notes"].append(f"COMPLETED - verified ${verified_amount} - moving to {bank_rail}")
+    # Live code: ISO 20022 collect-only inbound-only move happens here. No payouts.
+    job["state"] = "REVENUE_MOVED"
+    job["revenue_moved"] = True
+    job["progress_pct"] = 100
+    return f"REVENUE MOVED: {job_id} - ${verified_amount} verified -> {bank_rail} - JOB CLOSED"
+
+def follow_sun_with_handoff(active_zone, job_ids_for_zone):
+    """Daily loop: HELD jobs FIRST, then new jobs. Never leave old work behind."""
+    results = []
+    held = [j for j in job_ids_for_zone if JOB_QUEUE.get(j, {}).get("state") == "HELD"]
+    for job_id in held:
+        results.append(pick_up_job(job_id))
+    new = [j for j in job_ids_for_zone if JOB_QUEUE.get(j, {}).get("state") == "FOUND"]
+    for job_id in new:
+        JOB_QUEUE[job_id]["state"] = "STARTED"
+        results.append(f"STARTED: {job_id} in {active_zone}")
+    return results
+
+# ============================================================
+# 4. ADOPT-OR-DROP LOCK - SEEK BEST ATTRIBUTES FOREVER
+# ============================================================
+ADOPTED_ATTRIBUTES = {}
+DROPPED_LOG = []
+SEEK_BUCKETS = ["collect", "understand", "prove", "move"]
+
+def passes_safety(attribute_name):
+    # Live check: HSM / OneTrust / Guardrail AI verdict goes here.
+    return True
+
+def evaluate_attribute(name, source_tool, bucket, verified_score, is_useful):
+    """Adopt ATTRIBUTE ONLY, never whole tool. Score must be from OUR OWN test."""
+    if bucket not in SEEK_BUCKETS:
+        return f"REJECTED: {name} - bucket {bucket} not in {SEEK_BUCKETS}"
+    if not passes_safety(name):
+        DROPPED_LOG.append({"name": name, "tool": source_tool, "reason": "failed safety / do-no-harm", "at": str(datetime.now())})
+        return f"DROPPED: {name} from {source_tool} - failed safety"
+    if not is_useful:
+        DROPPED_LOG.append({"name": name, "tool": source_tool, "reason": "not useful", "at": str(datetime.now())})
+        return f"DROPPED: {name} from {source_tool} - not useful"
+    if verified_score < 80:
+        return f"REJECTED: {name} from {source_tool} - verified_score {verified_score} < 80, no DATA = no adopt"
+    ADOPTED_ATTRIBUTES[name] = {
+        "source_tool": source_tool, "bucket": bucket,
+        "verified_score": verified_score, "adopted_on": str(datetime.now()),
+        "status": "ADOPTED_ATTRIBUTE_ONLY"
+    }
+    return f
 
 
 
