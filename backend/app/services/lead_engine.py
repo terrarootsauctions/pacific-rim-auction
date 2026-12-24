@@ -329,7 +329,7 @@ def split_owner_name(owner: Optional[str]) -> Tuple[Optional[str], Optional[str]
     return parts[0], parts[-1], None
 
 
-STAGE_B_RATE = 0.05   # low end of the 5-8% marketplace fee band (the platform clamps fees to 5-8%)
+STAGE_B_RATE = 0.03   # low end of the 3-5% marketplace fee band (the platform clamps fees to 3-5%)
 
 
 # Every physical property lead (every flag, and unflagged) is gathered by the umbrella and auctioned by TerraRoots at 100%.
@@ -340,7 +340,7 @@ def revenue_estimate(lead: dict) -> dict:
       stage_a_funds:    unclaimed money held for the owner - Stage A keeps 100% of proceeds (not while claims are closed).
       stage_a_property: every physical property lead is gathered by the umbrella and auctioned by TerraRoots, which
                         takes 100% of the sale - estimated at 100% of assessed value.
-      stage_b:          0 (the marketplace's 5-8% applies to sales made on that marketplace, not to these leads).
+      stage_b:          0 (the marketplace's 3-5% applies to sales made on that marketplace, not to these leads).
     'best' is the larger of funds and the property value."""
     fl = lead.get("flags") or []
     funds = round(lead.get("amount_owed") or 0, 2) if ("unclaimed_funds" in fl and "claims_expired" not in fl) else 0.0

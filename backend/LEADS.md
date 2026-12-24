@@ -85,7 +85,7 @@ variable, `LEAD_SOURCES_JSON` - a JSON list, one entry per open-data table:
 
 ## 7. Revenue ranking
 Every lead carries `est_revenue` (and a `revenue` breakdown): Stage A = the unclaimed amount held for the owner
-(100% to Pacific Rim Auctions / TerraRoots), Stage B = 5% of assessed value (low end of the 5-8% fee band). These are
+(100% to Pacific Rim Auctions / TerraRoots), Stage B = 3% of assessed value (low end of the 3-5% fee band). These are
 estimates from the record's own numbers, not forecasts. `GET /leads`, `/leads/export.csv` and
 `POST /leads/push-outreach` all work the highest `est_revenue` first, so outreach capacity goes to the biggest
 opportunities first. Leads whose records have neither an amount nor an assessed value rank last.
@@ -167,8 +167,8 @@ says was a guess (not the bank's real specification), and any credit that did no
   only when the bank credits actually received for it add up to at least the fee; moves exactly the fee from
   UNAPPLIED_RECEIPTS to REVENUE. Audited.
 * Still required in Render: `FHB_ACCOUNT_NUMBER` (checkout is refused without it) and, to accept bank notifications,
-  `FHB_WEBHOOK_SECRET`. Each transaction's fee rate is clamped to 5-8% by the platform's fee code.
-  The 5-8% clamp matches your Stage B fee band and stays as is.
+  `FHB_WEBHOOK_SECRET`. Each transaction's fee rate is clamped to 3-5% by the platform's fee code.
+  The 3-5% clamp matches your Stage B fee band and stays as is.
 
 ## 15. Revenue estimate follows the entity structure
 `est_revenue` per lead: unclaimed funds held = 100% (Stage A, not while claims are closed); every physical property lead,

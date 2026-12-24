@@ -2,7 +2,7 @@ from app.services import money, pipeline_handlers as ph, workflow_graph as wg
 
 
 def fee_fn(sale, bps):
-    bps = max(500, min(800, bps))
+    bps = max(300, min(500, bps))
     return money.fee_minor(sale, bps), bps
 
 
@@ -10,7 +10,7 @@ def run(**facts):
     base = {"asset_exists": True, "asset_status": "verified", "category": "real_property",
             "gate_ok": True, "gate_reasons": [], "handed_to_terraroots": False,
             "listing_exists": False, "listing_is_live": False, "listing_closed": False,
-            "winning_bid_minor": None, "fee_bps": 500, "transaction_status": None}
+            "winning_bid_minor": None, "fee_bps": 300, "transaction_status": None}
     base.update(facts)
     return wg.run(wg.platform_pipeline(), "registry_scan", ph.make_handlers(base, fee_fn),
                   approvals=ph.approvals_for(base))
@@ -54,22 +54,22 @@ def test_live_listing_waits_for_auction_close():
 
 def test_closed_sale_reports_expected_fee_but_not_revenue():
     r = run(handed_to_terraroots=True, listing_exists=True, listing_is_live=True,
-            listing_closed=True, winning_bid_minor=100_000_00, fee_bps=650)
+            listing_closed=True, winning_bid_minor=100_000_00, fee_bps=450)
     assert r.status == "completed"
-    assert r.context["expected_fee_minor"] == 6_500_00
+    assert r.context["expected_fee_minor"] == 4_500_00
     assert r.context["revenue_confirmed"] is False
 
 
 def test_revenue_confirmed_only_when_bank_confirmed():
     r = run(handed_to_terraroots=True, listing_exists=True, listing_is_live=True, listing_closed=True,
-            winning_bid_minor=100_000_00, fee_bps=650, transaction_status="fee_collected")
+            winning_bid_minor=100_000_00, fee_bps=450, transaction_status="fee_collected")
     assert r.context["revenue_confirmed"] is True
 
 
 def test_fee_bps_is_clamped_into_mandated_band():
     r = run(handed_to_terraroots=True, listing_exists=True, listing_is_live=True, listing_closed=True,
             winning_bid_minor=100_000_00, fee_bps=100)
-    assert r.context["fee_bps"] == 500
+    assert r.context["fee_bps"] == 300
 
 
 def test_unsold_auction_has_zero_fee():
