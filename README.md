@@ -1,4 +1,4 @@
-898I#First Hawaiian Bank primary/Kauai Federal credit union bank,as failover 
+#First Hawaiian Bank primary/Kauai Federal credit union bank,as failover 
 # pacific-rim-auction
 Pacific Rim Auctions: Global Unclaimed Asset Marketplace
 
