@@ -1,4 +1,76 @@
-# PRA_OMNI_GATEWAY_LIVE_ONLY.py - ONE FILE - PASTE TO GITHUB -> RENDER PICKS IT UP
+# pra_live_grid.py - Sencha best attributes, headless, live only
+# Drop-in: PRA_LIVE_GRID = LiveGrid()
+# No UI. No demo. No simulation. No test mode.
+import time, threading, collections, json
+
+class LiveGrid:
+    def __init__(self, window=100):
+        self.window = window
+        self.rows = {}  # id -> row dict
+        self.order = []  # sorted ids
+        self.subs = []
+        self.lock = threading.Lock()
+        self.stats = {"ingested": 0, "updated": 0, "last_tick": 0}
+
+    def upsert(self, row):
+        # row must have: id, country, asset_type, status, amount, updated_at
+        with self.lock:
+            rid = str(row["id"])
+            is_new = rid not in self.rows
+            self.rows[rid] = row
+            if is_new:
+                self.order.append(rid)
+            self.stats["ingested" if is_new else "updated"] += 1
+            self.stats["last_tick"] = time.time()
+            for fn in list(self.subs):
+                try: fn(row, is_new)
+                except Exception: pass
+        return rid
+
+    def subscribe(self, fn):
+        self.subs.append(fn)
+        return fn
+
+    def query(self, filters=None, sort_by="updated_at", desc=True, offset=0, limit=100):
+        # Virtual window: only returns the page asked for. 100k+ rows safe.
+        filters = filters or {}
+        with self.lock:
+            out = list(self.rows.values())
+        for k, v in filters.items():
+            if v is None: continue
+            out = [r for r in out if str(r.get(k, "")) == str(v)]
+        out.sort(key=lambda r: r.get(sort_by, 0), reverse=desc)
+        return {"total": len(out), "offset": offset, "limit": limit, "rows": out[offset:offset+limit]}
+
+    def pivot(self, group_by="country", agg="amount", filters=None):
+        # Sencha Pivot attribute: live regroup + sum/count, no re-query
+        data = self.query(filters=filters, limit=1000000)["rows"]
+        agg_map = collections.defaultdict(lambda: {"count": 0, "total": 0.0})
+        for r in data:
+            k = str(r.get(group_by, "unknown"))
+            agg_map[k]["count"] += 1
+            try: agg_map[k]["total"] += float(r.get(agg, 0) or 0)
+            except Exception: pass
+        return dict(sorted(agg_map.items(), key=lambda x: x[1]["total"], reverse=True))
+
+    def snapshot(self):
+        with self.lock:
+            return {"stats": dict(self.stats), "live_rows": len(self.rows)}
+
+# LIVE WIRING - fully utilized on import
+PRA_LIVE_GRID = LiveGrid(window=100)
+
+def ingest_deal(deal: dict):
+    # Call this from your existing collector / Bright Data / Vault ingest.
+    # Example: ingest_deal({"id":"DEAL-1","country":"US","asset_type":"unclaimed","status":"live","amount":100000,"updated_at":time.time()})
+    deal.setdefault("updated_at", time.time())
+    return PRA_LIVE_GRID.upsert(deal)
+
+def live_page(filters=None, offset=0, limit=100):
+    return PRA_LIVE_GRID.query(filters=filters, offset=offset, limit=limit)
+
+def live_pivot(group_by="country", filters=None):
+    return PRA_LIVE_GRID.pivot(group_by=group_by, filters=filters)# PRA_OMNI_GATEWAY_LIVE_ONLY.py - ONE FILE - PASTE TO GITHUB -> RENDER PICKS IT UP
 # Headless | Autonomous | Zero-Touch-Forever | Live Only - No Sandbox / No Test / No Simulation
 import os, time, uuid, json, hashlib, asyncio
 from fastapi import FastAPI, Request, HTTPException
