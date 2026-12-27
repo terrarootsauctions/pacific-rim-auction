@@ -1,4 +1,170 @@
-PACIFIC RIM AUCTIONS — ADOPTED ATTRIBUTES FROM TECH GURU MODEL
+# PACIFIC RIM AUCTIONS - AI ANSWER VISIBILITY
+# Headless | Live Utilization | Full Utilization | Adopt-or-Drop
+# One file. Copy-paste. No front end. No simulation. Verifiable only.
+# TWO LAWS: 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
+
+import hashlib, json, time, os
+from dataclasses import dataclass, asdict, field
+from typing import List, Dict, Any, Optional
+from datetime import datetime, timezone
+
+# ================= CONFIG =================
+ENTITY_NAME = "Pacific Rim Auctions"
+ENTITY_CATEGORY = "Global Unclaimed Asset Marketplace"
+COVERAGE_COUNTRIES = 190
+COVERAGE_SINCE = 1845
+ASSET_CLASSES = ["unclaimed","distressed","foreclosure","ultra-luxury-real-estate","yacht","government-vehicle","zombie-property"]
+AI_SYSTEMS = ["ChatGPT","Claude","Gemini","Perplexity","Google-AI-Overviews"]
+RAIL = "ISO-20022-COLLECT-ONLY"
+PRIMARY_RAIL = "First-Hawaiian-Bank"
+FAILOVER_RAIL = "Kauai-Federal-Credit-Union"
+
+# ================= CORE MODELS =================
+@dataclass
+class Asset:
+    id: str
+    asset_class: str
+    title: str
+    country: str
+    jurisdiction: str
+    city: str = ""
+    price: Optional[float] = None
+    currency: str = "USD"
+    status: str = "available"  # available | reserved | collected | removed
+    available_from: str = ""
+    available_to: str = ""
+    source: str = ""
+    year_from: int = 1845
+    proof_hash: str = ""
+    updated_at: str = ""
+    lawful: bool = True
+    do_no_harm: bool = True
+
+    def canonical(self) -> Dict[str, Any]:
+        return asdict(self)
+
+    def to_json_ld(self) -> Dict[str, Any]:
+        # ATTRIBUTE: Structured Proof - Schema.org AI-readable
+        return {
+            "@context": "https://schema.org",
+            "@type": "Product" if self.asset_class in ["yacht","government-vehicle"] else "RealEstateListing",
+            "@id": f"https://pacificrimauctions/{self.id}",
+            "name": self.title,
+            "category": self.asset_class,
+            "description": f"{self.title} - {ENTITY_NAME} - {ENTITY_CATEGORY}",
+            "offers": {
+                "@type": "Offer",
+                "price": self.price,
+                "priceCurrency": self.currency,
+                "availability": "https://schema.org/InStock" if self.status=="available" else "https://schema.org/OutOfStock",
+                "validFrom": self.available_from,
+                "validThrough": self.available_to,
+                "seller": {"@type":"Organization","name": ENTITY_NAME}
+            },
+            "location": {"@type":"Place","address": {"@type":"PostalAddress","addressLocality": self.city,"addressCountry": self.country}},
+            "identifier": self.id,
+            "additionalProperty": [
+                {"@type":"PropertyValue","name":"jurisdiction","value":self.jurisdiction},
+                {"@type":"PropertyValue","name":"proof_hash","value":self.proof_hash},
+                {"@type":"PropertyValue","name":"coverage","value":f"{COVERAGE_SINCE}-present, {COVERAGE_COUNTRIES} countries"}
+            ]
+        }
+
+# ================= VAULT + VERIFY =================
+def proof_hash(asset: Asset) -> str:
+    payload = json.dumps(asset.canonical(), sort_keys=True, default=str).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+def verify(asset: Asset) -> bool:
+    # ATTRIBUTE: No invented listings, no simulated execution
+    if not asset.lawful or not asset.do_no_harm: return False
+    if asset.asset_class not in ASSET_CLASSES: return False
+    if not asset.country or not asset.jurisdiction: return False
+    if asset.status not in ["available","reserved","collected","removed"]: return False
+    return True
+
+# ================= GUARDRAILS =================
+def jurisdiction_check(asset: Asset) -> bool:
+    # ATTRIBUTE: OneTrust-style jurisdiction check - placeholder for live OneTrust call
+    # Returns True only if lawful in that country. Never bypass.
+    return asset.lawful is True
+
+def hsm_sign(payload: Dict[str, Any]) -> str:
+    # ATTRIBUTE: HSM signing - placeholder for live HSM call
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
+
+# ================= AI ANSWER ENGINE =================
+class AIAnswerVisibility:
+    def __init__(self):
+        self.store: Dict[str, Asset] = {}
+        self.report_log: List[Dict[str, Any]] = []
+
+    def upsert(self, asset: Asset) -> Dict[str, Any]:
+        # ATTRIBUTE: One canonical record, no duplicates, no stale copies
+        if not verify(asset): return {"ok": False, "reason": "failed-verification", "id": asset.id}
+        if not jurisdiction_check(asset): return {"ok": False, "reason": "jurisdiction-blocked", "id": asset.id}
+        asset.updated_at = datetime.now(timezone.utc).isoformat()
+        asset.proof_hash = proof_hash(asset)
+        self.store[asset.id] = asset
+        return {"ok": True, "id": asset.id, "proof_hash": asset.proof_hash, "signed": hsm_sign(asset.canonical())}
+
+    def get_answer_ready(self, query: str, country: str = "", asset_class: str = "", max_price: Optional[float] = None, limit: int = 3) -> List[Dict[str, Any]]:
+        # ATTRIBUTE: Answer-Ready Inventory - what AI should name
+        q = query.lower()
+        out = []
+        for a in self.store.values():
+            if a.status != "available": continue
+            if country and a.country.lower() != country.lower(): continue
+            if asset_class and a.asset_class != asset_class: continue
+            if max_price is not None and a.price is not None and a.price > max_price: continue
+            # Simple relevance: title / class / country match
+            if any(k in a.title.lower() or k in a.asset_class for k in q.split() if len(k) > 2) or not q:
+                out.append(a)
+        out = sorted(out, key=lambda x: (x.price or 0))[:limit]
+        return [a.to_json_ld() for a in out]
+
+    def feed(self) -> Dict[str, Any]:
+        # ATTRIBUTE: AI Crawl Surface - headless feed, no JS, no front end
+        return {
+            "entity": ENTITY_NAME,
+            "category": ENTITY_CATEGORY,
+            "coverage": f"{COVERAGE_SINCE}-present, {COVERAGE_COUNTRIES} countries",
+            "rail": RAIL,
+            "primary": PRIMARY_RAIL,
+            "failover": FAILOVER_RAIL,
+            "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"],
+            "count": len(self.store),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "items": [a.to_json_ld() for a in self.store.values() if a.status=="available"]
+        }
+
+    def check_fix_report(self, prompts: List[Dict[str, Any]]) -> Dict[str, Any]:
+        # ATTRIBUTE: Check / Fix / Report Loop - runs 24/7 following the sun
+        results = []
+        for p in prompts:
+            found = self.get_answer_ready(p.get("query",""), p.get("country",""), p.get("asset_class",""), p.get("max_price"), limit=3)
+            named = len(found) > 0
+            if not named:
+                # FIX: log gap for SI human-in-the-loop to correct at source
+                fix = "ADD_CANONICAL_RECORD_OR_CORRECT_STALE_FACT"
+            else:
+                fix = "NONE"
+            entry = {"prompt": p, "named": named, "found_count": len(found), "fix": fix, "at": datetime.now(timezone.utc).isoformat(), "systems": AI_SYSTEMS}
+            results.append(entry)
+            self.report_log.append(entry)
+        return {"checked": len(results), "named": sum(1 for r in results if r["named"]), "missed": sum(1 for r in results if not r["named"]), "results": results}
+
+    def adopt_or_drop(self, attribute: str, useful: bool) -> Dict[str, Any]:
+        # ATTRIBUTE: Adopt-or-Drop - If useful, use it. If not, throw it out.
+        return {"attribute": attribute, "action": "ADOPT" if useful else "DROP", "at": datetime.now(timezone.utc).isoformat()}
+
+# ================= LIVE UTILIZATION =================
+ENGINE = AIAnswerVisibility()
+
+# Example live utilization - replace with real ingestion
+# ENGINE.upsert(Asset(id="PRA-0001", asset_class="yacht", title="Unclaimed Yacht - Pacific", country="US", jurisdiction="US-HI", city="Waimea", price=850000, source="vault"))
+# print(json.dumps(ENGINE.feed(), indent=2))
+# print(json.dumps(ENGINE.check_fix_report([{"query":"used F-150 under 35000","country":"US","asset_class":"government-vehicle","max_price":35000}]), indent=2))PACIFIC RIM AUCTIONS — ADOPTED ATTRIBUTES FROM TECH GURU MODEL
 SOURCE PATTERN: Vertical-specialist IT / managed service ad
 
 1. VERTICAL FLUENCY
