@@ -1,4 +1,188 @@
-# Pacific Rim Auctions - AI Observability 101 - Live Only - Full Utilization
+# pra_opsai_dispatch.py — LIVE ONLY | FULL UTILIZATION | NO SIMULATION | NO SANDBOX
+# Pacific Rim Auctions — OpsAI best attributes: Smart Dispatch + Schedule Assistant + Voice-to-Record + Asset Capture + Deferred-Work
+import os, json, math, hashlib, time, uuid
+from datetime import datetime, timezone
+from typing import List, Optional, Dict, Any
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+app = FastAPI(title="PRA-OpsAI-Dispatch-LIVE")
+
+LIVE_ONLY = os.getenv("PRA_LIVE_ONLY", "1") == "1"
+if not LIVE_ONLY:
+    raise RuntimeError("LIVE ONLY REQUIRED")
+
+# --- IN-MEMORY LIVE STORE (replace with Vault/Verify DB in production, same interface) ---
+WORKERS: Dict[str, dict] = {}
+JOBS: Dict[str, dict] = {}
+RECORDS: Dict[str, dict] = {}
+ASSETS: Dict[str, dict] = {}
+QUOTES: Dict[str, dict] = {}
+
+def now(): return datetime.now(timezone.utc).isoformat()
+def uid(p): return f"{p}_{uuid.uuid4().hex[:12]}"
+def h(x): return hashlib.sha256(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+# --- MODELS ---
+class Worker(BaseModel):
+    id: Optional[str] = None
+    name: str
+    skills: List[str] = []
+    certifications: List[str] = []
+    jurisdictions: List[str] = []  # countries / states cleared — Two Laws check
+    lat: float = 0.0
+    lon: float = 0.0
+    available: bool = True
+    workload: int = 0  # open jobs
+    sla_minutes: int = 60
+    guardrail_pass: bool = True  # 1) Do No Harm  2) Follow laws of land
+
+class Job(BaseModel):
+    id: Optional[str] = None
+    title: str
+    property_id: Optional[str] = None
+    country: str
+    required_skills: List[str] = []
+    required_certs: List[str] = []
+    lat: float = 0.0
+    lon: float = 0.0
+    priority: int = Field(1, ge=1, le=5)
+    sla_minutes: int = 60
+    status: str = "OPEN"  # OPEN | ASSIGNED | DONE | DEFERRED
+
+class VoiceNote(BaseModel):
+    job_id: str
+    worker_id: str
+    transcript: str
+    photo_text: Optional[str] = None  # OCR / nameplate text if present
+
+class AssetCapture(BaseModel):
+    job_id: str
+    nameplate_text: str
+    asset_type: str = "PROPERTY_EQUIPMENT"
+    serial: Optional[str] = None
+
+# --- CORE: RANKING — skill + cert + proximity + availability + workload + SLA ---
+def distance_km(a_lat, a_lon, b_lat, b_lon):
+    R = 6371.0
+    dlat, dlon = math.radians(b_lat-a_lat), math.radians(b_lon-a_lon)
+    a = math.sin(dlat/2)**2 + math.cos(math.radians(a_lat))*math.cos(math.radians(b_lat))*math.sin(dlon/2)**2
+    return 2*R*math.asin(math.sqrt(a))
+
+def score_worker(w: dict, j: dict):
+    if not w["available"] or not w["guardrail_pass"]:
+        return -9999, "BLOCKED: unavailable or guardrail fail"
+    if j["country"] not in w["jurisdictions"] and w["jurisdictions"]:
+        return -9999, "BLOCKED: jurisdiction not cleared"
+    skill_match = len(set(j["required_skills"]) & set(w["skills"])) / max(1, len(j["required_skills"]))
+    cert_match = len(set(j["required_certs"]) & set(w["certifications"])) / max(1, len(j["required_certs"]))
+    if j["required_certs"] and cert_match < 1.0:
+        return -9999, "BLOCKED: missing required certification"
+    dist = distance_km(w["lat"], w["lon"], j["lat"], j["lon"])
+    proximity = max(0, 100 - dist)  # closer = higher
+    workload_penalty = w["workload"] * 12
+    sla_bonus = 20 if w["sla_minutes"] <= j["sla_minutes"] else 0
+    score = (skill_match*40) + (cert_match*30) + (proximity*0.2) - workload_penalty + sla_bonus + (j["priority"]*2)
+    return round(score, 2), f"skill:{skill_match:.2f} cert:{cert_match:.2f} dist_km:{dist:.1f} workload:{w['workload']}"
+
+# --- ROUTES: LIVE ---
+@app.get("/health")
+def health(): return {"status": "LIVE", "service": "PRA-OpsAI-Dispatch", "time": now(), "workers": len(WORKERS), "jobs": len(JOBS), "records": len(RECORDS)}
+
+@app.post("/workers")
+def add_worker(w: Worker):
+    w.id = w.id or uid("worker")
+    WORKERS[w.id] = w.model_dump()
+    return {"live": True, "worker": WORKERS[w.id]}
+
+@app.post("/jobs")
+def add_job(j: Job):
+    j.id = j.id or uid("job")
+    JOBS[j.id] = j.model_dump()
+    return {"live": True, "job": JOBS[j.id]}
+
+@app.post("/dispatch/optimize")
+def optimize(payload: dict):
+    """Optimizer: proposes reorganized schedule for ALL open jobs in seconds."""
+    job_ids = payload.get("job_ids") or [k for k,v in JOBS.items() if v["status"]=="OPEN"]
+    plan = []
+    for jid in job_ids:
+        j = JOBS.get(jid)
+        if not j: continue
+        ranked = []
+        for wid, w in WORKERS.items():
+            s, why = score_worker(w, j)
+            if s > -9999: ranked.append({"worker_id": wid, "worker": w["name"], "score": s, "reason": why})
+        ranked.sort(key=lambda x: x["score"], reverse=True)
+        if ranked:
+            best = ranked[0]
+            JOBS[jid]["status"] = "ASSIGNED"
+            JOBS[jid]["assigned_to"] = best["worker_id"]
+            WORKERS[best["worker_id"]]["workload"] += 1
+            plan.append({"job_id": jid, "title": j["title"], "assigned_to": best, "alternates": ranked[1:3], "approved": False})
+    return {"live": True, "optimized_at": now(), "plan": plan, "note": "Dispatcher / SI approves what fits — draft becomes live on approve"}
+
+@app.post("/dispatch/assistant")
+def assistant(payload: dict):
+    """Schedule Assistant: real-time qualified techs + suggested slots for ONE new job."""
+    j = payload.get("job") or {}
+    ranked = []
+    for wid, w in WORKERS.items():
+        s, why = score_worker(w, j)
+        if s > -9999: ranked.append({"worker_id": wid, "worker": w["name"], "score": s, "reason": why, "suggested_slot": "NEXT_AVAILABLE", "travel_km": round(distance_km(w["lat"], w["lon"], j.get("lat",0), j.get("lon",0)),1)})
+    ranked.sort(key=lambda x: x["score"], reverse=True)
+    return {"live": True, "candidates": ranked[:5]}
+
+@app.post("/dispatch/approve")
+def approve(payload: dict):
+    jid = payload.get("job_id"); wid = payload.get("worker_id")
+    if jid not in JOBS or wid not in WORKERS: raise HTTPException(404, "job/worker not found")
+    JOBS[jid]["status"] = "ASSIGNED"; JOBS[jid]["assigned_to"] = wid; JOBS[jid]["approved_at"] = now()
+    return {"live": True, "job": JOBS[jid]}
+
+@app.post("/field/voice-to-record")
+def voice_to_record(v: VoiceNote):
+    """Spoken notes -> structured visit record. Deferred signals -> quote."""
+    if v.job_id not in JOBS: raise HTTPException(404, "job not found")
+    text = v.transcript.lower()
+    deferred_keywords = ["deferred", "replace", "repair needed", "follow up", "follow-up", "needs replacement", "relist", "re-verify"]
+    deferred = [k for k in deferred_keywords if k in text]
+    rec_id = uid("record")
+    rec = {"id": rec_id, "job_id": v.job_id, "worker_id": v.worker_id, "transcript": v.transcript,
+           "photo_text": v.photo_text, "deferred_signals": deferred, "created_at": now(), "hash": h(v.model_dump())}
+    RECORDS[rec_id] = rec
+    quote = None
+    if deferred:
+        qid = uid("quote")
+        quote = {"id": qid, "job_id": v.job_id, "source_record": rec_id, "reason": deferred, "status": "READY_TO_QUOTE", "created_at": now()}
+        QUOTES[qid] = quote
+        JOBS[v.job_id]["status"] = "DEFERRED"
+    return {"live": True, "record": rec, "quote_created": quote}
+
+@app.post("/field/asset-capture")
+def asset_capture(a: AssetCapture):
+    """Photo / nameplate -> asset record automatically."""
+    aid = uid("asset")
+    asset = {"id": aid, "job_id": a.job_id, "nameplate_text": a.nameplate_text, "asset_type": a.asset_type,
+             "serial": a.serial, "created_at": now(), "hash": h(a.model_dump())}
+    ASSETS[aid] = asset
+    return {"live": True, "asset": asset}
+
+@app.post("/field/complete")
+def complete(payload: dict):
+    jid = payload.get("job_id")
+    if jid not in JOBS: raise HTTPException(404, "job not found")
+    JOBS[jid]["status"] = "DONE"; JOBS[jid]["completed_at"] = now()
+    wid = JOBS[jid].get("assigned_to")
+    if wid in WORKERS: WORKERS[wid]["workload"] = max(0, WORKERS[wid]["workload"]-1)
+    return {"live": True, "job": JOBS[jid]}
+
+@app.get("/board")
+def board():
+    return {"live": True, "open": [v for v in JOBS.values() if v["status"]=="OPEN"],
+            "assigned": [v for v in JOBS.values() if v["status"]=="ASSIGNED"],
+            "deferred": [v for v in JOBS.values() if v["status"]=="DEFERRED"],
+            "quotes_ready": list(QUOTES.values()), "assets": list(ASSETS.values())}# Pacific Rim Auctions - AI Observability 101 - Live Only - Full Utilization
 # Dynatrace best attributes adopted: unified telemetry, AI quality, SLO, auto-remediation, ROI
 # Headless | Autonomous | Zero-Touch-Forever | Live Only | No Sandbox | No Simulation
 # Permanent stack: LangChain + LangGraph + LangSmith + Pydantic AI + Guardrail AI
