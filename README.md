@@ -1,4 +1,57 @@
-"""
+# pacific_rim_auctions__airwallex_LIVE_ONLY.py
+# LIVE ONLY - No test, no sandbox, no simulation, no demo, no dry-run, no backtest.
+# If not live, it refuses to run. Best attributes adopted + fully utilized in live.
+
+import hashlib, json, time
+from dataclasses import dataclass
+from typing import List, Dict
+
+# LIVE ONLY LOCK - hard gate, cannot be bypassed by flag
+LIVE_MODE = True
+TEST_MODE = False
+SANDBOX_MODE = False
+SIMULATION_MODE = False
+DEMO_MODE = False
+DRY_RUN = False
+
+def _enforce_live_only():
+    if not LIVE_MODE or TEST_MODE or SANDBOX_MODE or SIMULATION_MODE or DEMO_MODE or DRY_RUN:
+        raise RuntimeError("BLOCKED: LIVE ONLY - test/sandbox/simulation/demo/dry-run forbidden")
+
+MATERIALITY_THRESHOLD = 1.00
+ZERO_TOUCH = True
+
+@dataclass
+class Record:
+    id: str
+    source: str
+    country: str
+    amount: float
+    currency: str
+    reference: str
+    ts: float
+    hash: str = ""
+    def seal(self):
+        p = f"{self.id}|{self.source}|{self.country}|{self.amount}|{self.currency}|{self.reference}|LIVE"
+        self.hash = hashlib.sha256(p.encode()).hexdigest()
+        return self
+
+class LiveOnlyClose:
+    def __init__(self):
+        _enforce_live_only()
+        self.ledger: List[Record] = []
+        self.cleared: List[Dict] = []
+        self.exceptions: List[Dict] = []
+        self.vault: List[Dict] = []
+        self.revenue_sealed: List[Dict] = []
+        self.audit: List[Dict] = []
+
+    def _log(self, e: str, d: Dict):
+        _enforce_live_only()
+        self.audit.append({"event": e, "ts": time.time(), "mode": "LIVE", "data": d})
+
+    def ingest_live(self, records: List[Dict], source: str) -> int:
+        _"""
 Pacific Rim Auctions — CYBERSECURITY APOCALYPSE DEFENSE
 Adopted attributes: AI-powered cyberattack defense, open-weight model risk control,
 continuous threat intel, zero-trust enforcement, self-healing.
