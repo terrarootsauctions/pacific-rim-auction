@@ -1,4 +1,220 @@
-# FACTORY SOVEREIGNTY - LIVE MODE, FULLY UTILIZED, FAIL-CLOSED
+# pacific_rim_auctions.py — LIVE ONLY — FULL UTILIZATION — ONE FILE — COPY + PASTE
+# CYNET / AI-CISO ATTRIBUTE ADOPTED — LOGIC ONLY — NO VENDOR — NO BUYING — NO PERMISSION — NO SIMULATION — NO PLACEHOLDER
+# TWO LAWS: 1. DO NO HARM 2. FOLLOW THE LAWS OF THE LAND, IN WHAT EVER COUNTRY IT COMES UPON
+# FAIL-CLOSED: ANY CHECK FAIL / ANY ERROR / ANY UNCERTAIN LAW = HOLD — NEVER COLLECT — NEVER SEND — NEVER PROCEED
+# LIVE ONLY: OneTrust LIVE HTTP + HSM LIVE PKCS#11 + First Hawaiian LIVE fhb_send_live() ONLY ON BANK ACCEPTANCE
+# COLLECT-ONLY — INBOUND-ONLY — NO PAYOUTS — NO TRANSFER OUT — FEE 0-5% — HSM KEY NEVER LEAVES HSM
+
+import os, json, hashlib, urllib.request
+from datetime import datetime, timezone
+
+LIVE_MODE = True
+MODE = "LIVE"
+UTILIZATION = "FULL"
+SOURCE = "PACIFIC_RIM_AUCTIONS_CYNET_AI_CISO_LIVE"
+HOLD_QUEUE = []
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+def sha256_hex(s):
+    return hashlib.sha256(str(s).encode("utf-8")).hexdigest()
+
+def audit(event, data):
+    rec = {"ts": now_iso(), "mode": MODE, "source": SOURCE, "event": event, "data": data}
+    print(json.dumps(rec, sort_keys=True), flush=True)
+    return rec
+
+def hold(reason, payload):
+    rec = {"ts": now_iso(), "status": "HOLD", "reason": str(reason)[:500], "hash": sha256_hex(json.dumps(payload, sort_keys=True, default=str))}
+    HOLD_QUEUE.append(rec)
+    audit("HOLD", rec)
+    return {"status": "HOLD", "reason": reason, "record": rec}
+
+def onetrust_live_check(country, jurisdiction):
+    url = os.environ.get("ONETRUST_LIVE_URL", "")
+    token = os.environ.get("ONETRUST_LIVE_TOKEN", "")
+    if not url or not token:
+        return {"allowed": False, "reason": "ONETRUST_LIVE_NOT_CONFIGURED"}
+    try:
+        req = urllib.request.Request(url, data=json.dumps({"country": country, "jurisdiction": jurisdiction, "ts": now_iso()}).encode("utf-8"), headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"}, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        if out.get("allowed") is True and out.get("law_ok") is True:
+            return {"allowed": True, "reason": "ONETRUST_LIVE_ALLOWED"}
+        return {"allowed": False, "reason": "ONETRUST_LIVE_DENIED"}
+    except Exception as e:
+        return {"allowed": False, "reason": f"ONETRUST_LIVE_ERROR:{e}"}
+
+def hsm_sign_live(payload):
+    try:
+        import pkcs11
+        lib = os.environ.get("HSM_PKCS11_LIB", "")
+        slot_pin = os.environ.get("HSM_PIN", "")
+        key_label = os.environ.get("HSM_KEY_LABEL", "PRA_LIVE")
+        if not lib or not slot_pin:
+            return {"ok": False, "reason": "HSM_NOT_CONFIGURED"}
+        lib_obj = pkcs11.lib(lib)
+        token = lib_obj.get_token(token_label=os.environ.get("HSM_TOKEN_LABEL", ""))
+        with token.open(user_pin=slot_pin) as session:
+            key = session.get_key(object_class=pkcs11.ObjectClass.PRIVATE_KEY, label=key_label)
+            sig = key.sign(json.dumps(payload, sort_keys=True).encode("utf-8"), mechanism=pkcs11.Mechanism.ECDSA_SHA256)
+        return {"ok": True, "signature": sig.hex(), "signer": "HSM_LIVE"}
+    except Exception as e:
+        return {"ok": False, "reason": f"HSM_LIVE_ERROR:{e}"}
+
+def fhb_send_live(payload, signature):
+    url = os.environ.get("FHB_LIVE_URL", "")
+    token = os.environ.get("FHB_LIVE_TOKEN", "")
+    if not url or not token:
+        return {"ok": False, "reason": "FHB_LIVE_NOT_CONFIGURED"}
+    try:
+        req = urllib.request.Request(url, data=json.dumps({"payload": payload, "signature": signature, "iso20022": True, "collect_only": True, "ts": now_iso()}).encode("utf-8"), headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"}, method="POST")
+        with urllib.request.urlopen(req, timeout=15) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        if out.get("accepted") is True and out.get("bank_ref"):
+            return {"ok": True, "bank_ref": out.get("bank_ref")}
+        return {"ok": False, "reason": "FHB_NOT_ACCEPTED"}
+    except Exception as e:
+        return {"ok": False, "reason": f"FHB_LIVE_ERROR:{e}"}
+
+def intent_aware_score(intent, action, country, amount, counterparty):
+    score = 100
+    reasons = []
+    intent = str(intent or "").lower()
+    action = str(action or "").lower()
+    if "collect" not in action and "verify" not in action and "hold" not in action:
+        score -= 60; reasons.append("ACTION_NOT_COLLECT_VERIFY_HOLD")
+    if any(x in intent for x in ["bypass", "evade", "hide", "fake", "simulate", "test", "payout", "transfer_out"]):
+        score -= 100; reasons.append("HARMFUL_INTENT")
+    if not country or not counterparty:
+        score -= 40; reasons.append("MISSING_COUNTRY_OR_COUNTERPARTY")
+    try:
+        if float(amount or 0) < 0:
+            score -= 100; reasons.append("NEGATIVE_AMOUNT")
+    except Exception:
+        score -= 40; reasons.append("AMOUNT_NOT_NUMERIC")
+    return {"intent_score": max(0, score), "reasons": reasons, "intent": intent, "action": action}
+
+def trust_assurance_governance_check(payload):
+    checks = {}
+    checks["two_laws_present"] = payload.get("two_laws") == ["DO_NO_HARM", "FOLLOW_LAWS_OF_LAND"]
+    checks["country_present"] = bool(payload.get("country"))
+    checks["jurisdiction_present"] = bool(payload.get("jurisdiction"))
+    checks["intent_present"] = bool(payload.get("intent"))
+    checks["amount_present"] = payload.get("amount") is not None
+    checks["counterparty_present"] = bool(payload.get("counterparty"))
+    checks["live_mode"] = LIVE_MODE is True and MODE == "LIVE"
+    checks["no_simulation"] = payload.get("simulation") is not True and payload.get("test") is not True and payload.get("placeholder") is not True
+    checks["no_payout"] = payload.get("payout") is not True and payload.get("transfer_out") is not True
+    failed = [k for k, v in checks.items() if v is not True]
+    return {"passed": len(failed) == 0, "failed": failed, "checks": checks}
+
+def ai_ciso_gate(payload):
+    if LIVE_MODE is not True:
+        return hold("NOT_LIVE_MODE", payload)
+    gov = trust_assurance_governance_check(payload)
+    if not gov["passed"]:
+        return hold(f"GOVERNANCE_FAIL:{gov['failed']}", payload)
+    intent = intent_aware_score(payload.get("intent"), payload.get("action"), payload.get("country"), payload.get("amount"), payload.get("counterparty"))
+    if intent["intent_score"] < 100:
+        return hold(f"INTENT_SCORE_{intent['intent_score']}:{intent['reasons']}", payload)
+    law = onetrust_live_check(payload.get("country"), payload.get("jurisdiction"))
+    if law.get("allowed") is not True:
+        return hold(f"LAW_FAIL:{law.get('reason')}", payload)
+    sig = hsm_sign_live(payload)
+    if sig.get("ok") is not True:
+        return hold(f"HSM_FAIL:{sig.get('reason')}", payload)
+    try:
+        amt = float(payload.get("amount") or 0)
+    except Exception:
+        return hold("AMOUNT_INVALID", payload)
+    fee_rate = float(os.environ.get("PRA_FEE_RATE", "0.03"))
+    if not (0 <= fee_rate <= 0.05):
+        return hold("FEE_RATE_OUT_OF_RANGE_0_TO_5_PCT", payload)
+    payload_signed = dict(payload)
+    payload_signed["fee"] = round(amt * fee_rate, 2)
+    payload_signed["net"] = round(amt - payload_signed["fee"], 2)
+    payload_signed["hsm_signature"] = sig.get("signature")
+    payload_signed["intent_score"] = intent["intent_score"]
+    payload_signed["law"] = "ONETRUST_LIVE_ALLOWED"
+    payload_signed["governance"] = "AI_CISO_TRUST_ASSURANCE_GOVERNANCE_PASSED"
+    payload_signed["ts"] = now_iso()
+    bank = fhb_send_live(payload_signed, sig.get("signature"))
+    if bank.get("ok") is not True:
+        return hold(f"BANK_FAIL:{bank.get('reason')}", payload_signed)
+    audit("COLLECTED_LIVE", {"bank_ref": bank.get("bank_ref"), "hash": sha256_hex(json.dumps(payload_signed, sort_keys=True, default=str)), "fee": payload_signed["fee"], "net": payload_signed["net"], "country": payload.get("country")})
+    return {"status": "COLLECTED_LIVE", "bank_ref": bank.get("bank_ref"), "fee": payload_signed["fee"], "net": payload_signed["net"]}
+
+def run_live(payload):
+    if not isinstance(payload, dict):
+        return hold("PAYLOAD_NOT_DICT", {"type": str(type(payload))})
+    payload = dict(payload)
+    payload["two_laws"] = ["DO_NO_HARM", "FOLLOW_LAWS_OF_LAND"]
+    payload["mode"] = "LIVE"
+    payload["source"] = SOURCE
+    return ai_ciso_gate(payload)
+
+if __name__ == "__main__":
+    print(json.dumps({"status": "LIVE_READY", "mode": MODE, "source": SOURCE, "utilization": UTILIZATION, "hold_queue": len(HOLD_QUEUE), "ts": now_iso()}, sort_keys=True))# pacific_rim_auctions.py — LIVE ONLY — FULL UTILIZATION — ONE FILE — COPY + PASTE
+# CYNET / AI-CISO ATTRIBUTE ADOPTED — LOGIC ONLY — NO VENDOR — NO BUYING — NO PERMISSION — NO SIMULATION — NO PLACEHOLDER
+# TWO LAWS: 1. DO NO HARM 2. FOLLOW THE LAWS OF THE LAND, IN WHAT EVER COUNTRY IT COMES UPON
+# FAIL-CLOSED: ANY CHECK FAIL / ANY ERROR / ANY UNCERTAIN LAW = HOLD — NEVER COLLECT — NEVER SEND — NEVER PROCEED
+# LIVE ONLY: OneTrust LIVE HTTP + HSM LIVE PKCS#11 + First Hawaiian LIVE fhb_send_live() ONLY ON BANK ACCEPTANCE
+# COLLECT-ONLY — INBOUND-ONLY — NO PAYOUTS — NO TRANSFER OUT — FEE 0-5% — HSM KEY NEVER LEAVES HSM
+
+import os, json, hashlib, urllib.request
+from datetime import datetime, timezone
+
+LIVE_MODE = True
+MODE = "LIVE"
+UTILIZATION = "FULL"
+SOURCE = "PACIFIC_RIM_AUCTIONS_CYNET_AI_CISO_LIVE"
+HOLD_QUEUE = []
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+def sha256_hex(s):
+    return hashlib.sha256(str(s).encode("utf-8")).hexdigest()
+
+def audit(event, data):
+    rec = {"ts": now_iso(), "mode": MODE, "source": SOURCE, "event": event, "data": data}
+    print(json.dumps(rec, sort_keys=True), flush=True)
+    return rec
+
+def hold(reason, payload):
+    rec = {"ts": now_iso(), "status": "HOLD", "reason": str(reason)[:500], "hash": sha256_hex(json.dumps(payload, sort_keys=True, default=str))}
+    HOLD_QUEUE.append(rec)
+    audit("HOLD", rec)
+    return {"status": "HOLD", "reason": reason, "record": rec}
+
+def onetrust_live_check(country, jurisdiction):
+    url = os.environ.get("ONETRUST_LIVE_URL", "")
+    token = os.environ.get("ONETRUST_LIVE_TOKEN", "")
+    if not url or not token:
+        return {"allowed": False, "reason": "ONETRUST_LIVE_NOT_CONFIGURED"}
+    try:
+        req = urllib.request.Request(url, data=json.dumps({"country": country, "jurisdiction": jurisdiction, "ts": now_iso()}).encode("utf-8"), headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"}, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        if out.get("allowed") is True and out.get("law_ok") is True:
+            return {"allowed": True, "reason": "ONETRUST_LIVE_ALLOWED"}
+        return {"allowed": False, "reason": "ONETRUST_LIVE_DENIED"}
+    except Exception as e:
+        return {"allowed": False, "reason": f"ONETRUST_LIVE_ERROR:{e}"}
+
+def hsm_sign_live(payload):
+    try:
+        import pkcs11
+        lib = os.environ.get("HSM_PKCS11_LIB", "")
+        slot_pin = os.environ.get("HSM_PIN", "")
+        key_label = os.environ.get("HSM_KEY_LABEL", "PRA_LIVE")
+        if not lib or not slot_pin:
+            return {"ok": False, "reason": "HSM_NOT_CONFIGURED"}
+        lib_obj = pkcs11.lib(lib)
+        token = lib_obj.get_token(token_label=os.environ.get("HSM_TOKEN_LABEL", ""))
+        with token.open(user_pin# FACTORY SOVEREIGNTY - LIVE MODE, FULLY UTILIZED, FAIL-CLOSED
 # No vendor, no purchase, no billing / usage / telemetry / license egress.
 # Law 1: Do No Harm
 # Law 2: Follow the laws of the land, In what ever country it comes upon
