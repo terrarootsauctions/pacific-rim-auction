@@ -1,4 +1,42 @@
-# profound_top_attributes_full_utilization.py
+# PACIFIC_RIM_AUCTIONS — VISIBILITY_ENGINE.py
+# Adopted attributes from The Legal Marketing Company ad
+# ADOPT ONLY — no buy, no vendor, no human in operational loop
+# Mode: LIVE / FULL UTILIZATION / HEADLESS / AUTONOMOUS
+# Laws: 1. Do No Harm  2. Follow the laws of the land, In what ever country it comes upon
+
+import time, hashlib, json
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+
+CONFIG = {
+    "engine": "VISIBILITY_ENGINE",
+    "mode": "LIVE",
+    "utilization": "FULL",
+    "human_in_operational_loop": False,
+    "si_in_loop": True,
+    "jurisdictions": 190,
+    "collection_model": "COLLECT_ONLY",
+    "vendor_payments": False,
+    "buy_products": False,
+    "adopt_attributes_only": True,
+}
+
+# ADOPTED ATTRIBUTE 1: Pain-first funnel — Rank -> Calls -> Cases -> Revenue
+# ADOPTED ATTRIBUTE 2: Visibility = Revenue loss if invisible
+# ADOPTED ATTRIBUTE 3: Free diagnostic before any offer
+# ADOPTED ATTRIBUTE 4: Single CTA, no menu
+# ADOPTED ATTRIBUTE 5: Competitive comparison, not generic help
+# ADOPTED ATTRIBUTE 6: Bold, phone-readable, 1-second clarity
+
+@dataclass
+class VisibilityRecord:
+    asset_id: str
+    jurisdiction: str
+    category: str  # unclaimed_property | distressed | foreclosure | ultra_luxury | yacht | zombie_property | estate | government_vehicle
+    rank_score: float = 0.0      # 0-100 : how findable is it
+    calls_score: float = 0.0     # inbound interest
+    cases_score: float = 0.0     # qualified / verified / closable
+    revenue_score:# profound_top_attributes_full_utilization.py
 # Headless | Live | Zero-touch-forever | Collect-only
 import time, json, hashlib
 from datetime import datetime, timezone
