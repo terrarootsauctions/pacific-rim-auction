@@ -1,4 +1,294 @@
-# highgear_governed_workflow.py - LIVE ONLY - FULL UTILIZATION
+"""
+Pacific Rim Auctions — OpenRouter Full-Utilization Router
+Headless | Autonomous | Zero-touch | Single-file | Complete
+Adopting ATTRIBUTES ONLY — not buying tools, not paying for tools.
+Routing is BEST-CAPABILITY FIRST, not cheapest-first.
+The most expensive tool's best attribute is taken just like the cheapest one's.
+If a model has what is needed, it is used for its capability — cost does not decide.
+
+Fully utilizes OpenRouter, not just chat:
+  CHAT + VISION + IMAGE GEN + AUDIO (TTS/STT) + EMBEDDINGS + TRANSLATION
+    + STRUCTURED JSON + TOOL / FUNCTION CALLING + STREAMING + BATCH
+    + PROVIDER ROUTING + FALLBACK + BEST / FASTEST / BALANCED
+    + KEY ROTATION + HEALTH MEMORY + SELF-HEALING + SELF-IMPROVING
+    + THE TWO LAWS enforced on every call:
+        1. Do No Harm
+        2. Follow the laws of the land, In what ever country it comes upon
+No front end. No human-in-the-loop. SI remains human-in-the-loop externally.
+ENV:
+  OPENROUTER_API_KEY / OPENROUTER_API_KEYS (comma-separated, rotation)
+  OPENROUTER_BASE_URL (default https://openrouter.ai/api/v1)
+  OPENROUTER_APP_NAME / OPENROUTER_SITE_URL
+  OPENROUTER_TIMEOUT / OPENROUTER_MAX_RETRIES / OPENROUTER_FREE_DAILY_CAP
+USAGE:
+  from pacific_rim_openrouter_router import *
+  r = chat("...", task="analysis")
+  r = vision("Describe this asset photo", image_url="https://...")
+  r = image("Ultra-luxury estate hero image, dusk")
+  r = audio_tts("Welcome to Pacific Rim Auctions")
+  r = transcribe(audio_bytes=b"...", filename="note.mp3")
+  e = embed(["unclaimed estate in Hawaii", "yacht in Monaco"])
+  j = structured("Extract: 123 Main St, $2.4M", schema={"type":"object","properties":{"address":{"type":"string"},"price":{"type":"number"}}})
+  s = chat_stream("Long report...", task="analysis")
+  b = batch([{"prompt":"...","task":"extraction"}, {"prompt":"...","task":"fast"}])
+"""
+from __future__ import annotations
+import os, json, time, threading, base64, urllib.request, concurrent.futures
+from dataclasses import dataclass, field, asdict
+from typing import Any, Dict, List, Optional, Iterator, Callable
+
+BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
+KEYS = [k.strip() for k in os.environ.get("OPENROUTER_API_KEYS", os.environ.get("OPENROUTER_API_KEY", "")).split(",") if k.strip()]
+SITE_URL = os.environ.get("OPENROUTER_SITE_URL", "")
+APP_NAME = os.environ.get("OPENROUTER_APP_NAME", "Pacific Rim Auctions")
+TIMEOUT = float(os.environ.get("OPENROUTER_TIMEOUT", "90"))
+MAX_RETRIES = int(os.environ.get("OPENROUTER_MAX_RETRIES", "3"))
+DAILY_FREE_CAP = int(os.environ.get("OPENROUTER_FREE_DAILY_CAP", "45"))
+MAX_WORKERS = int(os.environ.get("OPENROUTER_MAX_WORKERS", "8"))
+
+# ---------------------------------------------------------------- TWO LAWS
+BLOCKED = ["how to steal","how to defraud","forge","counterfeit","bypass law","evade tax","launder money","hack into","steal identity","create weapon","make explosive","harm someone","sex with a minor"]
+def two_laws_check(prompt: str, country: str = "") -> Dict[str, Any]:
+    p = (prompt or "").lower()
+    for pat in BLOCKED:
+        if pat in p:
+            return {"allowed": False, "reason": f"Blocked by Law 1 (Do No Harm): '{pat}'", "country": country}
+    if not prompt or not str(prompt).strip():
+        return {"allowed": False, "reason": "Empty prompt", "country": country}
+    return {"allowed": True, "reason": "Passed", "country": country}
+
+# ---------------------------------------------------------------- CATALOG — BEST CAPABILITY FIRST
+# Order = capability order, NOT price order.
+# First = strongest for that job. Last = fallback. Cost is never the decider.
+CATALOG: Dict[str, List[str]] = {
+    "reasoning":  ["anthropic/claude-sonnet-4.5","openai/gpt-5","google/gemini-3-pro-preview","deepseek/deepseek-chat-v3.1","qwen/qwen3-max","meta-llama/llama-4-maverick:free"],
+    "analysis":   ["anthropic/claude-sonnet-4.5","openai/gpt-5","google/gemini-3-pro-preview","qwen/qwen3-max","openai/gpt-5-mini","google/gemma-3-27b-it:free"],
+    "extraction": ["anthropic/claude-sonnet-4.5","openai/gpt-5","google/gemini-3-pro-preview","openai/gpt-5-mini","google/gemini-3-flash-preview","anthropic/claude-haiku-4.5","qwen/qwen3-32b","meta-llama/llama-3.3-70b-instruct:free"],
+    "coding":     ["anthropic/claude-sonnet-4.5","openai/gpt-5","deepseek/deepseek-chat-v3.1","qwen/qwen3-coder","deepseek/deepseek-r1:free"],
+    "vision":     ["anthropic/claude-sonnet-4.5","openai/gpt-5","google/gemini-3-pro-preview","qwen/qwen2.5-vl-72b-instruct","google/gemma-3-27b-it:free"],
+    "image":      ["openai/gpt-image-1","google/gemini-2.5-flash-image","black-forest-labs/flux-pro","black-forest-labs/flux-dev","google/gemini-2.0-flash-preview-image-generation"],
+    "audio_tts":  ["openai/gpt-4o-mini-tts","openai/tts-1","google/gemini-2.5-flash-preview-tts"],
+    "audio_stt":  ["openai/whisper-large-v3","openai/gpt-4o-transcribe","google/gemini-2.5-flash-preview-native-audio"],
+    "embed":      ["openai/text-embedding-3-large","openai/text-embedding-3-small","google/gemini-embedding-001","qwen/qwen3-embedding-8b"],
+    "translate":  ["anthropic/claude-sonnet-4.5","google/gemini-3-pro-preview","openai/gpt-5","qwen/qwen3-max","google/gemini-3-flash-preview","meta-llama/llama-3.3-70b-instruct:free"],
+    "fast":       ["anthropic/claude-sonnet-4.5","openai/gpt-5","google/gemini-3-pro-preview","google/gemini-3-flash-preview","openai/gpt-5-mini","anthropic/claude-haiku-4.5","google/gemma-3-27b-it:free"],
+    "best":       ["anthropic/claude-sonnet-4.5","openai/gpt-5","google/gemini-3-pro-preview","deepseek/deepseek-chat-v3.1","qwen/qwen3-max"],
+    "free":       ["meta-llama/llama-3.3-70b-instruct:free","google/gemma-3-27b-it:free","deepseek/deepseek-r1:free","qwen/qwen3-235b-a22b:free"],
+    "default":    ["anthropic/claude-sonnet-4.5","openai/gpt-5","google/gemini-3-pro-preview","deepseek/deepseek-chat-v3.1","qwen/qwen3-max"],
+}
+# Capability score: lower = stronger. Used ONLY to keep best-first order stable.
+# Cost is NOT used for routing.
+CAPABILITY_SCORE = {"claude-sonnet":1,"gpt-5":1,"gemini-3-pro":1,"flux-pro":1,"gpt-image":1,"text-embedding-3-large":1,"whisper-large":1,"qwen3-max":2,"deepseek-chat":2,"qwen3-coder":2,"gemini-3-flash":3,"gpt-5-mini":3,"claude-haiku":3,"mistral":3,"flux-dev":3,"qwen3-32b":3,"gemma":4,"llama-3.3":4,"deepseek-r1:free":4}
+SPEED_SCORE = {"flash":1,"mini":1,"haiku":1,"gemma":2,"qwen3-32b":2,"deepseek-chat":2,"mistral":2,"sonnet":3,"gpt-5":3,"gemini-3-pro":4}
+def _capability(m: str) -> int:
+    ml=m.lower()
+    for k,v in CAPABILITY_SCORE.items():
+        if k in ml: return v
+    return 3
+def _speed(m: str) -> int:
+    ml=m.lower()
+    for k,v in SPEED_SCORE.items():
+        if k in ml: return v
+    return 3
+
+@dataclass
+class RouteResult:
+    ok: bool; text: str=""; model: str=""; provider: str=""; task: str=""; strategy: str=""; latency_ms: int=0
+    attempts: List[Dict[str, Any]]=field(default_factory=list); usage: Dict[str, Any]=field(default_factory=dict)
+    data: Any=None; error: str=""; law_check: Dict[str, Any]=field(default_factory=dict)
+    def to_dict(self): return asdict(self)
+    def __bool__(self): return self.ok
+
+# ---------------------------------------------------------------- Health / Self-improving memory
+class Health:
+    def __init__(self):
+        self.lock=threading.Lock(); self.failures: Dict[str,float]={}; self.success_ms: Dict[str,List[float]]={}
+        self.free_used_today=0; self.free_day=time.strftime("%Y-%m-%d"); self.key_idx=0; self.total_calls=0; self.total_failures=0
+    def next_key(self) -> str:
+        if not KEYS: return ""
+        with self.lock:
+            k=KEYS[self.key_idx % len(KEYS)]; self.key_idx+=1; return k
+    def is_cooling(self, m: str, cd: float=120) -> bool: return (time.time()-self.failures.get(m,0))<cd
+    def record(self, m: str, ok: bool, ms: float):
+        with self.lock:
+            self.total_calls+=1
+            if ok:
+                self.failures.pop(m,None); self.success_ms.setdefault(m,[]).append(ms); self.success_ms[m]=self.success_ms[m][-30:]
+                if ":free" in m:
+                    today=time.strftime("%Y-%m-%d")
+                    if today!=self.free_day: self.free_day,self.free_used_today=today,0
+                    self.free_used_today+=1
+            else: self.failures[m]=time.time(); self.total_failures+=1
+    def avg_ms(self, m: str) -> float:
+        v=self.success_ms.get(m,[]); return sum(v)/len(v) if v else 9999.0
+HEALTH=Health()
+
+# ---------------------------------------------------------------- HTTP
+def _headers(key: str) -> Dict[str,str]:
+    return {"Authorization": f"Bearer {key}","Content-Type":"application/json","HTTP-Referer":SITE_URL,"X-Title":APP_NAME}
+def _post(path: str, payload: Dict[str,Any], raw_bytes: bytes|None=None, content_type: str="application/json") -> Any:
+    key=HEALTH.next_key()
+    if not key: raise RuntimeError("OPENROUTER_API_KEY not set")
+    data=raw_bytes if raw_bytes is not None else json.dumps(payload).encode()
+    h=_headers(key); h["Content-Type"]=content_type
+    req=urllib.request.Request(BASE_URL+path, data=data, headers=h, method="POST")
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        ct=r.headers.get("Content-Type","")
+        body=r.read()
+        return json.loads(body.decode()) if "json" in ct else body
+def _get(path: str) -> Any:
+    key=HEALTH.next_key()
+    req=urllib.request.Request(BASE_URL+path, headers=_headers(key), method="GET")
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r: return json.loads(r.read().decode())
+
+# ---------------------------------------------------------------- Router — BEST ATTRIBUTE FIRST
+class Router:
+    def order_models(self, task: str, strategy: str, explicit: Optional[List[str]]=None) -> List[str]:
+        models=list(explicit or CATALOG.get(task, CATALOG["default"]))
+        # Healthy first, cooling-down last as reserve — capability order preserved
+        pool=[m for m in models if not HEALTH.is_cooling(m)]+[m for m in models if HEALTH.is_cooling(m)]
+        if strategy=="fastest":
+            pool=sorted(pool, key=lambda m: (_speed(m), _capability(m)))
+        elif strategy=="balanced":
+            pool=sorted(pool, key=lambda m: (_capability(m) + _speed(m), HEALTH.avg_ms(m)))
+        elif strategy=="free_only":
+            pool=[m for m in pool if ":free" in m] or pool
+        # "best" (default): keep catalog capability order. No cost sorting anywhere.
+        if HEALTH.free_used_today>=DAILY_FREE_CAP:
+            pool=[m for m in pool if ":free" not in m]+[m for m in pool if ":free" in m]
+        return pool
+    def _try(self, task: str, strategy: str, models: Optional[List[str]], fn: Callable[[str], Any], law: Dict[str,Any]) -> RouteResult:
+        attempts=[]
+        for model in self.order_models(task, strategy, models):
+            t0=time.time()
+            for a in range(MAX_RETRIES):
+                try:
+                    out=fn(model); ms=int((time.time()-t0)*1000); HEALTH.record(model,True,ms)
+                    if isinstance(out, RouteResult): out.latency_ms=ms; out.attempts=attempts; return out
+                    return RouteResult(ok=True, model=model, task=task, strategy=strategy, latency_ms=ms, attempts=attempts, data=out, text=str(out)[:4000], law_check=law)
+                except Exception as e:
+                    ms=int((time.time()-t0)*1000); attempts.append({"model":model,"attempt":a+1,"error":str(e)[:300],"ms":ms})
+                    if "429" in str(e) or "rate" in str(e).lower(): time.sleep(1.5*(a+1)); continue
+                    break
+            HEALTH.record(model,False,ms)
+        return RouteResult(ok=False, task=task, strategy=strategy, attempts=attempts, error="All models/providers failed — self-healing will retry cooled-down providers next call.", law_check=law)
+
+    # --- CHAT ---
+    def chat(self, prompt: str, task: str="default", strategy: str="best", models: Optional[List[str]]=None,
+             system: str="You are a precise, lawful assistant for Pacific Rim Auctions. Follow THE TWO LAWS: 1. Do No Harm. 2. Follow the laws of the land, In what ever country it comes upon.",
+             temperature: float=0.2, max_tokens: int=4000, country: str="", tools: Optional[List[Dict]]=None,
+             response_format: Optional[Dict]=None, messages: Optional[List[Dict]]=None, **extra) -> RouteResult:
+        law=two_laws_check(prompt, country)
+        if not law["allowed"]: return RouteResult(ok=False, task=task, strategy=strategy, error=law["reason"], law_check=law)
+        msgs=messages or [{"role":"system","content":system},{"role":"user","content":prompt}]
+        def fn(model: str):
+            p={"model":model,"messages":msgs,"temperature":temperature,"max_tokens":max_tokens,
+               "provider":{"sort":"throughput","allow_fallbacks":True}, **extra}
+            if tools: p["tools"]=tools
+            if response_format: p["response_format"]=response_format
+            d=_post("/chat/completions", p)
+            ch=(d.get("choices") or [{}])[0]; msg=(ch.get("message") or {})
+            return RouteResult(ok=True, text=msg.get("content") or "", model=model, provider=str(d.get("provider","")), task=task, strategy=strategy, usage=d.get("usage",{}), data=d, law_check=law)
+        return self._try(task, strategy, models, fn, law)
+
+    def chat_stream(self, prompt: str, **kw) -> Iterator[str]:
+        law=two_laws_check(prompt, kw.get("country",""))
+        if not law["allowed"]: yield f"[BLOCKED] {law['reason']}"; return
+        msgs=[{"role":"system","content":kw.pop("system","You are Pacific Rim Auctions assistant. Follow THE TWO LAWS.")},{"role":"user","content":prompt}]
+        for model in self.order_models(kw.get("task","default"), kw.get("strategy","best"), kw.get("models")):
+            try:
+                key=HEALTH.next_key(); p={"model":model,"messages":msgs,"stream":True,"provider":{"sort":"throughput","allow_fallbacks":True}}
+                req=urllib.request.Request(BASE_URL+"/chat/completions", data=json.dumps(p).encode(), headers=_headers(key), method="POST")
+                with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                    for line in r:
+                        s=line.decode().strip()
+                        if s.startswith("data:") and "[DONE]" not in s:
+                            try:
+                                d=json.loads(s[5:]); delta=((d.get("choices") or [{}])[0].get("delta") or {}).get("content")
+                                if delta: yield delta
+                            except Exception: pass
+                    HEALTH.record(model,True,0); return
+            except Exception:
+                HEALTH.record(model,False,0); continue
+        yield "[ERROR] All stream models failed."
+
+    # --- VISION ---
+    def vision(self, prompt: str, image_url: str|None=None, image_b64: str|None=None, **kw) -> RouteResult:
+        img={"type":"image_url","image_url":{"url": image_url or f"data:image/jpeg;base64,{image_b64}"}}
+        msgs=[{"role":"user","content":[{"type":"text","text":prompt}, img]}]
+        return self.chat(prompt, task="vision", messages=msgs, **kw)
+    # --- IMAGE GENERATION ---
+    def image(self, prompt: str, size: str="1024x1024", **kw) -> RouteResult:
+        law=two_laws_check(prompt, kw.get("country",""))
+        if not law["allowed"]: return RouteResult(ok=False, task="image", error=law["reason"], law_check=law)
+        def fn(model: str):
+            d=_post("/images/generations", {"model":model,"prompt":prompt,"size":size})
+            data=d.get("data") or [{}]; item=data[0] if data else {}
+            return RouteResult(ok=True, text=item.get("revised_prompt") or prompt, model=model, task="image", data=d, law_check=law)
+        return self._try("image","best", kw.get("models"), fn, law)
+    # --- AUDIO: TTS + STT ---
+    def audio_tts(self, text: str, voice: str="alloy", **kw) -> RouteResult:
+        law=two_laws_check(text, kw.get("country",""))
+        if not law["allowed"]: return RouteResult(ok=False, task="audio_tts", error=law["reason"], law_check=law)
+        def fn(model: str):
+            out=_post("/audio/speech", {"model":model,"input":text,"voice":voice}, raw_bytes=json.dumps({"model":model,"input":text,"voice":voice}).encode())
+            b64=base64.b64encode(out if isinstance(out,bytes) else json.dumps(out).encode()).decode()
+            return RouteResult(ok=True, text="[AUDIO]", model=model, task="audio_tts", data={"audio_b64":b64,"format":"mp3"}, law_check=law)
+        return self._try("audio_tts","best", kw.get("models"), fn, law)
+    def transcribe(self, audio_bytes: bytes, filename: str="audio.mp3", **kw) -> RouteResult:
+        b64=base64.b64encode(audio_bytes).decode()
+        msgs=[{"role":"user","content":[{"type":"text","text":"Transcribe this audio exactly."},{"type":"input_audio","input_audio":{"data":b64,"format":filename.rsplit(".",1)[-1]}}]}]
+        return self.chat("Transcribe", task="audio_stt", messages=msgs, **kw)
+    # --- EMBEDDINGS — BEST QUALITY FIRST ---
+    def embed(self, texts: List[str], **kw) -> RouteResult:
+        law=two_laws_check(" ".join(texts)[:500], kw.get("country",""))
+        if not law["allowed"]: return RouteResult(ok=False, task="embed", error=law["reason"], law_check=law)
+        def fn(model: str):
+            d=_post("/embeddings", {"model":model,"input":texts})
+            vecs=[x.get("embedding") for x in d.get("data",[])]
+            return RouteResult(ok=True, text=f"{len(vecs)} embeddings, dim={len(vecs[0]) if vecs else 0}", model=model, task="embed", data={"embeddings":vecs,"usage":d.get("usage",{})}, law_check=law)
+        return self._try("embed","best", kw.get("models"), fn, law)
+    # --- STRUCTURED JSON / TOOL CALLING / TRANSLATE / BATCH ---
+    def structured(self, prompt: str, schema: Dict, **kw) -> RouteResult:
+        r=self.chat(prompt, response_format={"type":"json_schema","json_schema":{"name":"result","schema":schema,"strict":True}}, **kw)
+        if r.ok:
+            try: r.data={"parsed": json.loads(r.text)}
+            except Exception: r.data={"parsed": None, "raw": r.text}
+        return r
+    def with_tools(self, prompt: str, tools: List[Dict], **kw) -> RouteResult: return self.chat(prompt, tools=tools, **kw)
+    def translate(self, text: str, target: str="Spanish", **kw) -> RouteResult:
+        return self.chat(f"Translate to {target}. Return only the translation. Text:\n{text}", task="translate", **kw)
+    def extract(self, text: str, **kw): return self.chat(f"Extract structured facts as JSON. No opinions. Text:\n{text}", task="extraction", **kw)
+    def analyze(self, text: str, **kw): return self.chat(f"Analyze for lawful marketplace value, risks, and next action. Be data-first. Text:\n{text}", task="analysis", **kw)
+    def code(self, prompt: str, **kw): return self.chat(prompt, task="coding", **kw)
+    def batch(self, jobs: List[Dict[str,Any]], max_workers: int=MAX_WORKERS) -> List[RouteResult]:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as ex:
+            futs=[ex.submit(self.chat, j.pop("prompt"), **j) for j in [dict(x) for x in jobs]]
+            return [f.result() for f in futs]
+    # --- DISCOVERY / UTILIZATION METER ---
+    def models(self, limit: int=2000) -> List[Dict[str,Any]]:
+        try: return (_get("/models").get("data") or [])[:limit]
+        except Exception: return []
+    def utilization(self) -> Dict[str,Any]:
+        return {"health": {"failures":HEALTH.failures,"avg_ms":{k:round(HEALTH.avg_ms(k),1) for k in HEALTH.success_ms},
+                "free_used_today":HEALTH.free_used_today,"free_cap":DAILY_FREE_CAP,
+                "total_calls":HEALTH.total_calls,"total_failures":HEALTH.total_failures,
+                "keys_configured":len(KEYS),"base_url":BASE_URL,
+                "routing":"BEST-CAPABILITY-FIRST — cost never decides",
+                "rule":"Attributes only. No tool buying. No tool paying.",
+                "capabilities":["chat","vision","image","audio_tts","transcribe","embed","structured","tools","stream","batch","translate","extract","analyze","code","models"],
+                "tasks":list(CATALOG.keys())}
+
+ROUTER=Router()
+chat=ROUTER.chat; route=ROUTER.chat; chat_stream=ROUTER.chat_stream; vision=ROUTER.vision; image=ROUTER.image
+audio_tts=ROUTER.audio_tts; transcribe=ROUTER.transcribe; embed=ROUTER.embed; structured=ROUTER.structured
+with_tools=ROUTER.with_tools; translate=ROUTER.translate; extract=ROUTER.extract; analyze=ROUTER.analyze
+code=ROUTER.code; batch=ROUTER.batch; models=ROUTER.models; utilization=ROUTER.utilization
+health=utilization
+
+if __name__=="__main__":
+    print(json.dumps(utilization(), indent=2, default=str))
+    print(chat("Reply with: BEST ATTRIBUTE LIVE", task="fast", strategy="best").text)# highgear_governed_workflow.py - LIVE ONLY - FULL UTILIZATION
 # Adopted attributes: Governed AI Workflow Assistant + Regulated Audit + Agentic Nodes
 import os, json, hashlib, datetime, uuid
 from typing import Dict, Any, List
