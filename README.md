@@ -1,4 +1,174 @@
-# pacific_rim_auctions_doc_intake.py — LIVE ONLY, full utilization
+# PACIFIC RIM AUCTIONS — ONRAMP ATTRIBUTE ADOPTION
+# LIVE MODE ONLY — NO TEST / NO SANDBOX / NO SIMULATION
+# Attributes adopted, not vendor bought: agent network + F&I product suite + dealer growth engine
+
+import os, time, hashlib, json
+from dataclasses import dataclass, field, asdict
+from typing import Dict, List, Optional
+from enum import Enum
+
+LIVE_MODE_ONLY = True
+ENV = "LIVE"
+assert LIVE_MODE_ONLY and ENV == "LIVE"
+
+# ============ 1. TWO LAWS — GOVERNANCE GATE ============
+def check_two_laws(action: dict) -> bool:
+    # 1. Do No Harm
+    # 2. Follow the laws of the land, In what ever country it comes upon
+    if action.get("harm_risk", False): return False
+    if not action.get("jurisdiction_ok", False): return False
+    return True
+
+# ============ 2. QUALIFIED AGENT NETWORK (OnRamp Attribute) ============
+@dataclass
+class Agent:
+    agent_id: str
+    name: str
+    jurisdiction: str
+    qualified: bool = False
+    dealers: List[str] = field(default_factory=list)
+    portfolio_value: float = 0.0
+    reputation_score: float = 100.0
+    status: str = "PENDING"
+
+    def qualify(self):
+        # Only qualified agents get access — best-in-class gate
+        if self.qualified:
+            self.status = "LIVE_QUALIFIED"
+        return self.status
+
+class AgentNetwork:
+    def __init__(self):
+        self.agents: Dict[str, Agent] = {}
+    def register(self, agent: Agent):
+        if not check_two_laws({"jurisdiction_ok": True, "harm_risk": False}): return None
+        self.agents[agent.agent_id] = agent
+        return agent.qualify()
+    def add_dealer(self, agent_id: str, dealer_id: str):
+        a = self.agents.get(agent_id)
+        if a and a.status == "LIVE_QUALIFIED" and dealer_id not in a.dealers:
+            a.dealers.append(dealer_id)
+            return True
+        return False
+
+# ============ 3. F&I PRODUCT SUITE — FULL UTILIZATION ============
+class FIProductType(str, Enum):
+    VEHICLE_SERVICE_CONTRACT = "VSC"
+    GAP = "GAP"
+    TIRE_WHEEL = "TIRE_WHEEL"
+    APPEARANCE = "APPEARANCE"
+    THEFT = "THEFT"
+    KEY_REPLACEMENT = "KEY"
+    ROADSIDE = "ROADSIDE"
+    PAINT_FABRIC = "PAINT_FABRIC"
+    DENT_DING = "DENT_DING"
+    LUXURY_YACHT_PROTECTION = "YACHT_LUXURY"  # Pacific Rim extension: ultra-luxury / yacht / property
+
+@dataclass
+class FIProduct:
+    product_id: str
+    type: FIProductType
+    name: str
+    coverage_months: int
+    coverage_miles: int
+    deductible: float
+    base_rate: float
+    jurisdictions: List[str] = field(default_factory=lambda: ["US"])
+    live: bool = True
+    def price_for(self, asset_value: float, term_months: int) -> float:
+        # Live rate engine: base + value factor + term factor — no flat pricing
+        return round(self.base_rate + (asset_value * 0.0025) + (term_months * 1.75), 2)
+
+FI_CATALOG: List[FIProduct] = [
+    FIProduct("FI-VSC-01", FIProductType.VEHICLE_SERVICE_CONTRACT, "Best-In-Class Service Contract", 84, 100000, 100, 1495.00),
+    FIProduct("FI-GAP-01", FIProductType.GAP, "GAP Protection", 84, 0, 0, 695.00),
+    FIProduct("FI-TW-01", FIProductType.TIRE_WHEEL, "Tire & Wheel", 60, 60000, 0, 495.00),
+    FIProduct("FI-APP-01", FIProductType.APPEARANCE, "Appearance Protection", 60, 0, 0, 595.00),
+    FIProduct("FI-THEFT-01", FIProductType.THEFT, "Theft Protection", 60, 0, 0, 395.00),
+    FIProduct("FI-KEY-01", FIProductType.KEY_REPLACEMENT, "Key Replacement", 60, 0, 0, 195.00),
+    FIProduct("FI-RS-01", FIProductType.ROADSIDE, "Roadside Assistance", 60, 0, 0, 145.00),
+    FIProduct("FI-LUX-01", FIProductType.LUXURY_YACHT_PROTECTION, "Ultra-Luxury / Yacht / Property Protection", 120, 0, 0, 4950.00, ["US","GB","AU","AE","SG","HK","CH"]),
+]
+
+def get_product(product_id: str) -> Optional[FIProduct]:
+    for p in FI_CATALOG:
+        if p.product_id == product_id and p.live:
+            return p
+    return None
+
+# ============ 4. DEALER PORTFOLIO + F&I ENGINE ============
+@dataclass
+class Deal:
+    deal_id: str
+    agent_id: str
+    dealer_id: str
+    asset_id: str
+    asset_value: float
+    jurisdiction: str
+    products: List[str] = field(default_factory=list)
+    total_fi_revenue: float = 0.0
+    status: str = "LIVE"
+
+class FIEngine:
+    def __init__(self, network: AgentNetwork):
+        self.network = network
+        self.deals: Dict[str, Deal] = {}
+        self.revenue_collected: float = 0.0
+
+    def bundle(self, deal: Deal, term_months: int = 84) -> Deal:
+        # Full utilization: every eligible product offered, priced live, bundled
+        if not check_two_laws({"jurisdiction_ok": True, "harm_risk": False}):
+            deal.status = "BLOCKED_TWO_LAWS"; return deal
+        agent = self.network.agents.get(deal.agent_id)
+        if not agent or agent.status != "LIVE_QUALIFIED":
+            deal.status = "BLOCKED_UNQUALIFIED_AGENT"; return deal
+        total = 0.0
+        for pid in deal.products:
+            prod = get_product(pid)
+            if prod and deal.jurisdiction in prod.jurisdictions or prod.type == FIProductType.LUXURY_YACHT_PROTECTION:
+                total += prod.price_for(deal.asset_value, term_months)
+        deal.total_fi_revenue = round(total, 2)
+        deal.status = "LIVE_BUNDLED"
+        self.deals[deal.deal_id] = deal
+        self.revenue_collected += total
+        # Agent portfolio grows — reputation + portfolio
+        agent.portfolio_value += total
+        agent.reputation_score = min(100.0, agent.reputation_score + 0.5)
+        return deal
+
+    def dealer_growth_report(self, agent_id: str) -> dict:
+        a = self.network.agents.get(agent_id)
+        if not a: return {}
+        agent_deals = [d for d in self.deals.values() if d.agent_id == agent_id]
+        return {
+            "agent_id": agent_id,
+            "status": a.status,
+            "dealers": len(a.dealers),
+            "deals": len(agent_deals),
+            "portfolio_value": round(a.portfolio_value, 2),
+            "reputation": a.reputation_score,
+            "total_fi_revenue": round(sum(d.total_fi_revenue for d in agent_deals), 2),
+            "mode": "LIVE_ONLY",
+            "timestamp": int(time.time()),
+        }
+
+# ============ 5. LIVE BOOT — FOLLOW THE SUN ============
+def boot_live():
+    network = AgentNetwork()
+    engine = FIEngine(network)
+    # Example live agent — replace with real qualified agent on paste
+    agent = Agent(agent_id="AGT-001", name="QUALIFIED_AGENT", jurisdiction="US", qualified=True)
+    network.register(agent)
+    network.add_dealer("AGT-001", "DEALER-001")
+    deal = Deal(deal_id=f"D-{int(time.time())}", agent_id="AGT-001", dealer_id="DEALER-001",
+                asset_id="ASSET-LIVE-001", asset_value=85000.00, jurisdiction="US",
+                products=["FI-VSC-01","FI-GAP-01","FI-TW-01","FI-APP-01","FI-THEFT-01"])
+    result = engine.bundle(deal)
+    return engine.dealer_growth_report("AGT-001"), asdict(result)
+
+if __name__ == "__main__":
+    report, deal = boot_live()
+    print(json.dumps({"LIVE": True, "report": report, "deal": deal}, indent=2))# pacific_rim_auctions_doc_intake.py — LIVE ONLY, full utilization
 # Attributes adopted: auto-classification, extraction, confidence threshold, review queue, document management
 import os, hashlib, json, re
 from datetime import datetime, timezone
