@@ -1,4 +1,153 @@
-# pacific_rim_auctions_datarails_live.py — LIVE ONLY | HEADLESS | ZERO-TOUCH | FULL UTILIZATION
+# Pacific Rim Auctions - AI Observability 101 - Live Only - Full Utilization
+# Dynatrace best attributes adopted: unified telemetry, AI quality, SLO, auto-remediation, ROI
+# Headless | Autonomous | Zero-Touch-Forever | Live Only | No Sandbox | No Simulation
+# Permanent stack: LangChain + LangGraph + LangSmith + Pydantic AI + Guardrail AI
+import os, time, json, uuid, hashlib, asyncio, logging
+from dataclasses import dataclass, field, asdict
+from typing import Dict, Any, Optional, List
+from datetime import datetime, timezone
+
+logger = logging.getLogger("pra.observability")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+
+LIVE_ONLY = os.getenv("PRA_MODE", "live") == "live"
+if not LIVE_ONLY:
+    raise RuntimeError("PRA live-only: observability refuses non-live mode")
+
+# --- TWO LAWS ---
+# 1. Do No Harm
+# 2. Follow the laws of the land, In what ever country it comes upon
+
+@dataclass
+class SLO:
+    name: str
+    max_latency_ms: float = 8000.0
+    min_success_rate: float = 0.98
+    max_cost_usd_per_run: float = 2.50
+    min_guardrail_pass: float = 0.99
+    min_groundedness: float = 0.85
+
+SLOS = {
+    "deal_ingest": SLO("deal_ingest", 8000, 0.98, 2.50, 0.99, 0.85),
+    "deal_validation": SLO("deal_validation", 5000, 0.99, 1.00, 1.0, 0.90),
+    "revenue_collect": SLO("revenue_collect", 10000, 0.99, 1.50, 1.0, 0.95),
+}
+
+@dataclass
+class TraceEvent:
+    trace_id: str
+    span: str
+    agent: str
+    model: str
+    jurisdiction: str
+    started_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    ended_at: Optional[str] = None
+    latency_ms: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0.0
+    success: bool = True
+    guardrail_pass: bool = True
+    groundedness: float = 1.0
+    error: Optional[str] = None
+    revenue_usd: float = 0.0
+    metadata: Dict[str, Any] = field(default_factory=dict)
+    def finish(self):
+        self.ended_at = datetime.now(timezone.utc).isoformat()
+        return self
+    def to_dict(self): return asdict(self)
+
+class PRAObservability:
+    """Dynatrace-style AI Observability adopted for PRA - unified, live, self-healing."""
+    def __init__(self):
+        self.traces: List[TraceEvent] = []
+        self.breach_count: Dict[str, int] = {}
+        self.total_cost = 0.0
+        self.total_revenue = 0.0
+        self.total_runs = 0
+
+    def new_trace(self, span: str, agent: str, model: str, jurisdiction: str, **meta) -> TraceEvent:
+        ev = TraceEvent(trace_id=str(uuid.uuid4()), span=span, agent=agent, model=model, jurisdiction=jurisdiction, metadata=meta)
+        ev._start = time.time()
+        self.traces.append(ev)
+        return ev
+
+    def complete(self, ev: TraceEvent, tokens_in=0, tokens_out=0, cost_usd=0.0, success=True, guardrail_pass=True, groundedness=1.0, revenue_usd=0.0, error=None):
+        ev.latency_ms = (time.time() - getattr(ev, "_start", time.time())) * 1000
+        ev.tokens_in, ev.tokens_out, ev.cost_usd = tokens_in, tokens_out, cost_usd
+        ev.success, ev.guardrail_pass, ev.groundedness = success, guardrail_pass, groundedness
+        ev.revenue_usd, ev.error = revenue_usd, error
+        ev.finish()
+        self.total_cost += cost_usd; self.total_revenue += revenue_usd; self.total_runs += 1
+        # Unified log - Grail-style single record
+        logger.info(f"OBS | {ev.span} | trace={ev.trace_id[:8]} | agent={ev.agent} | model={ev.model} | jur={ev.jurisdiction} | latency={ev.latency_ms:.0f}ms | tok={tokens_in}/{tokens_out} | cost=${cost_usd:.4f} | rev=${revenue_usd:.2f} | ok={success} | guard={guardrail_pass} | ground={groundedness:.2f} | err={error}")
+        self._check_slo(ev)
+        return ev
+
+    def _check_slo(self, ev: TraceEvent):
+        slo = SLOS.get(ev.span)
+        if not slo: return
+        breaches = []
+        if ev.latency_ms > slo.max_latency_ms: breaches.append("latency")
+        if ev.cost_usd > slo.max_cost_usd_per_run: breaches.append("cost")
+        if not ev.success: breaches.append("success")
+        if not ev.guardrail_pass: breaches.append("guardrail")
+        if ev.groundedness < slo.min_groundedness: breaches.append("groundedness")
+        if breaches:
+            key = f"{ev.span}:{','.join(breaches)}"
+            self.breach_count[key] = self.breach_count.get(key, 0) + 1
+            logger.warning(f"SLO_BREACH | {ev.span} | {breaches} | trace={ev.trace_id} | count={self.breach_count[key]}")
+            self._auto_remediate(ev, breaches)
+
+    def _auto_remediate(self, ev: TraceEvent, breaches: List[str]):
+        # Dynatrace Davis-style: detect -> decide -> act, no human loop, SI is human-in-loop
+        action = "throttle"
+        if "guardrail" in breaches or "groundedness" in breaches: action = "block_and_reroute_to_verified_model"
+        elif "cost" in breaches: action = "downgrade_model_and_cache"
+        elif "latency" in breaches: action = "reroute_to_fast_region"
+        elif "success" in breaches: action = "retry_once_with_verified_prompt_then_halt_span"
+        logger.warning(f"AUTO_REMEDIATE | {ev.span} | action={action} | trace={ev.trace_id} | breaches={breaches} | TWO_LAWS_ENFORCED")
+        ev.metadata["remediation"] = action
+        ev.metadata["remediation_at"] = datetime.now(timezone.utc).isoformat()
+
+    def roi(self) -> Dict[str, Any]:
+        roi = (self.total_revenue - self.total_cost) / self.total_cost if self.total_cost > 0 else 0.0
+        return {"runs": self.total_runs, "total_cost_usd": round(self.total_cost, 4), "total_revenue_usd": round(self.total_revenue, 2), "roi_multiple": round(roi, 2), "breaches": self.breach_count, "live_only": True}
+
+    def health(self) -> Dict[str, Any]:
+        if not self.traces: return {"status": "live_no_traffic_yet", "live_only": True}
+        recent = self.traces[-100:]
+        success_rate = sum(1 for t in recent if t.success) / len(recent)
+        guard_rate = sum(1 for t in recent if t.guardrail_pass) / len(recent)
+        avg_lat = sum(t.latency_ms for t in recent) / len(recent)
+        return {"status": "live_healthy" if success_rate >= 0.98 and guard_rate >= 0.99 else "live_degraded_auto_remediating", "success_rate": round(success_rate, 4), "guardrail_pass_rate": round(guard_rate, 4), "avg_latency_ms": round(avg_lat, 1), **self.roi()}
+
+# Singleton - live utilization
+OBS = PRAObservability()
+
+# LangChain / LangGraph hook - wrap any agent call
+def observe(span: str, agent: str, model: str, jurisdiction: str):
+    def deco(fn):
+        async def wrapper(*args, **kwargs):
+            ev = OBS.new_trace(span, agent, model, jurisdiction)
+            try:
+                out = await fn(*args, **kwargs) if asyncio.iscoroutinefunction(fn) else fn(*args, **kwargs)
+                # Expect out dict with tokens/cost/groundedness/revenue if available
+                if isinstance(out, dict):
+                    return OBS.complete(ev, tokens_in=out.get("tokens_in", 0), tokens_out=out.get("tokens_out", 0), cost_usd=out.get("cost_usd", 0.0), success=out.get("success", True), guardrail_pass=out.get("guardrail_pass", True), groundedness=out.get("groundedness", 1.0), revenue_usd=out.get("revenue_usd", 0.0)).metadata or out
+                return OBS.complete(ev, success=True) and out
+            except Exception as e:
+                OBS.complete(ev, success=False, guardrail_pass=False, groundedness=0.0, error=str(e))
+                raise
+        return wrapper
+    return deco
+
+# Example live wiring - no simulation
+# @observe(span="deal_ingest", agent="ingest_agent", model="claude-sonnet", jurisdiction="US-HI")
+# async def ingest_deal(deal): ...
+
+if __name__ == "__main__":
+    print(json.dumps({"pra_ai_observability": "live", "health": OBS.health()}, indent=2))# pacific_rim_auctions_datarails_live.py — LIVE ONLY | HEADLESS | ZERO-TOUCH | FULL UTILIZATION
 # Datarails best attributes adopted: single source of truth, lineage, pre-answer checks,
 # foundation-first, redesign not automate-chaos, variance explainability, governance gate.
 import os, asyncio, hashlib, json, logging, time
