@@ -1,4 +1,45 @@
-# PACIFIC RIM AUCTIONS - QUANTUM-ID FULL UTILIZATION
+PACIFIC RIM AUCTIONS — ADOPTED ATTRIBUTES FROM TECH GURU MODEL
+SOURCE PATTERN: Vertical-specialist IT / managed service ad
+
+1. VERTICAL FLUENCY
+- Speak only the vertical's language
+- No explaining your stack to us — we already know it
+- Built for [vertical] — not generic
+
+2. PRE-KNOWN STACK
+- Pre-mapped integrations: Lacerte / 【entity-Drake¦canonical_name=Drake】 / UltraTax / CCH model
+- Pacific Rim equivalent: pre-mapped rails, registries, custodians, jurisdictions
+- Onboarding = recognition, not discovery
+
+3. NICHE PROOF
+- "Across 60+ accounting firms" model
+- Use count + vertical + daily use as trust proof
+- Specific, not vague: named tools + named vertical + volume
+
+4. TRUST BADGE
+- AICPA SOC badge model
+- Display compliance / verification badge in creative
+- Pacific Rim equivalent: seL4 verification + HSM signing + jurisdiction check badge
+
+5. FRICTION REMOVAL PROMISE
+- "Your team will never have to explain their software"
+- Pacific Rim equivalent: "You will never have to explain your asset, jurisdiction, or rail"
+- Zero re-explanation = zero-touch
+
+6. CREATIVE STRUCTURE
+- Headline: We only speak [vertical].
+- Subhead: You won't explain your apps to us. We already know your tech stack, and how to get the most from it.
+- Footer: WORKS WITH YOUR SOFTWARE + logo row
+- Pacific Rim equivalent: WORKS WITH YOUR RAILS / REGISTRIES / JURISDICTIONS + logo row
+
+7. POSITIONING RULE
+- Not a generalist. Not a tool seller. A vertical operator.
+- Sell fluency, not features.
+- Sell already-knowing, not learning.
+
+UTILIZATION: LIVE MODE — ALL ONE
+- Apply to Pacific Rim Auctions messaging, intake, verification, and routing
+- Adopt attributes only. No buy. No vendor. No permission needed.# PACIFIC RIM AUCTIONS - QUANTUM-ID FULL UTILIZATION
 # Headless | Autonomous | Zero-Touch-Forever | SI Human-In-Loop
 # Adopt attributes only. No buy. No vendor. No front-end.
 
