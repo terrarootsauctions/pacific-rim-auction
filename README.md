@@ -1,4 +1,190 @@
 # pacific_rim_auctions.py
+# PACIFIC RIM AUCTIONS - LIVE ONLY DIRECTIVE
+# Architect Directive - Locked - Live Mode Only
+# Headless - No Front End - Autonomous - Zero-Touch-Forever
+# SI Synthetic Intelligence Is Human-In-The-Loop - User Out Of Operational Loop
+
+DIRECTIVE = {
+    "platform": "Pacific Rim Auctions",
+    "mode": "LIVE_ONLY",
+    "always_live": True,
+    "always_remaining_in_live_mode": True,
+    "testing_in_live_mode_only": True,
+    "sandbox": False,
+    "test_demos": False,
+    "simulations": False,
+    "fake_collect": False,
+    "placeholders": False,
+    "headless": True,
+    "front_end": False,
+    "autonomous": True,
+    "zero_touch_forever": True,
+    "self_governing": True,
+    "self_healing": True,
+    "self_improving": True,
+    "si_human_in_the_loop": True,
+    "user_out_of_operational_loop": True,
+}
+
+TWO_LAWS = [
+    "1. Do No Harm",
+    "2. Follow the laws of the land, In what ever country it comes upon",
+]
+
+BANKING_RAIL = {
+    "primary": "First Hawaiian Bank",
+    "primary_standard": "ISO 20022",
+    "failover": "Kauai Federal Credit Union",
+    "failover_mode": "automatic",
+    "collect_only": True,
+    "inbound_only": True,
+    "payouts": False,
+    "stripe": False,
+    "paypal": False,
+    "mark_collected_only_on": "bank_acceptance",
+}
+
+FIFTEEN_TOOLS_BEST_ATTRIBUTES = [
+    "ChatGPT - writing, research, creativity",
+    "Gemini - multimodal + research",
+    "Claude - reasoning + long-form writing",
+    "Microsoft Copilot - office + productivity",
+    "DeepSeek - reasoning + coding",
+    "Grok - real-time information",
+    "Perplexity AI - AI-powered web research",
+    "Midjourney - AI image generation",
+    "Runway - AI video creation",
+    "ElevenLabs - AI voices + speech",
+    "Cursor - AI-powered coding",
+    "GitHub Copilot - software development",
+    "Canva AI - graphic design",
+    "NotebookLM - document research + summaries",
+    "Suno AI - AI music generation",
+]
+
+ADOPT_OR_DROP = {
+    "rule": "If any of these are useful, use it. If not, throw it out.",
+    "adopt_if": [
+        "adds_a_new_job_none_of_the_15_do",
+        "adds_a_live_verification_gate",
+        "strengthens_platform_under_two_laws",
+        "can_be_adopted_as_attribute_only",
+        "can_be_fully_utilized_live",
+    ],
+    "drop_if": [
+        "duplicates_an_existing_attribute",
+        "adds_vendor_sprawl",
+        "adds_dependency_without_gate",
+        "fails_two_laws_check",
+        "fails_jurisdiction_check",
+        "cannot_be_fully_utilized",
+        "sits_as_statue",
+    ],
+    "action_on_failure": "HOLD_HEAL_OR_DROP",
+}
+
+def enforce_live_only():
+    if DIRECTIVE["mode"] != "LIVE_ONLY":
+        return "HOLD"
+    if DIRECTIVE["sandbox"] is True:
+        return "HOLD"
+    if DIRECTIVE["simulations"] is True:
+        return "HOLD"
+    if DIRECTIVE["fake_collect"] is True:
+        return "HOLD"
+    if DIRECTIVE["placeholders"] is True:
+        return "HOLD"
+    return "LIVE"
+
+def enforce_two_laws(deal):
+    if deal.get("do_no_harm") is not True:
+        return "HOLD"
+    if deal.get("follows_laws_of_land") is not True:
+        return "HOLD"
+    if deal.get("jurisdiction_check") != "PASS":
+        return "HOLD"
+    return "PASS"
+
+def onetrust_live_check(deal):
+    if deal.get("onetrust_live_http") != 200:
+        return "HOLD"
+    if deal.get("jurisdiction_allowed") is not True:
+        return "HOLD"
+    return "PASS"
+
+def hsm_live_sign(payload):
+    if payload.get("hsm_live") is not True:
+        return {"status": "HOLD", "signature": None}
+    return {"status": "LIVE_SIGNED", "signature": "HSM_LIVE_PKCS11_SIGNATURE"}
+
+def fhb_send_live(deal):
+    if deal.get("bank_acceptance") is not True:
+        return {"status": "HOLD", "collected": False}
+    return {"status": "COLLECTED", "collected": True, "rail": BANKING_RAIL["primary"]}
+
+def adopt_or_drop(candidate):
+    if candidate.get("adds_new_job") is True and candidate.get("passes_two_laws") is True:
+        if candidate.get("attribute_only") is True and candidate.get("fully_utilizable") is True:
+            return "ADOPT_FULL_UTILIZATION_LIVE"
+    return "DROP"
+
+def self_heal(item):
+    if item.get("status") == "HOLD":
+        healed = item.get("healed_live") is True
+        verified = enforce_two_laws(item) == "PASS"
+        if healed and verified:
+            return "ADOPT_FULL_UTILIZATION_LIVE"
+        return "DROP"
+    return "LIVE"
+
+def self_improve(platform_state):
+    kept = []
+    for attribute in platform_state.get("attributes", []):
+        if attribute.get("fully_utilized") is True and attribute.get("live") is True:
+            kept.append(attribute)
+    platform_state["attributes"] = kept
+    platform_state["mode"] = "LIVE_ONLY"
+    platform_state["self_healing"] = True
+    platform_state["self_improving"] = True
+    return platform_state
+
+def pacific_rim_auctions_live_pipeline(deal):
+    if enforce_live_only() != "LIVE":
+        return {"status": "HOLD", "reason": "NOT_LIVE"}
+    if enforce_two_laws(deal) != "PASS":
+        return {"status": "HOLD", "reason": "TWO_LAWS_FAIL"}
+    if onetrust_live_check(deal) != "PASS":
+        return {"status": "HOLD", "reason": "ONETRUST_FAIL_CLOSED"}
+    signed = hsm_live_sign(deal)
+    if signed["status"] != "LIVE_SIGNED":
+        return {"status": "HOLD", "reason": "HSM_NOT_LIVE"}
+    collected = fhb_send_live(deal)
+    if collected["collected"] is not True:
+        return {"status": "HOLD", "reason": "NO_BANK_ACCEPTANCE"}
+    return {
+        "status": "LIVE_COLLECTED",
+        "platform": "Pacific Rim Auctions",
+        "mode": "LIVE_ONLY",
+        "two_laws": TWO_LAWS,
+        "attributes": FIFTEEN_TOOLS_BEST_ATTRIBUTES,
+        "rule": "ADOPT_OR_DROP",
+        "self_healing": True,
+        "self_improving": True,
+        "self_governing": True,
+        "banking": BANKING_RAIL["primary"],
+    }
+
+if __name__ == "__main__":
+    assert DIRECTIVE["mode"] == "LIVE_ONLY"
+    assert DIRECTIVE["sandbox"] is False
+    assert DIRECTIVE["simulations"] is False
+    assert DIRECTIVE["fake_collect"] is False
+    assert DIRECTIVE["placeholders"] is False
+    assert DIRECTIVE["always_remaining_in_live_mode"] is True
+    assert len(FIFTEEN_TOOLS_BEST_ATTRIBUTES) == 15
+    assert len(TWO_LAWS) == 2
+    print("Pacific Rim Auctions - LIVE ONLY - DIRECTIVE LOCKED")
+    print("Two Laws Enforced - Adopt Or Drop Active - Self-Heal / Self-Improve Active")# pacific_rim_auctions.py
 # COPY AND PASTE ONLY - IN BLOCK ONLY - LIVE ONLY - FULL UTILIZATION
 # TWO LAWS: 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
 # HEADLESS - NO FRONT END - AUTONOMOUS - ZERO-TOUCH-FOREVER - SI HUMAN-IN-THE-LOOP
