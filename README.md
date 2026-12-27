@@ -1,4 +1,76 @@
-# PACIFIC RIM AUCTIONS — NYNE ATTRIBUTES ADOPTED
+# pacific_rim_auctions_doc_intake.py — LIVE ONLY, full utilization
+# Attributes adopted: auto-classification, extraction, confidence threshold, review queue, document management
+import os, hashlib, json, re
+from datetime import datetime, timezone
+
+LIVE_ONLY = True
+CONFIDENCE_THRESHOLD = 0.92
+
+DOC_TYPES = {
+    "deed": ["deed", "grant deed", "quitclaim", "warranty deed"],
+    "probate": ["probate", "letters testamentary", "will", "estate"],
+    "foreclosure": ["foreclosure", "notice of default", "trustee sale", "auction"],
+    "lien": ["lien", "tax lien", "judgment lien", "mechanic lien"],
+    "title": ["title", "title commitment", "title insurance", "chain of title"],
+    "mortgage": ["mortgage", "note", "URLA", "1003", "closing disclosure", "bank statement"],
+    "unclaimed": ["unclaimed", "escheat", "dormant", "no heir", "unclaimed property"],
+    "heir_claim": ["heir", "claimant", "affidavit of heirship", "proof of kinship"],
+    "identity": ["passport", "id", "birth certificate", "death certificate"],
+}
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+def classify(text: str):
+    t = text.lower()
+    scores = {}
+    for doc_type, keywords in DOC_TYPES.items():
+        hits = sum(1 for k in keywords if k in t)
+        if hits:
+            scores[doc_type] = min(0.99, 0.55 + (hits * 0.12))
+    if not scores:
+        return {"type": "unknown", "confidence": 0.40, "extracted": {}}
+    best = max(scores, key=scores.get)
+    return {"type": best, "confidence": round(scores[best], 3), "extracted": extract(text, best)}
+
+def extract(text: str, doc_type: str):
+    out = {}
+    m = re.search(r"\b\d{2,4}[-/]\d{1,2}[-/]\d{2,4}\b", text)
+    if m: out["date_found"] = m.group(0)
+    m = re.search(r"\$[\d,]+\.?\d*", text)
+    if m: out["amount_found"] = m.group(0)
+    m = re.search(r"(?i)(APN|parcel)[\s:#]*([0-9\-]+)", text)
+    if m: out["parcel_apn"] = m.group(2)
+    m = re.search(r"(?i)(county of|county:)\s*([A-Za-z ]+)", text)
+    if m: out["county"] = m.group(2).strip()
+    out["doc_type"] = doc_type
+    out["jurisdiction_check"] = "REQUIRED: follow laws of the land in country of origin"
+    out["do_no_harm"] = "REQUIRED: no action without verified provenance"
+    return out
+
+def process_document(filename: str, text: str, raw_bytes: bytes = b""):
+    if not LIVE_ONLY:
+        raise RuntimeError("Live only — no test/demo/simulation")
+    result = classify(text)
+    record = {
+        "id": sha256_bytes(raw_bytes or text.encode())[:16],
+        "filename": filename,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "live": True,
+        "classification": result["type"],
+        "confidence": result["confidence"],
+        "extracted": result["extracted"],
+        "route": "AUTO_INGEST" if result["confidence"] >= CONFIDENCE_THRESHOLD else "REVIEW_QUEUE",
+        "next_action": "index_for_auction_matching" if result["confidence"] >= CONFIDENCE_THRESHOLD else "human_in_loop_SI_review",
+        "source": "pacific_rim_auctions",
+    }
+    # Live ledger append only
+    with open("pra_doc_ledger.jsonl", "a") as f:
+        f.write(json.dumps(record) + "\n")
+    return record
+
+# LIVE ENTRY POINT — paste document text here
+# Example: process_document("deed_123.pdf", open("deed.txt").read())# PACIFIC RIM AUCTIONS — NYNE ATTRIBUTES ADOPTED
 # Live only | Full utilization | Own-rights data only
 # Attributes: idle-archive value discovery + owner exclusion + de-identification
 # + release-standard review + acceptance-gated value + never licensed to competitors
