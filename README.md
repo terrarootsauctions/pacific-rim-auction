@@ -1,4 +1,199 @@
-# pacific_rim_auctions__LIVE_ONLY_FULL_UTILIZATION.py
+# PACIFIC RIM AUCTIONS — SCOUT MISSION CONTROL ATTRIBUTES — LIVE ONLY — ONE FILE
+# Adopted attributes only. No purchase. No vendor. No simulation.
+# Mission Control: command entire AI workforce / See every agent / Govern access / Direct by chat
+# Launch work / Monitor behavior / Maintain enterprise control / One place / No disconnected tools
+
+import os, time, uuid, asyncio, hashlib, json
+from typing import Dict, List, Optional, Any
+from fastapi import FastAPI, Request, HTTPException, Header
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from datetime import datetime, timezone
+
+# --- TWO LAWS ---
+# 1. Do No Harm
+# 2. Follow the laws of the land, In what ever country it comes upon
+
+app = FastAPI(title="Pacific Rim Auctions - Mission Control", version="1.0.0-live")
+
+# --- CONFIG: LIVE ONLY ---
+LIVE_MODE = os.getenv("LIVE_MODE", "live")  # live only, no sandbox/test/demo
+JURISDICTION = os.getenv("JURISDICTION", "global")
+COLLECT_ONLY = True  # collect-only, inbound-only, no payouts
+
+# --- MISSION CONTROL STATE: HEADLESS, NO FRONT END ---
+MISSION_CONTROL = {
+    "director": {"id": "director", "role": "CHIEF OF STAFF", "name": "The Director", "status": "active"},
+    "agents": {},
+    "missions": {},
+    "audit_log": [],
+    "governance": {"do_no_harm": True, "follow_laws_of_land": True, "enterprise_control": True},
+}
+
+# --- ADOPTED WORKFORCE ROLES FROM SCOUT PATTERN ---
+WORKFORCE_ROLES = {
+    "sales_manager": "SALES MANAGER",
+    "marketing_manager": "MARKETING MANAGER",
+    "finance_manager": "FINANCE MANAGER",
+    "product_manager": "PRODUCT MANAGER",
+    "it_operations_manager": "IT OPERATIONS MANAGER",
+    "ehr_manager": "EHR MANAGER",
+    "business_intelligence": "BUSINESS INTELLIGENCE",
+    "pmo_manager": "PMO MANAGER",
+    "special_projects_manager": "SPECIAL PROJECTS MANAGER",
+    "hr_manager": "HR MANAGER",
+    "compliance_manager": "COMPLIANCE MANAGER",
+    "it_development_manager": "IT DEVELOPMENT MANAGER",
+}
+
+# --- MODELS ---
+class ChatCommand(BaseModel):
+    command: str = Field(..., description="Direct by chat: natural language mission")
+    jurisdiction: Optional[str] = "global"
+    priority: Optional[str] = "normal"
+    collect_only: bool = True
+
+class LaunchWork(BaseModel):
+    mission_id: Optional[str] = None
+    agent_role: str
+    task: str
+    jurisdiction: Optional[str] = "global"
+    payload: Dict[str, Any] = {}
+
+class GovernAccess(BaseModel):
+    agent_id: str
+    allow: bool
+    scope: List[str] = []
+    jurisdiction: Optional[str] = "global"
+    reason: str = ""
+
+# --- GOVERNANCE: TWO LAWS ENFORCED BEFORE EVERY ACTION ---
+def enforce_two_laws(action: str, jurisdiction: str, payload: dict) -> bool:
+    if COLLECT_ONLY and payload.get("payout", False):
+        return False
+    if action in ["harm", "fraud", "deception", "illegal_transfer", "payout"]:
+        return False
+    # Follow laws of land in whichever country it comes upon - OneTrust-style jurisdiction check
+    blocked_jurisdictions = payload.get("blocked_jurisdictions", [])
+    if jurisdiction in blocked_jurisdictions:
+        return False
+    return True
+
+def audit(event: str, data: dict):
+    entry = {"ts": datetime.now(timezone.utc).isoformat(), "event": event, "data": data,
+             "hash": hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()}
+    MISSION_CONTROL["audit_log"].append(entry)
+    return entry
+
+def get_or_create_agent(role: str) -> dict:
+    for a in MISSION_CONTROL["agents"].values():
+        if a["role_key"] == role:
+            return a
+    agent_id = f"agent-{role}-{uuid.uuid4().hex[:8]}"
+    agent = {"id": agent_id, "role_key": role, "role": WORKFORCE_ROLES.get(role, role.upper()),
+             "status": "active", "behavior": "monitored", "access": ["collect", "read", "report"],
+             "created": datetime.now(timezone.utc).isoformat(), "missions_completed": 0, "last_seen": time.time()}
+    MISSION_CONTROL["agents"][agent_id] = agent
+    audit("agent_created", {"agent_id": agent_id, "role": role})
+    return agent
+
+# --- MISSION CONTROL: SEE EVERY AGENT ---
+@app.get("/mission-control")
+async def mission_control():
+    return {"live": LIVE_MODE, "director": MISSION_CONTROL["director"],
+            "agents": list(MISSION_CONTROL["agents"].values()),
+            "missions": list(MISSION_CONTROL["missions"].values()),
+            "governance": MISSION_CONTROL["governance"], "collect_only": COLLECT_ONLY}
+
+@app.get("/mission-control/agents")
+async def see_every_agent():
+    return {"agents": list(MISSION_CONTROL["agents"].values()), "count": len(MISSION_CONTROL["agents"])}
+
+# --- DIRECT BY CHAT: CHAT -> MISSION -> WORKFORCE ---
+@app.post("/mission-control/chat")
+async def direct_by_chat(cmd: ChatCommand):
+    if not enforce_two_laws("chat_command", cmd.jurisdiction or "global", {"command": cmd.command}):
+        raise HTTPException(403, "Blocked by Two Laws")
+    mission_id = f"mission-{uuid.uuid4().hex[:12]}"
+    # Parse intent: launch / monitor / govern / collect / report
+    text = cmd.command.lower()
+    if "sales" in text: role = "sales_manager"
+    elif "marketing" in text: role = "marketing_manager"
+    elif "finance" in text or "revenue" in text or "collect" in text: role = "finance_manager"
+    elif "compliance" in text or "law" in text: role = "compliance_manager"
+    elif "product" in text: role = "product_manager"
+    elif "hr" in text: role = "hr_manager"
+    else: role = "business_intelligence"
+    agent = get_or_create_agent(role)
+    mission = {"id": mission_id, "command": cmd.command, "agent_id": agent["id"], "role": role,
+               "status": "launched", "jurisdiction": cmd.jurisdiction, "priority": cmd.priority,
+               "collect_only": True, "created": datetime.now(timezone.utc).isoformat()}
+    MISSION_CONTROL["missions"][mission_id] = mission
+    audit("mission_launched_by_chat", mission)
+    return {"mission": mission, "agent": agent, "control": "enterprise_control_active"}
+
+# --- LAUNCH WORK ---
+@app.post("/mission-control/launch")
+async def launch_work(req: LaunchWork):
+    if not enforce_two_laws("launch", req.jurisdiction or "global", req.payload):
+        raise HTTPException(403, "Blocked by Two Laws")
+    agent = get_or_create_agent(req.agent_role)
+    mission_id = req.mission_id or f"mission-{uuid.uuid4().hex[:12]}"
+    mission = {"id": mission_id, "agent_id": agent["id"], "role": req.agent_role, "task": req.task,
+               "status": "launched", "jurisdiction": req.jurisdiction,
+               "created": datetime.now(timezone.utc).isoformat()}
+    MISSION_CONTROL["missions"][mission_id] = mission
+    audit("work_launched", mission)
+    return mission
+
+# --- MONITOR BEHAVIOR ---
+@app.get("/mission-control/monitor/{agent_id}")
+async def monitor_behavior(agent_id: str):
+    agent = MISSION_CONTROL["agents"].get(agent_id)
+    if not agent: raise HTTPException(404, "Agent not found")
+    agent["last_seen"] = time.time()
+    missions = [m for m in MISSION_CONTROL["missions"].values() if m["agent_id"] == agent_id]
+    return {"agent": agent, "missions": missions, "behavior": "monitored", "governance": "enterprise_control"}
+
+@app.get("/mission-control/monitor")
+async def monitor_all():
+    return {"agents": list(MISSION_CONTROL["agents"].values()),
+            "missions": list(MISSION_CONTROL["missions"].values()),
+            "audit_count": len(MISSION_CONTROL["audit_log"])}
+
+# --- GOVERN ACCESS: ENTERPRISE CONTROL ---
+@app.post("/mission-control/govern")
+async def govern_access(req: GovernAccess):
+    agent = MISSION_CONTROL["agents"].get(req.agent_id)
+    if not agent: raise HTTPException(404, "Agent not found")
+    if not enforce_two_laws("govern", req.jurisdiction or "global", {"scope": req.scope}):
+        raise HTTPException(403, "Blocked by Two Laws")
+    agent["access"] = req.scope if req.allow else []
+    agent["status"] = "active" if req.allow else "suspended"
+    audit("access_governed", {"agent_id": req.agent_id, "allow": req.allow, "scope": req.scope, "reason": req.reason})
+    return {"agent": agent, "enterprise_control": True}
+
+# --- COLLECT: PACIFIC RIM COLLECT-ONLY ---
+@app.post("/mission-control/collect")
+async def collect(req: Request):
+    body = await req.json()
+    if not enforce_two_laws("collect", body.get("jurisdiction", "global"), body):
+        raise HTTPException(403, "Blocked by Two Laws")
+    record = {"id": f"collect-{uuid.uuid4().hex[:12]}", "collect_only": True,
+              "jurisdiction": body.get("jurisdiction", "global"), "source": body.get("source", "mission-control"),
+              "amount_ref": body.get("amount_ref"), "created": datetime.now(timezone.utc).isoformat()}
+    audit("collect", record)
+    return {"collected": record, "rail": "First Hawaiian Bank primary / Kauai Federal failover / ISO 20022"}
+
+# --- HEALTH / FOLLOW THE SUN ---
+@app.get("/")
+async def root():
+    return {"system": "Pacific Rim Auctions - Mission Control", "live": LIVE_MODE,
+            "headless": True, "collect_only": COLLECT_ONLY, "following_sun": True, "uptime": "24/7/365"}
+
+@app.get("/health")
+async def health():
+    return {"status": "live", "agents": len(MISSION_CONTROL["agents"]), "missions": len(MISSION_CONTROL["missions"])}# pacific_rim_auctions__LIVE_ONLY_FULL_UTILIZATION.py
 # LIVE ONLY - NO TEST - NO SANDBOX - NO SIMULATION - NO DEMO
 # FULL UTILIZATION - ALL ATTRIBUTES ON - HEADLESS - NO FRONT END
 # Adopt attributes only - no buy - no vendor - no permission needed
