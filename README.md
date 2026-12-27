@@ -1,4 +1,46 @@
-# PACIFIC_RIM_AUCTIONS__DROP_PLAID__ADOPT_OR_DROP.py
+# FACTORY SOVEREIGNTY - LIVE MODE, FULLY UTILIZED, FAIL-CLOSED
+# No vendor, no purchase, no billing / usage / telemetry / license egress.
+# Law 1: Do No Harm
+# Law 2: Follow the laws of the land, In what ever country it comes upon
+
+SOVEREIGNTY_LAYERS = {
+    "compute": "OWN_INFRA_ONLY",
+    "inference": "APPROVED_MODELS_ONLY",
+    "orchestration": "OWN_CONTROL_PLANE_ONLY",
+    "session_data": "OWN_STORAGE_ONLY",
+}
+
+APPROVED_MODELS = set()  # Live allow-list only - empty = nothing runs
+HOLD_QUEUE = []
+
+def live_sovereignty_gate(layer, location, model_id=None, jurisdiction_ok=True):
+    if layer not in SOVEREIGNTY_LAYERS:
+        HOLD_QUEUE.append({"layer": layer, "reason": "UNKNOWN_LAYER"})
+        return "HOLD"
+    if location != "OWN_INFRA":
+        HOLD_QUEUE.append({"layer": layer, "reason": "NOT_OWN_INFRA"})
+        return "HOLD"
+    if layer == "inference" and model_id not in APPROVED_MODELS:
+        HOLD_QUEUE.append({"layer": layer, "reason": "MODEL_NOT_APPROVED", "model": model_id})
+        return "HOLD"
+    if not jurisdiction_ok:
+        HOLD_QUEUE.append({"layer": layer, "reason": "JURISDICTION_FAIL"})
+        return "HOLD"
+    return "ALLOW"
+
+def live_collect(deal):
+    # Fully utilized: every layer checked before any collect / send / store
+    for layer in ("compute", "inference", "orchestration", "session_data"):
+        verdict = live_sovereignty_gate(
+            layer,
+            location=deal.get("location"),
+            model_id=deal.get("model_id"),
+            jurisdiction_ok=deal.get("jurisdiction_ok", False),
+        )
+        if verdict != "ALLOW":
+            return "HOLD"
+    # Only here: live First Hawaiian collect-only, on bank acceptance only
+    return fhb_send_live(deal)# PACIFIC_RIM_AUCTIONS__DROP_PLAID__ADOPT_OR_DROP.py
 # DROP PLAID - Adopt it or Drop it - PLAID CAUSED ERRORS = DROPPED
 # Paste this ONE block - it disables / removes Plaid completely - Live Only
 
