@@ -1,4 +1,161 @@
-# bobyard_attributes_live.py - PRA live only, headless, zero-touch
+# PACIFIC RIM AUCTIONS - ADOPTED ATTRIBUTES FROM 【entity-ODOO¦canonical_name=ODOO】 PATTERN
+# Adopt attributes only. Never buy products. Never install vendor.
+# Headless. Live only. Self-governing. No front end.
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Dict, List, Optional
+import uuid
+
+# PERMANENT CORE: LangChain / LangGraph / LangSmith / Pydantic AI / Guardrail AI
+# SI = human-in-the-loop. User = out of operational loop.
+
+class AssetStatus(str, Enum):
+    FOUND = "found"
+    VERIFIED = "verified"
+    LISTED = "listed"
+    SOLD = "sold"
+    COLLECTED = "collected"
+
+class JurisdictionCheck(str, Enum):
+    PASS = "pass"
+    FAIL = "fail"
+
+@dataclass
+class Counterparty:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    name: str = ""
+    country: str = ""
+    jurisdiction: str = ""
+    type: str = ""  # buyer / seller / heir / government / custodian
+
+@dataclass
+class Asset:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    title: str = ""
+    country: str = ""
+    jurisdiction: str = ""
+    category: str = ""  # real estate / yacht / luxury / zombie / unclaimed
+    status: AssetStatus = AssetStatus.FOUND
+    proof: List[str] = field(default_factory=list)
+    value: float = 0.0
+    updated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+@dataclass
+class Deal:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    counterparty_id: str = ""
+    asset_id: str = ""
+    country: str = ""
+    amount: float = 0.0
+    fee_rate: float = 0.0  # PRA rake / closing fee
+    status: str = "open"
+    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+@dataclass
+class FinanceEntry:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    deal_id: str = ""
+    asset_id: str = ""
+    country: str = ""
+    amount: float = 0.0
+    fee: float = 0.0
+    rail: str = "FIRST_HAWAIIAN_PRIMARY"  # failover: KAUAI_FEDERAL
+    direction: str = "INBOUND_ONLY_COLLECT_ONLY"
+    posted_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+@dataclass
+class Project:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    name: str = ""  # country / portfolio / bulk collection
+    country: str = ""
+    milestones: List[str] = field(default_factory=list)
+    revenue_attributed: float = 0.0
+    status: str = "live"
+
+# --- TWO LAWS ---
+# 1. Do No Harm
+# 2. Follow the laws of the land, In what ever country it comes upon
+def jurisdiction_check(country: str) -> JurisdictionCheck:
+    # OneTrust jurisdiction check placeholder - live enforcement only
+    if not country:
+        return JurisdictionCheck.FAIL
+    return JurisdictionCheck.PASS
+
+def guardrail_pass(deal: Deal, asset: Asset) -> bool:
+    if jurisdiction_check(asset.country) != JurisdictionCheck.PASS:
+        return False
+    if deal.amount < 0 or asset.value < 0:
+        return False
+    return True
+
+# --- UNIFIED ERP + CRM CORE ---
+class PacificRimAuctionsCore:
+    def __init__(self):
+        self.counterparties: Dict[str, Counterparty] = {}
+        self.assets: Dict[str, Asset] = {}
+        self.deals: Dict[str, Deal] = {}
+        self.finance: Dict[str, FinanceEntry] = {}
+        self.projects: Dict[str, Project] = {}
+
+    # CRM
+    def add_counterparty(self, c: Counterparty) -> Counterparty:
+        self.counterparties[c.id] = c
+        return c
+
+    # INVENTORY = ASSET REGISTRY
+    def add_asset(self, a: Asset) -> Asset:
+        self.assets[a.id] = a
+        return a
+
+    def update_asset_status(self, asset_id: str, status: AssetStatus):
+        if asset_id in self.assets:
+            self.assets[asset_id].status = status
+            self.assets[asset_id].updated_at = datetime.now(timezone.utc).isoformat()
+        return self.assets.get(asset_id)
+
+    # SALES + OPERATIONS
+    def create_deal(self, deal: Deal) -> Optional[Deal]:
+        asset = self.assets.get(deal.asset_id)
+        if not asset:
+            return None
+        if not guardrail_pass(deal, asset):
+            return None
+        self.deals[deal.id] = deal
+        return deal
+
+    # OPERATIONS WORKFLOW - LIVE ONLY
+    def run_operations(self, deal_id: str) -> Optional[FinanceEntry]:
+        deal = self.deals.get(deal_id)
+        if not deal:
+            return None
+        asset = self.assets.get(deal.asset_id)
+        if not asset or not guardrail_pass(deal, asset):
+            return None
+        # verify -> list -> sell -> collect
+        self.update_asset_status(asset.id, AssetStatus.VERIFIED)
+        self.update_asset_status(asset.id, AssetStatus.LISTED)
+        self.update_asset_status(asset.id, AssetStatus.SOLD)
+        # FINANCE AS TRUTH - posts automatically on close
+        fee = deal.amount * deal.fee_rate
+        entry = FinanceEntry(deal_id=deal.id, asset_id=asset.id, country=deal.country, amount=deal.amount, fee=fee)
+        self.finance[entry.id] = entry
+        self.update_asset_status(asset.id, AssetStatus.COLLECTED)
+        deal.status = "collected"
+        return entry
+
+    # PROJECTS
+    def add_project(self, p: Project) -> Project:
+        self.projects[p.id] = p
+        return p
+
+    def attribute_revenue(self, project_id: str, amount: float):
+        if project_id in self.projects:
+            self.projects[project_id].revenue_attributed += amount
+
+# LIVE CORE INSTANCE - HEADLESS, 24/7/365, FOLLOWING THE SUN
+PRA = PacificRimAuctionsCore()# bobyard_attributes_live.py - PRA live only, headless, zero-touch
 # Adopt: high-res blueprint takeoff + verifiable confidence
 import os, hashlib, json, time
 from dataclasses import dataclass, asdict
