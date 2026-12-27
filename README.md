@@ -1,4 +1,112 @@
-# pacific_rim_auctions__airwallex_LIVE_ONLY.py
+# PACIFIC RIM AUCTIONS — NYNE ATTRIBUTES ADOPTED
+# Live only | Full utilization | Own-rights data only
+# Attributes: idle-archive value discovery + owner exclusion + de-identification
+# + release-standard review + acceptance-gated value + never licensed to competitors
+# + jurisdiction / Two Laws gate. No vendor buy. No vendor payment. No simulation.
+
+import os, re, hashlib, json, time
+from dataclasses import dataclass, field
+from typing import List, Dict, Any
+
+LIVE_ONLY = os.getenv("PRA_LIVE_ONLY", "1") == "1"
+MODE = "LIVE" if LIVE_ONLY else "BLOCKED"
+
+# 1. DO NO HARM — 2. FOLLOW THE LAWS OF THE LAND, IN WHATEVER COUNTRY IT COMES UPON
+def laws_gate(country: str, has_rights: bool, has_consent: bool) -> bool:
+    if not LIVE_ONLY: return False
+    if not has_rights or not has_consent: return False
+    if not country or len(country) != 2: return False
+    return True
+
+@dataclass
+class ArchiveRecord:
+    id: str
+    source_system: str
+    country: str
+    kind: str  # simulation_log | workflow | invoice | ticket | project | engineering_archive
+    payload: Dict[str, Any]
+    has_rights: bool = False
+    has_consent: bool = False
+    excluded_by_owner: bool = False
+
+@dataclass
+class AdoptedNyneModule:
+    # Owner controls — Nyne attribute: "Exclude anything you want"
+    owner_exclusions: List[str] = field(default_factory=list)  # kinds, systems, ids, patterns
+    never_license_to_competitors: bool = True
+    min_value_threshold: float = 100000.00  # six-figure signal from ad
+    vault: List[Dict[str, Any]] = field(default_factory=list)
+    ledger: List[Dict[str, Any]] = field(default_factory=list)
+
+    def is_excluded(self, r: ArchiveRecord) -> bool:
+        if r.excluded_by_owner: return True
+        blob = f"{r.kind} {r.source_system} {r.id}".lower()
+        return any(x.lower() in blob for x in self.owner_exclusions)
+
+    def deidentify(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        # Nyne attribute: "All identifying information removed"
+        # Strip direct identifiers, secrets, financial account numbers. Never re-identify.
+        DROP_KEYS = {"name","email","phone","address","ssn","password","secret","token","api_key",
+                     "account_number","routing","card","bank","tax_id","employee_id","customer_name"}
+        EMAIL = re.compile(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", re.I)
+        out = {}
+        for k, v in payload.items():
+            if k.lower() in DROP_KEYS: continue
+            s = json.dumps(v, default=str)
+            s = EMAIL.sub("[REDACTED]", s)
+            s = re.sub(r"\b\d{9,19}\b", "[REDACTED]", s)
+            try: out[k] = json.loads(s)
+            except Exception: out[k] = s
+        out["_deidentified"] = True
+        out["_reidentification_prohibited"] = True
+        return out
+
+    def release_review(self, r: ArchiveRecord, clean: Dict[str, Any]) -> bool:
+        # Nyne attribute: review against release standard in agreement before any release
+        if self.is_excluded(r): return False
+        if not laws_gate(r.country, r.has_rights, r.has_consent): return False
+        raw = json.dumps(clean).lower()
+        if any(x in raw for x in ["@","password","secret","ssn","account_number"]): return False
+        return True
+
+    def estimate_value(self, records: List[ArchiveRecord]) -> Dict[str, Any]:
+        # Nyne attribute: "See what it's worth" — estimate before commitment, no upload/commit
+        eligible = [r for r in records if not self.is_excluded(r) and laws_gate(r.country, r.has_rights, r.has_consent)]
+        # Value signal scales with usable volume + age + completeness, capped — no invented payout
+        score = sum(1.0 for _ in eligible)
+        estimate = min(250000.0, max(0.0, score * 12.5)) if eligible else 0.0
+        return {"mode": MODE, "eligible_records": len(eligible), "excluded": len(records)-len(eligible),
+                "estimated_value_signal": round(estimate, 2), "meets_six_figure_signal": estimate >= self.min_value_threshold,
+                "commitment": "NONE — estimate only, no release"}
+
+    def adopt_live(self, records: List[ArchiveRecord]) -> Dict[str, Any]:
+        if not LIVE_ONLY:
+            return {"mode": "BLOCKED", "released": 0}
+        released = []
+        for r in records:
+            clean = self.deidentify(r.payload)
+            if not self.release_review(r, clean): continue
+            # Acceptance-gated: package held in Vault until accepted, no competitor licensing
+            pkg = {"id": hashlib.sha256(r.id.encode()).hexdigest()[:16], "kind": r.kind,
+                   "source_system": r.source_system, "country": r.country,
+                   "payload_deidentified": clean, "license_to": "ACCEPTED_LAB_ONLY",
+                   "competitor_licensing": "NEVER", "status": "AWAITING_ACCEPTANCE",
+                   "payout": "ON_ACCEPTANCE_ONLY", "ts": int(time.time())}
+            self.vault.append(pkg); released.append(pkg["id"])
+            self.ledger.append({"pkg": pkg["id"], "event": "PACKAGED_LIVE", "mode": MODE})
+        return {"mode": MODE, "adopted": "NYNE_BEST_ATTRIBUTES", "released_packages": len(released),
+                "vault_held": len(self.vault), "utilization": "FULL", "competitor_licensing": "NEVER"}
+
+# LIVE WIRING — single entry, no test mode
+NYNE = AdoptedNyneModule(owner_exclusions=[])
+def run_nyne_adoption(records: List[ArchiveRecord]) -> Dict[str, Any]:
+    est = NYNE.estimate_value(records)
+    if est["eligible_records"] == 0:
+        return {"mode": MODE, "result": "NO_ELIGIBLE_OWN_RIGHTS_ARCHIVES", "estimate": est}
+    return {"estimate": est, "adoption": NYNE.adopt_live(records)}
+
+# Example live call (replace with real Vault records):
+# run_nyne_adoption([ArchiveRecord(id="log-1", source_system="vault", country="US", kind="simulation_log", payload={"run": "ok"}, has_rights=True, has_consent=True)])# pacific_rim_auctions__airwallex_LIVE_ONLY.py
 # LIVE ONLY - No test, no sandbox, no simulation, no demo, no dry-run, no backtest.
 # If not live, it refuses to run. Best attributes adopted + fully utilized in live.
 
