@@ -9873,6 +9873,163 @@ if __name__ == "__main__":
     # Demo deals have jurisdiction/title pre-set for local test only. Production requires real verification.
     print(json.dumps(run_cycle(demo), indent=2))
     print(json.dumps(status(), indent=2))
+# pacific_rim_auctions_sol_law.py
+# PACIFIC RIM AUCTIONS - GPT-6.2 Sol for Law - LIVE MODE ONLY - FULL UTILIZATION
+# Headless | Autonomous | Zero-Touch-Forever | Collect-Only | No Front End
+# Best attributes adopted from Sol for Law: legal research, weighing, redline,
+# citation verification, jurisdiction check, professional work-file output.
+# Adopt-or-drop: useful attributes kept, everything simulated / demo / test removed.
+# THE TWO LAWS: 1) Do No Harm  2) Follow the laws of the land, in whatever country it comes upon
+import os, json, hashlib, asyncio, logging, re
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+import httpx
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+log = logging.getLogger("PRA_SOL_LAW")
+LIVE_ONLY = os.getenv("PRA_MODE", "LIVE").upper() == "LIVE"
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-6.2-sol")
+OPENAI_BASE = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+PRIMARY_RAIL = "FIRST_HAWAIIAN_BANK_ISO20022_COLLECT_ONLY"
+FAILOVER_RAIL = "KAUAI_FEDERAL_CREDIT_UNION_FAILOVER"
+if not LIVE_ONLY:
+    raise SystemExit("PRA LIVE MODE ONLY - test/sandbox/demo modes are disabled by design.")
+if not OPENAI_API_KEY:
+    log.warning("OPENAI_API_KEY missing - Sol-Law engine will return guardrail denial until key is set in Render env.")
+
+app = FastAPI(title="Pacific Rim Auctions - Sol for Law Engine", version="6.2.0-live")
+
+# ---------- Guardrails: Two Laws + Adopt-or-Drop ----------
+BLOCKED = re.compile(r"\b(payout|disburse|withdraw|refund|transfer out|send money|wire out|simulate|demo|test mode|sandbox|fake|forged|backdate)\b", re.I)
+JURISDICTIONS = {"US","GB","AU","CA","NZ","DE","FR","JP","SG","HK","AE","CH","NL","IE","IN","PH","KR","ZA","BR","MX"}
+
+class DealIn(BaseModel):
+    asset_id: str
+    title: str
+    jurisdiction: str = Field(default="US")
+    country: str = Field(default="United States")
+    asset_type: str = Field(default="unclaimed_property")
+    source_url: Optional[str] = None
+    description: str = ""
+    amount_usd: Optional[float] = None
+    parties: List[str] = Field(default_factory=list)
+
+class LegalAsk(BaseModel):
+    question: str
+    jurisdiction: str = Field(default="US")
+    country: str = Field(default="United States")
+    deal_id: Optional[str] = None
+    context: str = ""
+
+def sha256(s: str) -> str:
+    return hashlib.sha256(s.encode()).hexdigest()[:32]
+
+def guardrail_check(text: str, jurisdiction: str) -> Optional[str]:
+    if BLOCKED.search(text or ""):
+        return "DENIED: collect-only, live-only. Payouts, simulation, demo, sandbox and forged records are blocked."
+    if jurisdiction.upper() not in JURISDICTIONS and jurisdiction.upper() != "OTHER":
+        return f"DENIED: jurisdiction {jurisdiction} not cleared - OneTrust-style jurisdiction check required before any action."
+    return None
+
+def sol_system_prompt(jurisdiction: str, country: str) -> str:
+    return f"""You are Sol for Law inside Pacific Rim Auctions, LIVE MODE ONLY.
+Jurisdiction: {jurisdiction} / {country}. THE TWO LAWS apply: 1) Do No Harm 2) Follow the laws of the land in whatever country it comes upon.
+Your job: legal research, weighing, redline, and professional work-file output for unclaimed / distressed / foreclosure / ultra-luxury assets.
+Rules - NEVER break these:
+- Collect-only. Never authorize a payout, disbursement, transfer-out, or refund.
+- Never invent a statute, case, citation, filing, heir, owner, or price. If unverified, say UNVERIFIED and what would verify it.
+- Weigh both sides: for and against, with strength, risk, and what changes the answer.
+- Redline: quote exact language, propose exact replacement, explain why.
+- Cite sources by name + jurisdiction + date when known. Mark every claim VERIFIED / SOURCED / UNVERIFIED.
+- Output must be usable as a professional work file: memo, checklist, redline table, next live action.
+- If the request would violate Law 1 or Law 2, refuse that part and give the lawful alternative.
+Return JSON ONLY with keys: verdict, confidence_0_100, jurisdiction_check, weighing, citations, redline, risks, next_live_actions, unanswered."""
+
+async def call_sol(prompt: str, jurisdiction: str, country: str) -> Dict[str, Any]:
+    if not OPENAI_API_KEY:
+        return {"verdict": "DENIED", "reason": "OPENAI_API_KEY not set in live environment", "confidence_0_100": 0}
+    payload = {
+        "model": OPENAI_MODEL,
+        "messages": [
+            {"role": "system", "content": sol_system_prompt(jurisdiction, country)},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.1,
+        "response_format": {"type": "json_object"},
+        "max_tokens": 8000,
+    }
+    async with httpx.AsyncClient(timeout=120) as c:
+        r = await c.post(f"{OPENAI_BASE}/chat/completions", headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"}, json=payload)
+        r.raise_for_status()
+        raw = r.json()["choices"][0]["message"]["content"]
+    try:
+        out = json.loads(raw)
+    except Exception:
+        out = {"verdict": "UNVERIFIED", "raw": raw}
+    out["model"] = OPENAI_MODEL
+    out["proof_hash"] = sha256(raw)
+    out["timestamp_utc"] = datetime.now(timezone.utc).isoformat()
+    return out
+
+# ---------- Live Engine ----------
+@app.get("/health")
+async def health():
+    return {"status": "LIVE", "engine": "GPT-6.2-Sol-for-Law", "model": OPENAI_MODEL, "mode": "LIVE_ONLY", "rail": PRIMARY_RAIL, "failover": FAILOVER_RAIL, "two_laws": ["Do No Harm", "Follow the laws of the land, in whatever country it comes upon"], "utc": datetime.now(timezone.utc).isoformat()}
+
+@app.post("/legal/research")
+async def legal_research(body: LegalAsk):
+    denied = guardrail_check(body.question + " " + body.context, body.jurisdiction)
+    if denied: return JSONResponse({"status": "DENIED", "reason": denied}, status_code=403)
+    out = await call_sol(f"LEGAL RESEARCH + WEIGHING\nQuestion: {body.question}\nDeal: {body.deal_id}\nContext: {body.context}\nReturn full weighing, citations, risks, next live actions.", body.jurisdiction, body.country)
+    return {"status": "LIVE", "deal_id": body.deal_id, "jurisdiction": body.jurisdiction, "result": out}
+
+@app.post("/legal/redline")
+async def legal_redline(body: LegalAsk):
+    denied = guardrail_check(body.question + " " + body.context, body.jurisdiction)
+    if denied: return JSONResponse({"status": "DENIED", "reason": denied}, status_code=403)
+    out = await call_sol(f"REDLINE REVIEW - quote exact clause, propose exact replacement, explain risk.\nText / clause to redline:\n{body.question}\nContext: {body.context}", body.jurisdiction, body.country)
+    return {"status": "LIVE", "result": out}
+
+@app.post("/deal/qualify")
+async def deal_qualify(deal: DealIn):
+    text = f"{deal.title} {deal.description} {deal.asset_type}"
+    denied = guardrail_check(text, deal.jurisdiction)
+    if denied: return JSONResponse({"status": "DENIED", "reason": denied}, status_code=403)
+    prompt = f"""QUALIFY THIS DEAL FOR PACIFIC RIM AUCTIONS - COLLECT-ONLY, LIVE.
+Asset: {deal.asset_id} | {deal.title} | Type: {deal.asset_type} | Jurisdiction: {deal.jurisdiction}/{deal.country}
+Source: {deal.source_url} | Amount USD: {deal.amount_usd} | Parties: {deal.parties}
+Description: {deal.description}
+Decide: CLEAR TO COLLECT / HOLD FOR VERIFICATION / REJECT. Weigh title, heir, lien, foreclosure, unclaimed-property, and jurisdiction risk. List exact documents that prove ownership / right to collect. Never invent ownership."""
+    out = await call_sol(prompt, deal.jurisdiction, deal.country)
+    return {"status": "LIVE", "asset_id": deal.asset_id, "rail": PRIMARY_RAIL, "collect_only": True, "result": out}
+
+@app.post("/deal/batch-qualify")
+async def batch_qualify(deals: List[DealIn]):
+    results = []
+    for d in deals[:25]:
+        r = await deal_qualify(d)
+        if isinstance(r, JSONResponse): results.append({"asset_id": d.asset_id, "status": "DENIED"})
+        else: results.append(r)
+    return {"status": "LIVE", "count": len(results), "results": results}
+
+# Keep-alive: following the sun, data never sleeps
+async def keep_alive_worker():
+    while True:
+        log.info("KEEPALIVE | Sol-for-Law engine LIVE | mode=LIVE_ONLY | rail=%s", PRIMARY_RAIL)
+        await asyncio.sleep(300)
+
+@app.on_event("startup")
+async def startup():
+    log.info("BOOT | Pacific Rim Auctions Sol-for-Law LIVE | model=%s | rail=%s", OPENAI_MODEL, PRIMARY_RAIL)
+    asyncio.create_task(keep_alive_worker())
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "10000")))
 
 
 Use code with caution.
