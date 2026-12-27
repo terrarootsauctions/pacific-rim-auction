@@ -1,4 +1,154 @@
-# pra_agent_fabric.py — Pacific Rim Auctions | Agent Fabric | LIVE ONLY | FULL UTILIZATION
+# pacific_rim_auctions_datarails_live.py — LIVE ONLY | HEADLESS | ZERO-TOUCH | FULL UTILIZATION
+# Datarails best attributes adopted: single source of truth, lineage, pre-answer checks,
+# foundation-first, redesign not automate-chaos, variance explainability, governance gate.
+import os, asyncio, hashlib, json, logging, time
+from datetime import datetime, timezone
+from typing import Dict, Any, List, Optional
+from fastapi import FastAPI, Request
+from pydantic import BaseModel, Field
+import uvicorn
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s")
+log = logging.getLogger("PRA_DATARAILS_LIVE")
+APP_NAME = "pacific-rim-auctions-datarails-live"
+VERSION = "1.0.0-LIVE"
+
+# --- TWO LAWS ENFORCED AT EVERY GATE ---
+# 1. Do No Harm  2. Follow the laws of the land, In what ever country it comes upon
+ALLOWED_COUNTRIES = set(os.getenv("PRA_ALLOWED_COUNTRIES", "ALL").split(",")) if os.getenv("PRA_ALLOWED_COUNTRIES") else {"ALL"}
+
+# --- SINGLE SOURCE OF TRUTH: DATA DICTIONARY LOCKED — NO DUPLICATE METRIC LOGIC ---
+DATA_DICTIONARY = {
+    "gross_collected": {"definition": "Verified collected revenue only, ledger-sourced", "source": "ledger", "unit": "USD", "immutable": True},
+    "net_collectible": {"definition": "gross_collected minus verified fees/taxes per jurisdiction", "source": "ledger", "unit": "USD", "immutable": True},
+    "unclaimed_asset_value": {"definition": "Verified unclaimed asset value, jurisdiction-checked", "source": "registry", "unit": "USD", "immutable": True},
+    "variance": {"definition": "actual minus forecast, same metric, same period, same currency", "source": "ledger+forecast", "unit": "USD", "immutable": True},
+}
+# FIX: No waiting for perfect data — quarantine imperfect rows, never block live flow, never invent.
+QUARANTINE: List[Dict[str, Any]] = []
+LEDGER: List[Dict[str, Any]] = []  # In live Render, replace with Vault/Verify DB read — same interface
+FORECASTS: List[Dict[str, Any]] = []
+
+class IngestIn(BaseModel):
+    asset_id: str
+    country: str
+    jurisdiction: str
+    amount: float = Field(gt=0)
+    currency: str = "USD"
+    source_system: str
+    period: str
+    vendor: Optional[str] = None
+    metric: str = "unclaimed_asset_value"
+
+class ForecastIn(BaseModel):
+    asset_id: str
+    country: str
+    period: str
+    forecast_amount: float
+    currency: str = "USD"
+    driver: str = ""
+
+def _now(): return datetime.now(timezone.utc).isoformat()
+def _hash(obj: Any) -> str: return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:16]
+def _law_check(country: str) -> bool:
+    return "ALL" in ALLOWED_COUNTRIES or country in ALLOWED_COUNTRIES
+
+def _foundation_check(record: Dict[str, Any]) -> List[str]:
+    """Foundation-first: data must be clean, consistent, connected BEFORE AI/reasoning."""
+    errors = []
+    if record.get("metric") not in DATA_DICTIONARY: errors.append("UNKNOWN_METRIC: not in locked data dictionary")
+    if not record.get("asset_id") or not record.get("country") or not record.get("period"): errors.append("MISSING_KEYS: asset_id/country/period required")
+    if not isinstance(record.get("amount", record.get("forecast_amount")), (int, float)): errors.append("BAD_AMOUNT: must be numeric")
+    if not record.get("source_system") and "forecast" not in str(record.get("kind", "")): errors.append("NO_SOURCE: every number needs one agreed source")
+    if not _law_check(record.get("country", "")): errors.append("JURISDICTION_BLOCK: country not allowed under Law 2")
+    return errors
+
+def _pre_answer_checks(kind: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Checks run BEFORE AI answers — never trust confident output on wrong data."""
+    checks = {"single_source": bool(payload.get("source")), "lineage_present": bool(payload.get("lineage")),
+              "period_locked": bool(payload.get("period")), "currency_locked": bool(payload.get("currency")),
+              "law_passed": _law_check(payload.get("country", ""))}
+    checks["passed"] = all(checks.values())
+    return checks
+
+def _lineage(record: Dict[str, Any]) -> Dict[str, Any]:
+    return {"source_system": record.get("source_system", "ledger"), "metric": record.get("metric", "unclaimed_asset_value"),
+            "period": record.get("period"), "currency": record.get("currency", "USD"), "country": record.get("country"),
+            "ingested_at": _now(), "hash": _hash(record), "data_dictionary_version": VERSION}
+
+async def keep_alive_worker():
+    while True:
+        log.info("LIVE | %s | ledger=%s forecasts=%s quarantine=%s | following the sun 24/7/365", APP_NAME, len(LEDGER), len(FORECASTS), len(QUARANTINE))
+        await asyncio.sleep(300)
+
+from contextlib import asynccontextmanager
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    log.info("BOOT | Starting Pacific Rim Auctions Production Engine — Datarails Live Module")
+    task = asyncio.create_task(keep_alive_worker())
+    yield
+    task.cancel()
+
+app = FastAPI(title=APP_NAME, version=VERSION, lifespan=lifespan)
+
+@app.get("/")
+async def root(): return {"app": APP_NAME, "status": "LIVE", "mode": "live-only", "version": VERSION, "laws": ["Do No Harm", "Follow the laws of the land, In what ever country it comes upon"]}
+
+@app.get("/health")
+async def health(): return {"ok": True, "live": True, "ledger": len(LEDGER), "forecasts": len(FORECASTS), "quarantine": len(QUARANTINE), "ts": _now()}
+
+@app.post("/ingest")
+async def ingest(body: IngestIn, request: Request):
+    """REDESIGNED process: normalize + deduplicate + lineage at ingest — not automating chaos."""
+    rec = body.model_dump(); rec["kind"] = "ledger"
+    # Normalize: vendor/entity cleaning like Datarails vendor-reporting win — 40h to hours via normalization
+    if rec.get("vendor"): rec["vendor"] = " ".join(str(rec["vendor"]).strip().lower().split())
+    rec["currency"] = str(rec["currency"]).upper()
+    errs = _foundation_check(rec)
+    if errs:
+        rec["quarantine_reasons"] = errs; rec["quarantined_at"] = _now(); QUARANTINE.append(rec)
+        log.info("QUARANTINE | %s | %s", rec["asset_id"], errs)
+        return {"status": "quarantined", "asset_id": rec["asset_id"], "reasons": errs, "lineage": _lineage(rec), "live": True}
+    rec["lineage"] = _lineage(rec); rec["checks"] = _pre_answer_checks("ingest", {**rec, "source": rec["source_system"]})
+    if not rec["checks"]["passed"]:
+        QUARANTINE.append(rec); return {"status": "blocked_by_pre_answer_check", "checks": rec["checks"], "live": True}
+    LEDGER.append(rec); log.info("INGESTED | %s | %s %s %s", rec["asset_id"], rec["country"], rec["amount"], rec["currency"])
+    return {"status": "live_ingested", "asset_id": rec["asset_id"], "lineage": rec["lineage"], "checks": rec["checks"]}
+
+@app.post("/forecast")
+async def forecast(body: ForecastIn):
+    """Forecast at granular driver level in local logic, translated to USD view — explainable variance, not one big question."""
+    rec = body.model_dump(); rec["kind"] = "forecast"; rec["metric"] = "unclaimed_asset_value"; rec["source_system"] = "pra_forecast_engine"
+    errs = _foundation_check({**rec, "amount": rec["forecast_amount"]})
+    if errs: QUARANTINE.append(rec); return {"status": "quarantined", "reasons": errs, "live": True}
+    rec["lineage"] = _lineage(rec); FORECASTS.append(rec)
+    return {"status": "live_forecasted", "asset_id": rec["asset_id"], "period": rec["period"], "driver": rec["driver"], "lineage": rec["lineage"]}
+
+@app.get("/variance/{period}")
+async def variance(period: str):
+    """Every answer shows its source: accounts, lines, period, load time — no confident wrong answer."""
+    actual = sum(r["amount"] for r in LEDGER if r["period"] == period)
+    fc = sum(r["forecast_amount"] for r in FORECASTS if r["period"] == period)
+    payload = {"period": period, "actual": actual, "forecast": fc, "variance": actual - fc,
+               "source": "ledger+forecast", "currency": "USD", "country": "190-country rollup", "lineage": {"ledger_rows": len([r for r in LEDGER if r["period"] == period]), "forecast_rows": len([r for r in FORECASTS if r["period"] == period]), "computed_at": _now(), "hash": _hash({"p": period, "a": actual, "f": fc})}}
+    payload["checks"] = _pre_answer_checks("variance", payload)
+    # Governance gate: if checks fail, do NOT ship the answer — return blocked, not guessed
+    if not payload["checks"]["passed"]: return {"status": "blocked", "reason": "pre-answer checks failed", "checks": payload["checks"], "live": True}
+    # Driver breakdown: explain WHAT drives variance, not just report it
+    drivers: Dict[str, float] = {}
+    for r in LEDGER:
+        if r["period"] == period: drivers[r.get("country", "unknown")] = drivers.get(r.get("country", "unknown"), 0) + r["amount"]
+    payload["drivers_by_country"] = drivers
+    return {"status": "live", **payload}
+
+@app.get("/quarantine")
+async def quarantine(): return {"quarantine": QUARANTINE, "count": len(QUARANTINE), "live": True}
+
+@app.get("/dictionary")
+async def dictionary(): return {"data_dictionary": DATA_DICTIONARY, "locked": True, "live": True}
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "10000")))# pra_agent_fabric.py — Pacific Rim Auctions | Agent Fabric | LIVE ONLY | FULL UTILIZATION
 # Headless | Autonomous | Zero-Touch-Forever | No sandbox | No simulation | No demo mode
 # Paste as ONE file. Push to GitHub. Render picks it up.
 import os, time, uuid, asyncio, logging
