@@ -1,4 +1,63 @@
-# pacific_rim_auctions__core_process_automation.py
+# pacific_rim_competitive_intelligence_LIVE.py — ONE FILE, COPY-PASTE, LIVE ONLY
+# Headless | Autonomous | Alive Mode | Full Utilization | SI human-in-the-loop
+import json, hashlib, datetime
+from dataclasses import dataclass, asdict
+
+MODE = "LIVE"
+LAW_1 = "Do No Harm"
+LAW_2 = "Follow the laws of the land, In what ever country it comes upon"
+
+@dataclass
+class Signal:
+    source: str
+    country: str
+    category: str
+    signal_type: str  # GAP / PRICE_MOVE / NEW_LISTING / WITHDRAWAL / SATURATION
+    strength: float
+    detail: str
+    timestamp: str = ""
+    def __post_init__(self):
+        if not self.timestamp:
+            self.timestamp = datetime.datetime.utcnow().isoformat()
+
+class LiveCompetitiveIntelligence:
+    def __init__(self):
+        self.seen = set()
+        self.mode = MODE
+        self.status = "ALIVE"
+
+    def _id(self, s: Signal):
+        return hashlib.sha256(f"{s.source}|{s.country}|{s.category}|{s.signal_type}|{s.detail}".encode()).hexdigest()[:16]
+
+    def run_live(self, incoming: list):
+        actions = []
+        kept = []
+        for raw in incoming:
+            s = Signal(**raw) if isinstance(raw, dict) else raw
+            sid = self._id(s)
+            if sid in self.seen:
+                continue
+            self.seen.add(sid)
+            if s.strength < 0.55:
+                continue  # adopt-or-drop: drop weak noise
+            kept.append(asdict(s))
+            if s.signal_type == "GAP":
+                actions.append({"action": "PRIORITIZE_LISTING_LIVE", "country": s.country, "category": s.category, "reason": s.detail})
+            elif s.signal_type == "SATURATION":
+                actions.append({"action": "DEPRIORITIZE_LIVE", "country": s.country, "category": s.category, "reason": s.detail})
+            elif s.signal_type == "PRICE_MOVE":
+                actions.append({"action": "ADJUST_RATE_FROM_MARKET_LIVE", "country": s.country, "category": s.category, "reason": s.detail})
+            elif s.signal_type == "WITHDRAWAL":
+                actions.append({"action": "FILL_VACATED_GAP_LIVE", "country": s.country, "category": s.category, "reason": s.detail})
+            elif s.signal_type == "NEW_LISTING":
+                actions.append({"action": "WATCH_AND_COUNTER_LIST_LIVE", "country": s.country, "category": s.category, "reason": s.detail})
+        return {"mode": self.mode, "status": self.status, "utilization": "FULL", "kept_signals": kept, "actions": actions, "si_review": True, "laws": [LAW_1, LAW_2]}
+
+# LIVE ENTRY — connect incoming to live capture feed
+if __name__ == "__main__":
+    engine = LiveCompetitiveIntelligence()
+    incoming_live = []  # live feed goes here
+    print(json.dumps(engine.run_live(incoming_live), indent=2))# pacific_rim_auctions__core_process_automation.py
 # ONE FILE - COPY + PASTE - HEADLESS - LIVE ONLY - NO TEST / NO SIMULATION
 # Adopts: production-ready AI agent for core manual process,
 # assess cost savings + ROI, build foundation for future automation,
