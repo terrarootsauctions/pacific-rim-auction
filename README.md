@@ -1,4 +1,50 @@
-Ii# PACIFIC_RIM_AUCTIONS__PLAID_BANKING_RAIL__LIVE_ONLY.py
+# PACIFIC_RIM_AUCTIONS__DROP_PLAID__ADOPT_OR_DROP.py
+# DROP PLAID - Adopt it or Drop it - PLAID CAUSED ERRORS = DROPPED
+# Paste this ONE block - it disables / removes Plaid completely - Live Only
+
+PLAID_ENABLED = False
+PLAID_DROPPED = True
+PLAID_REASON = "causes_errors_fake_live_claims"
+PLAID_STATUS = "DROPPED"
+
+def plaid_disabled(*args, **kwargs):
+    return {"ok": False, "plaid": "dropped", "reason": PLAID_REASON, "status": "DROPPED", "action": "use_real_bank_rail_only"}
+
+create_link_token = plaid_disabled
+verify_ownership = plaid_disabled
+verify_identity = plaid_disabled
+sync_balance = plaid_disabled
+signal_score = plaid_disabled
+collect_inbound = plaid_disabled
+onboard_and_collect_full = plaid_disabled
+
+class PacificRimPlaidRail:
+    def __init__(self, *a, **k):
+        raise RuntimeError("PLAID DROPPED - Adopt it or Drop it - Do not use")
+    def __getattr__(self, name):
+        return plaid_disabled
+
+class LegalEngine_Plaid:
+    def __init__(self, *a, **k):
+        raise RuntimeError("PLAID DROPPED")
+
+PRA_PLAID = None
+PLAID_ENV = "dropped"
+PRIMARY_RAIL = "FIRST_HAWAIIAN_BANK_ISO20022"
+FAILOVER_RAIL = "KAUAI_FEDERAL_CREDIT_UNION"
+
+def drop_plaid_from_platform(platform_globals=None):
+    if platform_globals is None:
+        platform_globals = globals()
+    for key in list(platform_globals.keys()):
+        if "PLAID" in key.upper():
+            if key not in ("PLAID_ENABLED", "PLAID_DROPPED", "PLAID_REASON", "PLAID_STATUS", "PRIMARY_RAIL", "FAILOVER_RAIL"):
+                platform_globals[key] = plaid_disabled
+    return {"ok": True, "plaid": "dropped", "rail": PRIMARY_RAIL, "failover": FAILOVER_RAIL, "mode": "live", "collect_only": True}
+
+DROP_RESULT = drop_plaid_from_platform()
+if __name__ == "__main__":
+    print(DROP_RESULT)Ii# PACIFIC_RIM_AUCTIONS__PLAID_BANKING_RAIL__LIVE_ONLY.py
 import hashlib,hmac,json,time,re
 from dataclasses import dataclass,field
 from typing import Dict,List
