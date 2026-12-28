@@ -1,4 +1,135 @@
-# pacific_rim_auctions.py - LIVE ONLY - FULL UTILIZATION - SI OPTIMAL
+# pacific_rim_auctions.py
+# LIVE-ONLY - Background worker + visible logging
+# No auto bank send. No auto collect. HOLD by default.
+# Revenue work must be verified before any movement.
+
+import os
+import time
+import threading
+import logging
+from datetime import datetime, timezone
+
+# ---------- LOGGING ----------
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(asctime)s +0000] [%(levelname)s] %(message)s",
+)
+log = logging.getLogger("pacific_rim_auctions")
+
+# ---------- TWO LAWS ----------
+# 1. Do No Harm
+# 2. Follow the laws of the land, In what ever country it comes upon
+
+# ---------- CONFIG ----------
+APP_NAME = "Pacific Rim Auctions"
+WORKER_INTERVAL_SECONDS = int(os.environ.get("WORKER_INTERVAL_SECONDS", "60"))
+HOLD_MODE = True  # Always HOLD until verified by human + jurisdiction check
+RUNNING = True
+
+# ---------- STATE ----------
+state = {
+    "booted_at": None,
+    "cycles": 0,
+    "last_cycle_at": None,
+    "hold_queue": 0,
+    "status": "BOOTING",
+}
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+def jurisdiction_check(country="UNKNOWN"):
+    # Placeholder for live OneTrust-style check.
+    # Returns False = HOLD. Never auto-approves.
+    log.info(f"JURISDICTION CHECK | country={country} | result=HOLD - verification required")
+    return False
+
+def find_work():
+    # This is where real, lawful, verified sources would be checked.
+    # It does NOT scrape, does NOT bypass, does NOT auto-collect.
+    # Returns 0 items until a verified lawful source is connected.
+    log.info("WORK SCAN | scanning verified lawful queue only | sources=0 connected")
+    return []
+
+def process_item(item):
+    # Every item goes to HOLD. Nothing moves automatically.
+    state["hold_queue"] += 1
+    log.info(f"HOLD QUEUE | item={item} | action=HOLD | reason=awaiting verification + jurisdiction + bank acceptance")
+    return "HOLD"
+
+def revenue_cycle():
+    state["cycles"] += 1
+    state["last_cycle_at"] = utc_now()
+    log.info(f"REVENUE CYCLE START | cycle={state['cycles']} | time={state['last_cycle_at']}")
+
+    # 1. Jurisdiction gate
+    if not jurisdiction_check("GLOBAL"):
+        log.info("REVENUE CYCLE | gate=CLOSED | all items to HOLD")
+
+    # 2. Find lawful work
+    items = find_work()
+    log.info(f"REVENUE CYCLE | items_found={len(items)}")
+
+    # 3. Process to HOLD only
+    for item in items:
+        process_item(item)
+
+    log.info(f"REVENUE CYCLE END | cycle={state['cycles']} | hold_queue={state['hold_queue']} | bank_send=DISABLED - manual verified release only")
+    return True
+
+def background_worker():
+    log.info("BACKGROUND WORKER | started | live-only | interval=%s seconds" % WORKER_INTERVAL_SECONDS)
+    state["status"] = "RUNNING"
+    while RUNNING:
+        try:
+            revenue_cycle()
+        except Exception as e:
+            log.error(f"BACKGROUND WORKER | error={e} | action=HOLD - continuing")
+        time.sleep(WORKER_INTERVAL_SECONDS)
+
+def start_worker_once():
+    if getattr(start_worker_once, "_started", False):
+        return
+    start_worker_once._started = True
+    state["booted_at"] = utc_now()
+    log.info(f"{APP_NAME} | BOOTED | time={state['booted_at']} | mode=LIVE-ONLY | bank_send=DISABLED")
+    t = threading.Thread(target=background_worker, daemon=True, name="pra-worker")
+    t.start()
+
+# ---------- WEB APP - for Render / Gunicorn ----------
+# This keeps the web service alive AND runs the worker in the same process.
+
+try:
+    from flask import Flask, jsonify
+    app = Flask(__name__)
+
+    @app.route("/")
+    def index():
+        start_worker_once()
+        return jsonify({
+            "app": APP_NAME,
+            "status": state["status"],
+            "booted_at": state["booted_at"],
+            "cycles": state["cycles"],
+            "last_cycle_at": state["last_cycle_at"],
+            "hold_queue": state["hold_queue"],
+            "mode": "LIVE-ONLY",
+            "bank_send": "DISABLED - HOLD ONLY",
+            "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"],
+        })
+
+    @app.route("/health")
+    def health():
+        start_worker_once()
+        return jsonify({"status": "OK", "cycles": state["cycles"], "hold_queue": state["hold_queue"]})
+
+    # Start worker on import so Gunicorn boot starts it too
+    start_worker_once()
+
+except Exception as e:
+    log.error(f"WEB APP | failed to start Flask | error={e}")
+    start_worker_once()
+    app = None# pacific_rim_auctions.py - LIVE ONLY - FULL UTILIZATION - SI OPTIMAL
 import time, threading
 MODE="LIVE_ONLY"; SI="OPTIMAL"; NODES=5000; COUNTRIES=190
 LAWS=["Do No Harm","Follow the laws of the land, In what ever country it comes upon"]
