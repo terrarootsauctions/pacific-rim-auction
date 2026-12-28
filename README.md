@@ -1,4 +1,129 @@
 # pacific_rim_auctions.py
+# LIVE-ONLY - Keep-alive + Worker + Source + Jurisdiction + Proof + Bank Gate
+# Keep-alive = external ping every 10 min to /health, so free never hits 15 min idle.
+# Self-ping uses RENDER_EXTERNAL_URL when present.
+# BANK SEND = DISABLED until bank-approved rail + manual verified release
+# NO auto-collect. NO scraping. HOLD by default.
+
+import os, time, threading, logging, json, hashlib, urllib.request
+from datetime import datetime, timezone
+
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s +0000] [%(levelname)s] %(message)s")
+log = logging.getLogger("pacific_rim_auctions")
+
+# 1. Do No Harm
+# 2. Follow the laws of the land, In what ever country it comes upon
+
+WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
+KEEPALIVE_INTERVAL = 600  # 10 minutes - under Render 15 min idle
+RUNNING = True
+
+APPROVALS = {
+    "lawful_source_connected": False,
+    "claim_authority_verified": False,
+    "bank_rail_approved": False,
+    "bank_send_enabled": False,
+}
+
+state = {"booted_at": None, "cycles": 0, "last_cycle_at": None, "keepalive_pings": 0, "hold_queue": 0, "proof_records": 0, "status": "BOOTING"}
+
+def utc_now(): return datetime.now(timezone.utc).isoformat()
+def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+# ---------- KEEP-ALIVE ----------
+def keepalive_loop():
+    url_base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url_base:
+        log.info("KEEP-ALIVE | RENDER_EXTERNAL_URL not set | self-ping disabled | use GitHub Actions / UptimeRobot to ping /health every 10 min")
+        return
+    log.info(f"KEEP-ALIVE | started | target={url_base}/health | every {KEEPALIVE_INTERVAL}s | FOLLOW-THE-SUN")
+    while RUNNING:
+        try:
+            with urllib.request.urlopen(f"{url_base}/health", timeout=15) as r:
+                state["keepalive_pings"] += 1
+                log.info(f"KEEP-ALIVE | ping #{state['keepalive_pings']} | status={r.status} | time={utc_now()} | idle timer reset")
+        except Exception as e:
+            log.error(f"KEEP-ALIVE | ping failed | error={e} | retry in 120s")
+            time.sleep(120)
+            continue
+        time.sleep(KEEPALIVE_INTERVAL)
+
+# ---------- REVENUE WORK ----------
+def source_scan():
+    key = os.environ.get("LAWFUL_SOURCE_API_KEY", "")
+    url = os.environ.get("LAWFUL_SOURCE_API_URL", "")
+    if not key or not url:
+        log.info("SOURCE | NOT CONNECTED | no verified API key+URL | action=HOLD")
+        return []
+    APPROVALS["lawful_source_connected"] = True
+    log.info(f"SOURCE | CONNECTED | url={url} | action=LIST ONLY")
+    return []
+
+def jurisdiction_check(item):
+    country = item.get("country", "UNKNOWN") if isinstance(item, dict) else "UNKNOWN"
+    log.info(f"JURISDICTION | country={country} | claim_authority={APPROVALS['claim_authority_verified']} | result=HOLD - external proof required")
+    return False
+
+def make_proof(item):
+    p = {"time": utc_now(), "item": item, "seller": "REQUIRED", "buyer": "REQUIRED", "price": "REQUIRED", "jurisdiction": "REQUIRED", "claim_authority": "REQUIRED", "bank_acceptance": "REQUIRED"}
+    p["hash"] = proof_hash(p)
+    state["proof_records"] += 1
+    log.info(f"PROOF | hash={p['hash']} | status=INCOMPLETE | action=HOLD")
+    return p
+
+def bank_gate(item, proof_id):
+    if not APPROVALS["bank_rail_approved"] or not APPROVALS["bank_send_enabled"]:
+        log.info(f"BANK | proof={proof_id} | BLOCKED | rail={APPROVALS['bank_rail_approved']} | send={APPROVALS['bank_send_enabled']} | action=HOLD")
+        return False
+    log.info(f"BANK | proof={proof_id} | HOLD | manual verified release required")
+    return False
+
+def revenue_cycle():
+    state["cycles"] += 1
+    state["last_cycle_at"] = utc_now()
+    log.info(f"CYCLE START | cycle={state['cycles']} | time={state['last_cycle_at']}")
+    items = source_scan()
+    log.info(f"CYCLE | items={len(items)}")
+    for item in items:
+        if not jurisdiction_check(item):
+            state["hold_queue"] += 1
+            continue
+        proof = make_proof(item)
+        bank_gate(item, proof["hash"])
+    log.info(f"CYCLE END | cycle={state['cycles']} | hold={state['hold_queue']} | proofs={state['proof_records']} | keepalive_pings={state['keepalive_pings']} | approvals={APPROVALS}")
+
+def worker():
+    log.info(f"WORKER | started | interval={WORKER_INTERVAL}s | LIVE-ONLY | FULL UTILIZATION")
+    state["status"] = "RUNNING"
+    while RUNNING:
+        try: revenue_cycle()
+        except Exception as e: log.error(f"WORKER | error={e} | action=HOLD")
+        time.sleep(WORKER_INTERVAL)
+
+def start_once():
+    if getattr(start_once, "_started", False): return
+    start_once._started = True
+    state["booted_at"] = utc_now()
+    log.info(f"Pacific Rim Auctions | BOOTED | {state['booted_at']} | LIVE-ONLY | BANK_SEND=DISABLED | KEEP-ALIVE=ON")
+    threading.Thread(target=worker, daemon=True, name="pra-worker").start()
+    threading.Thread(target=keepalive_loop, daemon=True, name="pra-keepalive").start()
+
+try:
+    from flask import Flask, jsonify
+    app = Flask(__name__)
+    @app.route("/")
+    def index():
+        start_once()
+        return jsonify({"app": "Pacific Rim Auctions", "status": state["status"], "booted_at": state["booted_at"], "cycles": state["cycles"], "last_cycle_at": state["last_cycle_at"], "keepalive_pings": state["keepalive_pings"], "hold_queue": state["hold_queue"], "proof_records": state["proof_records"], "mode": "LIVE-ONLY", "bank_send_enabled": APPROVALS["bank_send_enabled"], "approvals": APPROVALS, "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"]})
+    @app.route("/health")
+    def health():
+        start_once()
+        return jsonify({"status": "OK", "cycles": state["cycles"], "keepalive_pings": state["keepalive_pings"], "hold_queue": state["hold_queue"]})
+    start_once()
+except Exception as e:
+    log.error(f"WEB | Flask failed | {e}")
+    start_once()
+    app = None# pacific_rim_auctions.py
 # LIVE-ONLY - Optimized full utilization
 # Worker + Source + Jurisdiction + Proof + Bank Gate + Health
 # BANK SEND = DISABLED until external bank approval + manual verified release
