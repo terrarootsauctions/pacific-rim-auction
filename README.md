@@ -1,4 +1,142 @@
 # pacific_rim_auctions.py
+# LIVE-ONLY - COMPLETE - 3x Deep Search - All gates coded
+# 1 FINDER+CLAIM | 2 PAY-IN+ESCROW | 3 BANK | 4 COMPLIANCE: MTL/FinCEN/AML/OFAC/PCI/TAX/TITLE/DISPUTE
+# HOLD until real proof. No fake proof. No auto-send.
+
+import os, time, threading, logging, json, hashlib, urllib.request
+from datetime import datetime, timezone
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s +0000] [%(levelname)s] %(message)s")
+log = logging.getLogger("pacific_rim_auctions")
+# 1. Do No Harm | 2. Follow the laws of the land, In what ever country it comes upon
+WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
+KEEPALIVE_INTERVAL = 600
+RUNNING = True
+state = {"booted_at": None, "cycles": 0, "last_cycle_at": None, "keepalive_pings": 0, "hold_queue": 0, "proof_records": 0, "finder_ready": 0, "payin_ready": 0, "escrow_held": 0, "bank_ready": 0, "compliance_ready": 0, "status": "BOOTING"}
+def utc_now(): return datetime.now(timezone.utc).isoformat()
+def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+# --- 1 FINDER ---
+def check_finder(deal):
+    f = deal.get("finder", {})
+    req = ["owner_name","owner_tax_id_last4","property_id","property_description","services_description","fee_percent","fee_cap_percent","free_claim_disclosure_signed","owner_signature_present","agreement_date","waiting_period_passed","state"]
+    miss = [k for k in req if not f.get(k)]
+    if miss: log.info(f"FINDER | deal={deal.get('id')} | HOLD | missing={miss}"); return False
+    if float(f["fee_percent"]) > float(f["fee_cap_percent"]): log.info(f"FINDER | deal={deal.get('id')} | HOLD | fee exceeds cap"); return False
+    if not f["free_claim_disclosure_signed"] or not f["owner_signature_present"] or not f["waiting_period_passed"]: log.info(f"FINDER | deal={deal.get('id')} | HOLD | disclosure/signature/waiting"); return False
+    state["finder_ready"] += 1; log.info(f"FINDER | deal={deal.get('id')} | READY"); return True
+
+# --- 2 PAY-IN + ESCROW ---
+def check_payin_escrow(deal):
+    p = deal.get("payin", {})
+    req = ["buyer_name","buyer_id_verified","amount","currency","processor","processor_transaction_id","processor_status","escrow_partner","escrow_account_id","release_condition"]
+    miss = [k for k in req if not p.get(k)]
+    if miss: log.info(f"PAY-IN | deal={deal.get('id')} | HOLD | missing={miss}"); return "HOLD"
+    if p["processor_status"] != "CONFIRMED": log.info(f"PAY-IN | deal={deal.get('id')} | HOLD | processor={p['processor_status']}"); return "HOLD"
+    if not p["buyer_id_verified"]: log.info(f"PAY-IN | deal={deal.get('id')} | HOLD | buyer KYC"); return "HOLD"
+    state["payin_ready"] += 1; state["escrow_held"] += 1
+    log.info(f"PAY-IN | deal={deal.get('id')} | HELD IN ESCROW | {p['amount']} {p['currency']} | tx={p['processor_transaction_id']}")
+    if deal.get("delivery_confirmed") and deal.get("dispute_window_expired"):
+        log.info(f"ESCROW | deal={deal.get('id')} | RELEASED"); return "RELEASED"
+    log.info(f"ESCROW | deal={deal.get('id')} | HELD | waiting delivery+window"); return "HELD"
+
+# --- 3 BANK ---
+def check_bank(deal, escrow_status):
+    b = deal.get("bank", {})
+    if escrow_status != "RELEASED": log.info(f"BANK | deal={deal.get('id')} | HOLD | escrow={escrow_status}"); return False
+    req = ["bank_name","business_account_id","internet_banking_contract","ov_ev_cert_present","kyb_approved","mandate_approved","maker_checker_approved","manual_release_approved","bank_acceptance_receipt"]
+    miss = [k for k in req if not b.get(k)]
+    if miss: log.info(f"BANK | deal={deal.get('id')} | BLOCKED | missing={miss}"); return False
+    state["bank_ready"] += 1; log.info(f"BANK | deal={deal.get('id')} | READY | marks collected only on bank acceptance"); return True
+
+# --- 4 COMPLIANCE - NEW FROM 3x DEEP SEARCH ---
+def check_compliance(deal):
+    c = deal.get("compliance", {})
+    # 4a Money transmission / FinCEN / AML - if platform holds funds, needs license OR licensed processor
+    if c.get("platform_holds_funds"):
+        if not c.get("mtl_licensed") and not c.get("licensed_processor_routes_all_funds"):
+            log.info(f"COMPLIANCE-MTL | deal={deal.get('id')} | HOLD | platform holds funds but no MTL and no licensed processor routing all funds"); return False
+        if not c.get("fincen_msb_registered"): log.info(f"COMPLIANCE-FinCEN | deal={deal.get('id')} | HOLD | FinCEN Form 107 not registered"); return False
+        if not c.get("aml_program_written"): log.info(f"COMPLIANCE-AML | deal={deal.get('id')} | HOLD | no written AML: controls+officer+training+review"); return False
+    # 4b OFAC - every party, every payment
+    if not c.get("ofac_screened_buyer") or not c.get("ofac_screened_seller") or not c.get("ofac_screened_payee_bank"):
+        log.info(f"COMPLIANCE-OFAC | deal={deal.get('id')} | HOLD | OFAC SDN screening missing for buyer/seller/payee bank | strict liability"); return False
+    if c.get("ofac_hit"): log.info(f"COMPLIANCE-OFAC | deal={deal.get('id')} | BLOCKED | OFAC hit - do not move"); return False
+    # 4c PCI - if cards used
+    if c.get("card_payment_used") and not c.get("pci_dss_compliant_processor"):
+        log.info(f"COMPLIANCE-PCI | deal={deal.get('id')} | HOLD | card used but no PCI DSS compliant processor"); return False
+    # 4d Tax - W-9 / TIN
+    if not c.get("seller_w9_tin_collected"): log.info(f"COMPLIANCE-TAX | deal={deal.get('id')} | HOLD | seller W-9/TIN not collected - 1099-K cannot file"); return False
+    # 4e Title / Deed - if real estate
+    if deal.get("asset_type") == "real_estate":
+        if not c.get("title_clear") or not c.get("deed_signed_notarized") or not c.get("deed_recorded"):
+            log.info(f"COMPLIANCE-TITLE | deal={deal.get('id')} | HOLD | title not clear / deed not signed+notarized+recorded"); return False
+    # 4f Dispute reserve - merchant of record
+    if not c.get("dispute_reserve_funded") or not c.get("merchant_of_record_defined"):
+        log.info(f"COMPLIANCE-DISPUTE | deal={deal.get('id')} | HOLD | merchant of record + dispute reserve not defined - chargeback would hit platform"); return False
+    state["compliance_ready"] += 1; log.info(f"COMPLIANCE | deal={deal.get('id')} | READY | MTL/FinCEN/AML/OFAC/PCI/TAX/TITLE/DISPUTE all passed"); return True
+
+def make_proof(deal, f, e, b, comp):
+    p = {"time": utc_now(), "deal_id": deal.get("id"), "finder": f, "escrow": e, "bank": b, "compliance": comp}
+    p["hash"] = proof_hash(p); state["proof_records"] += 1
+    log.info(f"PROOF | deal={deal.get('id')} | hash={p['hash']} | finder={f} escrow={e} bank={b} compliance={comp}"); return p
+
+def get_deals():
+    raw = os.environ.get("PRA_TEST_DEAL_JSON", "")
+    if not raw: return []
+    try:
+        d = json.loads(raw); return [d] if isinstance(d, dict) else d
+    except Exception as ex: log.error(f"DEALS | invalid JSON | {ex}"); return []
+
+def revenue_cycle():
+    state["cycles"] += 1; state["last_cycle_at"] = utc_now()
+    log.info(f"CYCLE START | cycle={state['cycles']} | {state['last_cycle_at']} | LIVE-ONLY | FULL UTILIZATION")
+    deals = get_deals(); log.info(f"CYCLE | deals={len(deals)}")
+    for deal in deals:
+        if not check_finder(deal): state["hold_queue"] += 1; continue
+        esc = check_payin_escrow(deal)
+        if esc == "HOLD": state["hold_queue"] += 1; continue
+        if not check_bank(deal, esc): state["hold_queue"] += 1; continue
+        if not check_compliance(deal): state["hold_queue"] += 1; continue
+        make_proof(deal, True, esc, True, True)
+    log.info(f"CYCLE END | cycle={state['cycles']} | hold={state['hold_queue']} | finder={state['finder_ready']} payin={state['payin_ready']} escrow={state['escrow_held']} bank={state['bank_ready']} compliance={state['compliance_ready']} | proofs={state['proof_records']}")
+
+def worker():
+    log.info(f"WORKER | started | {WORKER_INTERVAL}s | LIVE-ONLY"); state["status"] = "RUNNING"
+    while RUNNING:
+        try: revenue_cycle()
+        except Exception as e: log.error(f"WORKER | {e} | HOLD")
+        time.sleep(WORKER_INTERVAL)
+
+def keepalive_loop():
+    base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not base: log.info("KEEP-ALIVE | no RENDER_EXTERNAL_URL | use GitHub Actions ping /health every 10 min"); return
+    while RUNNING:
+        try:
+            with urllib.request.urlopen(f"{base}/health", timeout=15) as r:
+                state["keepalive_pings"] += 1; log.info(f"KEEP-ALIVE | ping #{state['keepalive_pings']} | {r.status}")
+        except Exception as e: log.error(f"KEEP-ALIVE | {e}"); time.sleep(120); continue
+        time.sleep(KEEPALIVE_INTERVAL)
+
+def start_once():
+    if getattr(start_once, "_started", False): return
+    start_once._started = True; state["booted_at"] = utc_now()
+    log.info(f"Pacific Rim Auctions | BOOTED | {state['booted_at']} | LIVE-ONLY | ALL SYSTEMS CODED | BANK_SEND=HOLD UNTIL BANK ACCEPTANCE")
+    threading.Thread(target=worker, daemon=True, name="pra-worker").start()
+    threading.Thread(target=keepalive_loop, daemon=True, name="pra-keepalive").start()
+
+try:
+    from flask import Flask, jsonify
+    app = Flask(__name__)
+    @app.route("/")
+    def index():
+        start_once()
+        return jsonify({"app": "Pacific Rim Auctions", "status": state["status"], "booted_at": state["booted_at"], "cycles": state["cycles"], "last_cycle_at": state["last_cycle_at"], "keepalive_pings": state["keepalive_pings"], "hold_queue": state["hold_queue"], "finder_ready": state["finder_ready"], "payin_ready": state["payin_ready"], "escrow_held": state["escrow_held"], "bank_ready": state["bank_ready"], "compliance_ready": state["compliance_ready"], "proofs": state["proof_records"], "mode": "LIVE-ONLY", "systems": ["1-FINDER", "2-PAYIN+ESCROW", "3-BANK", "4-COMPLIANCE MTL/FinCEN/AML/OFAC/PCI/TAX/TITLE/DISPUTE"], "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"]})
+    @app.route("/health")
+    def health():
+        start_once(); return jsonify({"status": "OK", "cycles": state["cycles"], "hold_queue": state["hold_queue"]})
+    start_once()
+except Exception as e:
+    log.error(f"WEB | {e}"); start_once(); app = None# pacific_rim_auctions.py
 # LIVE-ONLY - FULL UTILIZATION - All 3 missing systems coded
 # 1. FINDER + CLAIM AUTHORITY
 # 2. BUYER PAY-IN + ESCROW
