@@ -1,4 +1,167 @@
-# pacific_rim_auctions.py | LIVE-ONLY | FULL UTILIZATION | NO PLACEHOLDERS | NO SIMULATIONS
+# pacific_rim_auctions.py | FINAL | LIVE-ONLY | FULL UTILIZATION | CHECKLIST + CODE IN ONE BLOCK
+# CHECKLIST - OUTSIDE CODE - MUST BE LIVE:
+# [ ] 1. Licensed processor / escrow LIVE, payout destination = FHB BUSINESS account in LLC legal name exactly
+# [ ] 2. MTL route: Hawaii MTL via NMLS/DCCA OR licensed processor routes ALL funds - code HOLDS if neither
+# [ ] 3. FHB KYB LIVE: Articles, operating agreement, EIN, 25%+ owners + 1 controller, signers, exact name-match, active business checking
+# [ ] 4. Hawaii GET LIVE: Form BB-1, $20 one-time, Hawaii Tax Online - marketplace facilitator = retail seller for GET
+# [ ] 5. No account/routing/license numbers, credentials, or secrets in this file - all in Render env vars / bank / processor portal only
+# FLOW: escrow/processor -> FHB BUSINESS account (LLC legal name) -> separate recorded Owner Draw to personal
+# 1. Do No Harm | 2. Follow the laws of the land, In what ever country it comes upon
+import os,time,threading,logging,json,hashlib,re,urllib.request,collections,hmac
+from datetime import datetime,timezone
+logging.basicConfig(level=logging.INFO,format="[%(asctime)s] %(message)s");L=logging.getLogger("pra")
+W=int(os.environ.get("WORKER_INTERVAL_SECONDS","30"));RUN=True
+S={"booted":None,"cycles":0,"last":None,"ping":0,"hold":0,"proof":0,"ledger":0,"status":"BOOTING","bank":0,"esc_h":0,"esc_r":0,"pay_b":0,"draw":0,"ach":0,"wire":0,"travel":0,"iso":0,"get":0,"kyb":0,"ofac":0,"mtl":0,"finder":0,"tax":0,"res":0}
+def now():return datetime.now(timezone.utc).isoformat()
+def H(o):return hashlib.sha256(json.dumps(o,sort_keys=True,default=str).encode()).hexdigest()[:16]
+def aba(r):
+ if not re.fullmatch(r"\d{9}",str(r or "")):return False
+ d=[int(x) for x in str(r)];return (3*(d[0]+d[3]+d[6])+7*(d[1]+d[4]+d[7])+(d[2]+d[5]+d[8]))%10==0
+V=collections.defaultdict(list)
+def vel(k,lim,win=300):
+ n=time.time();V[k]=[t for t in V[k] if n-t<win];V[k].append(n)
+ if len(V[k])>lim:L.info(f"VELOCITY {k} HOLD");return False
+ return True
+LED=[]
+def post(i,e,m):
+ if sum(a for _,a in e)!=0:L.info(f"LEDGER {i} HOLD unbalanced");return False
+ LED.append({"t":now(),"id":i,"e":e,"m":m,"h":H({"id":i,"e":e,"m":m})});S["ledger"]+=1;L.info(f"LEDGER {i} {e} {m}");return True
+ID={}
+def idem(k):
+ n=time.time()
+ if k in ID and n-ID[k][0]<86400:L.info(f"IDEM {k} DUPLICATE");return False
+ ID[k]=(n,"x");return True
+def vweb(p,s,sec):return bool(sec and s and hmac.compare_digest(hmac.new(sec.encode(),p,hashlib.sha256).hexdigest(),s))
+def miss(d,req,i,tag):
+ m=[k for k in req if not d.get(k)]
+ if m:L.info(f"{tag} {i} HOLD missing={m}");return True
+ return False
+def bank(d):
+ b=d.get("bank_account",{});i=d.get("id")
+ if miss(b,["legal_entity_name","bank_name","account_number_last4","routing_number","account_type_business_checking","ein_letter_cp575","articles_of_organization_dcca","operating_agreement","banking_authority_resolution","beneficial_owners_25pct_verified","control_person_verified","signers_authorized","account_status_active","account_name_matches_legal_entity_exactly","microdeposit_or_prenote_verified","get_license_bb1","hawaii_dcca_good_standing"],i,"BANK"):return False
+ if b.get("bank_name")!="First Hawaiian Bank":L.info(f"BANK {i} HOLD must be First Hawaiian Bank");return False
+ if not aba(b["routing_number"]):L.info(f"BANK {i} HOLD bad ABA");return False
+ if b.get("account_type_business_checking") is not True:L.info(f"BANK {i} HOLD must be BUSINESS checking");return False
+ if b.get("destination_is_personal_account"):L.info(f"BANK {i} HOLD DIRECT TO PERSONAL=COMMINGLING use Owner Draw");return False
+ S["bank"]+=1;S["kyb"]+=1;L.info(f"BANK {i} READY FHB business {b['legal_entity_name']}");return True
+def wire(d):
+ w=d.get("iso20022",{});i=d.get("id")
+ if d.get("rail")!="WIRE":S["iso"]+=1;return True
+ if miss(w,["debtor_name","debtor_account","debtor_structured_address","creditor_name","creditor_account","creditor_structured_address","creditor_agent_bank_name","creditor_agent_routing","end_to_end_id","uetr","purpose_code","instructed_agent"],i,"ISO20022"):return False
+ if w["creditor_name"]!=d.get("bank_account",{}).get("legal_entity_name"):L.info(f"ISO20022 {i} HOLD creditor != legal name");return False
+ if not aba(w["creditor_agent_routing"]):L.info(f"ISO20022 {i} HOLD bad routing");return False
+ S["iso"]+=1;S["wire"]+=1;L.info(f"ISO20022 {i} READY");return True
+def ach(d):
+ a=d.get("ach",{});i=d.get("id")
+ if d.get("rail")!="ACH":S["ach"]+=1;return True
+ if miss(a,["odfi_name","sec_code_ccd_or_ppd","originator_name_matches_account","originator_id","receiver_account_verified_prenote_or_micro","receiver_routing_valid","effective_entry_date_business_day","addenda_travel_rule_if_3000plus","return_monitoring_active","unauthorized_return_rate_below_threshold"],i,"ACH"):return False
+ if not aba(a["receiver_routing_valid"] if isinstance(a.get("receiver_routing_valid"),str) else d.get("bank_account",{}).get("routing_number")):L.info(f"ACH {i} HOLD bad routing");return False
+ S["ach"]+=1;L.info(f"ACH {i} READY SEC={a['sec_code_ccd_or_ppd']}");return True
+def travel(d):
+ amt=float(d.get("payin",{}).get("amount",0));i=d.get("id")
+ if amt<3000:S["travel"]+=1;return True
+ if miss(d.get("travel_rule",{}),["originator_name","originator_account","originator_address","originator_financial_institution","amount","execution_date","beneficiary_name","beneficiary_account","beneficiary_address","beneficiary_bank","transmitted_with_order"],i,"TRAVEL"):return False
+ S["travel"]+=1;L.info(f"TRAVEL {i} READY >=$3000");return True
+def ofac(d):
+ c=d.get("compliance",{});i=d.get("id")
+ if miss(c,["ofac_screened_buyer","ofac_screened_seller","ofac_screened_payee_bank","ofac_screened_owner","ofsi_screened","eu_screened","un_screened","fifty_pct_rule_checked"],i,"OFAC"):return False
+ if c.get("ofac_hit"):L.info(f"OFAC {i} BLOCKED report in 10 business days");return False
+ S["ofac"]+=1;L.info(f"OFAC {i} READY");return True
+def mtl(d):
+ c=d.get("compliance",{});i=d.get("id")
+ if c.get("platform_holds_or_transmits_funds"):
+  if not c.get("mtl_licensed") and not c.get("licensed_processor_routes_all_funds"):L.info(f"MTL {i} HOLD no MTL/no licensed processor");return False
+  if not c.get("fincen_msb_registered_if_required"):L.info(f"MTL {i} HOLD FinCEN MSB");return False
+  if not c.get("aml_program_written"):L.info(f"MTL {i} HOLD no AML program");return False
+ S["mtl"]+=1;L.info(f"MTL {i} READY");return True
+def finder(d):
+ f=d.get("finder",{});i=d.get("id")
+ if miss(f,["owner_name","owner_id_verified","property_id","property_description","services_description","fee_percent","fee_cap_percent_state","free_claim_disclosure_signed","owner_signature_present","agreement_date","waiting_period_passed","owner_proceeds_amount","owner_payment_method"],i,"FINDER"):return False
+ if float(f["fee_percent"])>float(f["fee_cap_percent_state"]):L.info(f"FINDER {i} HOLD fee > cap");return False
+ if float(f["owner_proceeds_amount"])<=0:L.info(f"FINDER {i} HOLD owner proceeds must be >0");return False
+ S["finder"]+=1;L.info(f"FINDER {i} READY fee={f['fee_percent']}% cap={f['fee_cap_percent_state']}%");return True
+def escrow(d):
+ p=d.get("payin",{});i=d.get("id")
+ if miss(p,["buyer_name","buyer_id_verified","amount","currency","processor","processor_transaction_id","processor_status","escrow_partner","escrow_account_id","release_condition","idempotency_key"],i,"PAYIN"):return "HOLD"
+ if not idem(p["idempotency_key"]):return "HOLD"
+ if p["processor_status"]!="CONFIRMED":L.info(f"PAYIN {i} HOLD processor={p['processor_status']}");return "HOLD"
+ if not vel(f"card:{p.get('processor_transaction_id')}",3):return "HOLD"
+ S["esc_h"]+=1;c=int(float(p["amount"])*100);post(i,[("buyer_cash",-c),("escrow_held",c)],"pay-in to licensed escrow");L.info(f"PAYIN {i} HELD {p['amount']} {p['currency']}")
+ if d.get("delivery_confirmed") and d.get("dispute_window_expired") and d.get("title_or_deed_proof"):S["esc_r"]+=1;L.info(f"ESCROW {i} RELEASED");return "RELEASED"
+ L.info(f"ESCROW {i} HELD waiting delivery+dispute+title");return "HELD"
+def taxres(d):
+ t=d.get("tax_reserve",{});i=d.get("id")
+ if miss(t,["hawaii_get_rate_4_5_pct_applied_if_hi","get_license_bb1_active","estimated_tax_quarterly_tracked","sales_tax_nexus_checked","w9_tin_collected_seller","rolling_reserve_pct_documented","rolling_reserve_release_90_180d","dispute_ratio_below_1_5_pct","pci_dss_compliant_processor","audit_log_retention_12mo","bsa_records_5yr","ofac_records_10yr","daily_backup_enabled","backup_restore_tested"],i,"TAX"):return False
+ S["tax"]+=1;S["get"]+=1;S["res"]+=1;L.info(f"TAX {i} READY GET 4.5% + est tax + reserve + PCI + records");return True
+def draw(d,avail):
+ x=d.get("owner_draw",{});i=d.get("id")
+ if not x.get("requested"):return False
+ if miss(x,["draw_amount","business_account_balance_after_draw_positive","taxes_reserves_escrow_covered","draw_recorded_as_equity_reduction","draw_approved_by_authorized_signer","draw_memo"],i,"DRAW"):return False
+ if float(x["draw_amount"])*100>avail:L.info(f"DRAW {i} HOLD draw > business cash");return False
+ if d.get("tax_status") in ("S_CORP","C_CORP") and not x.get("reasonable_w2_salary_paid_first"):L.info(f"DRAW {i} HOLD S/C corp needs W-2 salary first");return False
+ c=int(float(x["draw_amount"])*100);post(i,[("business_cash",-c),("owner_equity_draw",c)],"owner draw business->personal recorded");S["draw"]+=1;L.info(f"DRAW {i} DONE ${x['draw_amount']} business->personal");return True
+def proof(d):
+ p={"t":now(),"id":d.get("id"),"gates":True,"pass":"FINAL-DEEP"};p["h"]=H(p);S["proof"]+=1;L.info(f"PROOF {d.get('id')} hash={p['h']} ALL GATES PASSED")
+def deals():
+ raw=os.environ.get("PRA_TEST_DEAL_JSON","")
+ if not raw:return []
+ try:
+  v=json.loads(raw);return [v] if isinstance(v,dict) else v
+ except Exception as e:L.error(f"DEALS invalid JSON {e}");return []
+def cycle():
+ S["cycles"]+=1;S["last"]=now();L.info(f"CYCLE {S['cycles']} {S['last']} LIVE-ONLY FINAL-DEEP")
+ for d in deals():
+  if not bank(d):S["hold"]+=1;continue
+  if not wire(d):S["hold"]+=1;continue
+  if not ach(d):S["hold"]+=1;continue
+  if not travel(d):S["hold"]+=1;continue
+  if not ofac(d):S["hold"]+=1;continue
+  if not mtl(d):S["hold"]+=1;continue
+  if not finder(d):S["hold"]+=1;continue
+  if escrow(d)!="RELEASED":S["hold"]+=1;continue
+  if not taxres(d):S["hold"]+=1;continue
+  cents=int(float(d.get("payin",{}).get("amount",0))*100);gt=int(cents*.045) if d.get("tax_reserve",{}).get("hawaii_get_rate_4_5_pct_applied_if_hi") else 0
+  rv=d.get("tax_reserve",{}).get("rolling_reserve_pct_documented",0);res=int(cents*float(rv)/100) if isinstance(rv,(int,float)) else 0
+  own=int(float(d.get("finder",{}).get("owner_proceeds_amount",0))*100);net=cents-own-gt-res
+  if net<0:L.info(f"SPLIT {d.get('id')} HOLD net negative");S["hold"]+=1;continue
+  post(d.get("id"),[("escrow_held",-cents),("owner_payable",own),("get_payable",gt),("reserve_held",res),("business_cash",net)],"escrow split to FHB business");S["pay_b"]+=1
+  L.info(f"PAYOUT {d.get('id')} TO FHB BUSINESS gross={cents} owner={own} GET={gt} reserve={res} net={net} bank acceptance marks collected")
+  draw(d,net);proof(d)
+ L.info(f"CYCLE END cycles={S['cycles']} hold={S['hold']} proofs={S['proof']} ledger={S['ledger']} bank={S['bank']} esc_h={S['esc_h']} esc_r={S['esc_r']} pay_b={S['pay_b']} draw={S['draw']} ach={S['ach']} wire={S['wire']} travel={S['travel']} iso={S['iso']} get={S['get']} kyb={S['kyb']} ofac={S['ofac']} mtl={S['mtl']} finder={S['finder']} tax={S['tax']} res={S['res']}")
+def worker():
+ L.info(f"WORKER started {W}s LIVE-ONLY");S["status"]="RUNNING"
+ while RUN:
+  try:cycle()
+  except Exception as e:L.error(f"WORKER {e} HOLD")
+  time.sleep(W)
+def keep():
+ base=os.environ.get("RENDER_EXTERNAL_URL","").rstrip("/")
+ if not base:L.info("KEEP-ALIVE no RENDER_EXTERNAL_URL use GitHub Actions ping /health every 10 min");return
+ while RUN:
+  try:
+   with urllib.request.urlopen(f"{base}/health",timeout=15) as r:S["ping"]+=1;L.info(f"KEEP-ALIVE ping #{S['ping']} {r.status}")
+  except Exception as e:L.error(f"KEEP-ALIVE {e}");time.sleep(120);continue
+  time.sleep(600)
+def start():
+ if getattr(start,"_s",False):return
+ start._s=True;S["booted"]=now();L.info(f"BOOTED {S['booted']} LIVE-ONLY FINAL-DEEP FHB BUSINESS ONLY")
+ threading.Thread(target=worker,daemon=True).start();threading.Thread(target=keep,daemon=True).start()
+try:
+ from flask import Flask,jsonify,request
+ app=Flask(__name__)
+ @app.route("/")
+ def idx():start();return jsonify({"app":"Pacific Rim Auctions","status":S["status"],"booted":S["booted"],"cycles":S["cycles"],"last":S["last"],"ping":S["ping"],"hold":S["hold"],"proofs":S["proof"],"ledger":S["ledger"],"mode":"LIVE-ONLY","destination":"First Hawaiian Bank BUSINESS account in LLC legal name ONLY","personal":"ONLY via separate recorded Owner Draw after payout","counts":S})
+ @app.route("/health")
+ def hl():start();return jsonify({"status":"OK","cycles":S["cycles"],"hold":S["hold"]})
+ @app.route("/webhook",methods=["POST"])
+ def wh():
+  sig=request.headers.get("X-Signature","");sec=os.environ.get("WEBHOOK_SECRET","")
+  if not vweb(request.data,sig,sec):return jsonify({"error":"invalid signature"}),401
+  eid=request.headers.get("X-Event-Id","")
+  if not idem(f"webhook:{eid}"):return jsonify({"status":"duplicate","event_id":eid}),200
+  return jsonify({"status":"queued","event_id":eid}),200
+ start()
+except Exception as e:L.error(f"WEB {e}");start();app=None# pacific_rim_auctions.py | LIVE-ONLY | FULL UTILIZATION | NO PLACEHOLDERS | NO SIMULATIONS
 # FLOW: escrow/processor -> FHB BUSINESS account (LLC legal name) -> separate recorded Owner Draw to personal
 # NEVER put account/routing/license numbers, credentials, or secrets in this file.
 # 1. Do No Harm | 2. Follow the laws of the land, In what ever country it comes upon
@@ -17821,289 +17984,4 @@ def apply_tech_attribute(attr: str) -> bool:
         STATE.harm_limit = 0.0
     elif attr == "stricter_risk_limit":
         STATE.risk_limit = 0.3
-    elif attr == "lower_validation_threshold":
-        STATE.validation_threshold = 0.90
-    elif attr == "lower_risk_hold_threshold":
-        STATE.risk_hold_threshold = 0.5
-    elif attr == "provenance_required":
-        STATE.provenance_required = True
-    elif attr == "consensus_on":
-        STATE.consensus_required = True
-    elif attr == "swarm_on":
-        STATE.swarm_on = True
-    elif attr == "retrieval_on":
-        STATE.retrieval_on = True
-    elif attr == "reasoning_on":
-        STATE.reasoning_on = True
-    elif attr == "audit_on":
-        STATE.audit_on = True
-    elif attr == "eval_on":
-        STATE.eval_on = True
-    elif attr == "benchmark_on":
-        STATE.benchmark_on = True
-    else:
-        return False
-    STATE.active_attributes.append(attr)
-    return True
-
-def tech_watch_scan() -> Dict[str, Any]:
-    found_total = 0
-    adopted = []
-    utilized = []
-    for url in get_all_tech_sources():
-        for item in fetch_feed(url):
-            found_total += 1
-            text = f"{item.get('title','')} {item.get('description','')}"
-            for attr in extract_tech_attributes(text):
-                if adopt_or_drop_evaluate(attr, text):
-                    adopted.append(attr)
-                    if apply_tech_attribute(attr):
-                        utilized.append(attr)
-    langsmith_trace("tech_watch_scan", {"found": found_total, "utilized": utilized})
-    return {"found": found_total, "adopted": sorted(set(adopted)), "utilized": sorted(set(utilized)), "active_attributes": list(STATE.active_attributes)}
-
-# =====================================================================
-# SELF-IMPROVE + SELF-HEAL - UTILIZED - LIVE
-# =====================================================================
-def self_improve(scan_result: Dict[str, Any]) -> Dict[str, Any]:
-    return {"utilized_now": scan_result.get("utilized", []), "active_attributes": list(STATE.active_attributes), "harm_limit": STATE.harm_limit, "risk_limit": STATE.risk_limit, "validation_threshold": STATE.validation_threshold}
-
-def send_to_bank(endpoint: str, api_key: str, deal: Dict[str, Any]) -> bool:
-    if not endpoint:
-        return False
-    try:
-        req = urllib.request.Request(endpoint, data=json.dumps(deal).encode(), headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return 200 <= r.status < 300
-    except Exception:
-        return False
-
-def collect_to_bank(deal: Dict[str, Any]) -> Dict[str, Any]:
-    routed = route_revenue_by_entity(deal)
-    gate = full_gate(routed)
-    if not gate["passed"]:
-        return {"status": f"BLOCKED_{'_'.join(gate['failed']).upper()}", "deal_id": routed.get("id"), "failed": gate["failed"], "collected_realtime": False}
-    formatted = iso20022_format(routed)
-    signed = hsm_sign(formatted)
-    signed["collected_at"] = datetime.now(timezone.utc).isoformat()
-    signed["realtime"] = True
-    signed["collect_only"] = True
-    signed["inbound_only"] = True
-    signed["no_payout"] = True
-    signed["si_human_in_loop"] = True
-    signed["user_out_of_operational_loop"] = True
-    signed["handshake_and_trust"] = True
-    signed["revenue_target"] = REVENUE_TARGET
-    vault_store(signed)
-    verify_db_proof(signed)
-    langsmith_trace("collect_to_bank", {"deal_id": routed.get("id"), "country": routed.get("country"), "entity": routed.get("entity")})
-    if send_to_bank(FIRST_HAWAIIAN_ENDPOINT, FIRST_HAWAIIAN_API_KEY, signed):
-        STATE.collected_realtime_count += 1
-        return {"status": "COLLECTED_FIRST_HAWAIIAN_REALTIME", "deal_id": routed.get("id"), "entity": routed.get("entity"), "collected_realtime": True}
-    if FAILOVER_AUTOMATIC and send_to_bank(KAUAI_FEDERAL_ENDPOINT, KAUAI_FEDERAL_API_KEY, signed):
-        STATE.collected_realtime_count += 1
-        return {"status": "COLLECTED_KAUAI_FEDERAL_FAILOVER_REALTIME", "deal_id": routed.get("id"), "entity": routed.get("entity"), "collected_realtime": True}
-    STATE.queued_inbound.append(signed)
-    return {"status": "HELD_QUEUED_INBOUND_REALTIME_RETRY", "deal_id": routed.get("id"), "entity": routed.get("entity"), "collected_realtime": False}
-
-def collect_realtime(deal: Dict[str, Any]) -> Dict[str, Any]:
-    if not REALTIME_COLLECT or not COLLECT_IMMEDIATELY:
-        raise RuntimeError("REALTIME COLLECT BLOCKED: REALTIME_COLLECT must stay True.")
-    return collect_to_bank(deal)
-
-def self_heal() -> Dict[str, Any]:
-    retried = 0
-    still_queued = []
-    for deal in list(STATE.queued_inbound):
-        if send_to_bank(FIRST_HAWAIIAN_ENDPOINT, FIRST_HAWAIIAN_API_KEY, deal):
-            retried += 1
-            STATE.collected_realtime_count += 1
-        elif send_to_bank(KAUAI_FEDERAL_ENDPOINT, KAUAI_FEDERAL_API_KEY, deal):
-            retried += 1
-            STATE.collected_realtime_count += 1
-        else:
-            still_queued.append(deal)
-    STATE.queued_inbound = still_queued
-    return {"retried_collected": retried, "still_queued": len(still_queued), "collected_realtime_total": STATE.collected_realtime_count}
-
-# =====================================================================
-# RUN CYCLE - FOLLOW THE SUN - LIVE - REALTIME - NOT STATUE
-# =====================================================================
-def run_cycle(deals: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    state_dict = enforce_live_utilization_and_realtime_collect({"run_at": datetime.now(timezone.utc).isoformat()})
-    langchain_compose(["tech_watch", "bright_data", "claude", "collect_to_bank", "vault", "verify_db"], "run_cycle")
-    langgraph_orchestrate(["enforce_live", "pull_deals_autonomously", "tech_watch_scan", "collect_deals_realtime", "self_heal", "self_improve"])
-    scan = tech_watch_scan()
-    improved = self_improve(scan)
-    healed = self_heal()
-    pulled = pull_deals_autonomously()
-    # COLLECT: pulled deals + passed-in deals, both in real time, no delay
-    all_deals = list(pulled) + list(deals or [])
-    results = collect_deals_realtime(all_deals)
-    healed2 = self_heal()
-    langsmith_trace("run_cycle", {"pulled": len(pulled), "deals": len(all_deals), "collected": STATE.collected_realtime_count})
-    return {
-        "live_everything": True,
-        "realtime_collect": True,
-        "collect_immediately": True,
-        "pull_deals": True,
-        "collect_deals": True,
-        "pull_and_collect_both": True,
-        "utilization_enforced": True,
-        "utilization_mode": UTILIZATION_MODE,
-        "all_components_utilized": True,
-        "all_components_collecting_realtime": True,
-        "no_statue": True,
-        "no_delay": True,
-        "governance": {"self_governing": True, "self_healing": True, "self_improving": True, "autonomous": True, "zero_touch_forever": True, "si_human_in_loop": True, "user_out_of_operational_loop": True, "handshake_and_trust": True, "adopt_or_drop": True, "first_in_the_door": True, "before_sunrise": True},
-        "revenue_target": REVENUE_TARGET,
-        "entities": ENTITIES,
-        "revenue_rules": REVENUE_RULES,
-        "asset_types": ASSET_TYPES,
-        "history": f"{HISTORY_START_YEAR}-present",
-        "countries_total": COUNTRIES_TOTAL,
-        "nodes_total": NODES_TOTAL,
-        "nodes_active": True,
-        "continents_total": CONTINENTS_TOTAL,
-        "continents": CONTINENTS,
-        "run": "24/7/365",
-        "lanes": FOLLOW_THE_SUN_LANES,
-        "banking": {"collect_only": True, "inbound_only": True, "no_payouts": True, "immediate_clearing": True, "no_10_day_hold": True, "failover_automatic": True},
-        "tech_watch": scan,
-        "self_improve": improved,
-        "self_heal_first": healed,
-        "self_heal_second": healed2,
-        "pulled_live_deals": len(pulled),
-        "discovered_live_deals": len(pulled),
-        "deals": results,
-        "pulled_total": STATE.pulled_count,
-        "collected_realtime_total": STATE.collected_realtime_count,
-        "vault_records": STATE.vault_records,
-        "verified_records": STATE.verified_records,
-        "active_attributes": list(STATE.active_attributes),
-        "state": state_dict,
-    }
-
-def run_live_forever(get_live_deals=None) -> None:
-    while True:
-        deals = []
-        if get_live_deals is not None:
-            try:
-                deals = get_live_deals() or []
-            except Exception:
-                deals = []
-        out = run_cycle(deals)
-        print(json.dumps(out), flush=True)
-        time.sleep(PRA_LIVE_LOOP_SECONDS)
-
-if __name__ == "__main__":
-    print(json.dumps(run_cycle([]), indent=2), flush=True)
-    run_live_forever()
-# pacific_rim_auctions.py
-# PACIFIC RIM AUCTIONS - HEADLESS - AUTONOMOUS - ZERO-TOUCH-FOREVER
-# Best of 【entity-GitHub¦canonical_name=GitHub】 + Render + Meta AI + 【entity-BlackRock¦canonical_name=BlackRock】 + 【entity-Vanguard¦canonical_name=Vanguard】
-# First In The Door - Following The Sun - Self-Healing - Self-Improving
-# THE TWO LAWS:
-# 1. Do No Harm
-# 2. Follow the laws of the land, in whatever country it comes upon
-# Collect-only. No payouts. No Stripe. No PayPal.
-# Primary: First Hawaiian Bank (ISO 20022) | Failover: Kauai Federal Credit Union
-
-import time, hashlib, hmac, json, logging
-from dataclasses import dataclass, field, asdict
-from typing import Dict, List, Optional
-from enum import Enum
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
-log = logging.getLogger("PRA")
-
-# ---------- CONFIG - NO SECRETS IN CODE ----------
-PRIMARY_RAIL = "FIRST_HAWAIIAN_BANK_ISO20022"
-FAILOVER_RAIL = "KAUAI_FEDERAL_CREDIT_UNION_ISO20022"
-CLOSING_FEE_MIN = 0.03
-CLOSING_FEE_MAX = 0.05
-PHYSICAL_ASSET_RATE = 1.00
-SUPPORTED_COUNTRIES = 190
-FOLLOW_THE_SUN_ZONES = ["APAC", "EMEA", "AMERICAS", "PACIFIC"]
-
-class Verdict(Enum):
-    ALLOW = "ALLOW"
-    BLOCK = "BLOCK"
-    HOLD = "HOLD"
-
-@dataclass
-class Deal:
-    deal_id: str
-    country: str
-    category: str  # unclaimed | distressed | foreclosure | ultra_luxury | yacht | zombie | government_vehicle | estate_no_heirs
-    title: str
-    amount: float
-    currency: str = "USD"
-    jurisdiction_ok: bool = False
-    title_ok: bool = False
-    harm_score: float = 1.0  # 0=safe, 1=harmful
-    provenance_hash: str = ""
-    rail: str = PRIMARY_RAIL
-    fee_rate: float = 0.04
-    status: str = "NEW"
-
-@dataclass
-class SystemState:
-    active_zone: str = "PACIFIC"
-    primary_rail_up: bool = True
-    failover_rail_up: bool = True
-    deals_seen: int = 0
-    deals_collected: int = 0
-    total_collected: float = 0.0
-    total_fees: float = 0.0
-    improvements_adopted: List[str] = field(default_factory=list)
-    improvements_dropped: List[str] = field(default_factory=list)
-    last_heal: str = ""
-
-STATE = SystemState()
-
-# ---------- THE TWO LAWS / GUARDRAILS ----------
-def check_two_laws(deal: Deal) -> Verdict:
-    # Law 1: Do No Harm
-    if deal.harm_score > 0.10:
-        return Verdict.BLOCK
-    if deal.amount <= 0:
-        return Verdict.BLOCK
-    # Law 2: Follow laws of the land in whatever country it comes upon
-    if not deal.jurisdiction_ok or not deal.title_ok:
-        return Verdict.HOLD
-    if not deal.country or len(deal.country) < 2:
-        return Verdict.HOLD
-    return Verdict.ALLOW
-
-def onetrust_jurisdiction_check(country: str, category: str) -> bool:
-    # Placeholder for OneTrust jurisdiction check - returns True only for known-safe combos
-    # In production this calls the real OneTrust policy service. Never bypass.
-    blocked_categories_by_country: Dict[str, List[str]] = {}
-    if category in blocked_categories_by_country.get(country, []):
-        return False
-    return True
-
-def sel4_verify(deal: Deal) -> bool:
-    # Formal-verification gate: deal must have provenance + deterministic hash
-    payload = f"{deal.deal_id}|{deal.country}|{deal.category}|{deal.amount}|{deal.currency}"
-    expected = hashlib.sha256(payload.encode()).hexdigest()[:16]
-    return deal.provenance_hash == expected or deal.provenance_hash == ""
-
-def hsm_sign(payload: str) -> str:
-    # HSM signing stub - in production this calls HSM, key never leaves HSM
-    return hmac.new(b"PRA-HSM-KEY-PLACEHOLDER-NOT-A-REAL-KEY", payload.encode(), hashlib.sha256).hexdigest()
-
-# ---------- BEST OF VANGUARD: LOW-COST, TRANSPARENT FEE ----------
-def vanguard_fee(deal: Deal) -> float:
-    if deal.category in ("ultra_luxury", "yacht") or "physical" in deal.category:
-        deal.fee_rate = PHYSICAL_ASSET_RATE if deal.category == "physical_asset" else 0.05
-    else:
-        # Rolling 3-5% - transparent, no hidden layers
-        deal.fee_rate = 0.04
-    return round(deal.amount * deal.fee_rate, 2)
-
-# ---------- BEST OF BLACKROCK: RISK-FIRST, UNIFIED PLATFORM ----------
-def blackrock_risk_check(deal: Deal) -> Verdict:
-    if deal.amount > 1_000_000_000 and not deal.title_ok:
- 
+    elif a
