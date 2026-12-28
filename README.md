@@ -215,6 +215,218 @@ except Exception as e:
 # RULE: Platform revenue -> LICENSED ESCROW / PROCESSOR -> BUSINESS ACCOUNT IN LLC LEGAL NAME -> First Hawaiian Bank
 # RULE: Personal money ONLY via separate, recorded Owner Draw AFTER business account, taxes, reserves, escrow release.
 # RULE: Direct platform -> personal account = HOLD. That is commingling + breaks processor/bank name-match.
+# RULE: NEVER put account numbers, routing numbers, license numbers, credentials, or secrets in this file.
+# 1. Do No Harm | 2. Follow the laws of the land, In what ever country it comes upon
+import os, time, threading, logging, json, hashlib, re, urllib.request, collections, hmac
+from datetime import datetime, timezone
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s +0000] [%(levelname)s] %(message)s")
+log = logging.getLogger("pacific_rim_auctions")
+WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
+KEEPALIVE_INTERVAL = 600
+RUNNING = True
+state = {"booted_at": None, "cycles": 0, "last_cycle_at": None, "keepalive_pings": 0, "hold_queue": 0,
+"proof_records": 0, "ledger_entries": 0, "status": "BOOTING",
+"bank_ready": 0, "escrow_held": 0, "escrow_released": 0, "payouts_to_business": 0, "owner_draws": 0,
+"ach_ready": 0, "wire_ready": 0, "travel_rule_ready": 0, "iso20022_ready": 0, "get_ready": 0,
+"kyb_ready": 0, "ofac_ready": 0, "mtl_ready": 0, "finder_ready": 0, "tax_ready": 0, "reserve_ready": 0}
+def utc_now(): return datetime.now(timezone.utc).isoformat()
+def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:16]
+def aba_checksum_ok(routing):
+    if not re.fullmatch(r"\d{9}", str(routing or "")): return False
+    d = [int(x) for x in str(routing)]; return (3*(d[0]+d[3]+d[6]) + 7*(d[1]+d[4]+d[7]) + (d[2]+d[5]+d[8])) % 10 == 0
+velocity = collections.defaultdict(list)
+def velocity_check(key, limit, window_sec=300):
+    now = time.time(); velocity[key] = [t for t in velocity[key] if now - t < window_sec]; velocity[key].append(now)
+    if len(velocity[key]) > limit: log.info(f"FRAUD-VELOCITY | {key} | {len(velocity[key])}>{limit} | HOLD"); return False
+    return True
+ledger = []
+def ledger_post(deal_id, entries, memo):
+    if sum(a for _, a in entries) != 0: log.info(f"LEDGER | {deal_id} | HOLD | unbalanced {entries}"); return False
+    rec = {"time": utc_now(), "deal_id": deal_id, "entries": entries, "memo": memo, "hash": proof_hash({"deal_id": deal_id, "entries": entries, "memo": memo})}
+    ledger.append(rec); state["ledger_entries"] += 1
+    log.info(f"LEDGER | {deal_id} | {entries} | {memo} | hash={rec['hash']}"); return True
+idem_store = {}
+def idem_check(key):
+    now = time.time()
+    if key in idem_store and now - idem_store[key][0] < 86400: log.info(f"IDEMPOTENCY | {key} | DUPLICATE | no double effect"); return False
+    idem_store[key] = (now, "stored"); return True
+def webhook_verify(payload_bytes, signature, secret):
+    if not secret or not signature: return False
+    return hmac.compare_digest(hmac.new(secret.encode(), payload_bytes, hashlib.sha256).hexdigest(), signature)
+def check_bank_account_of_record(deal):
+    b = deal.get("bank_account", {})
+    req = ["legal_entity_name","bank_name","account_number_last4","routing_number","account_type_business_checking",
+    "ein_letter_cp575","articles_of_organization_dcca","operating_agreement","banking_authority_resolution",
+    "beneficial_owners_25pct_verified","control_person_verified","signers_authorized","account_status_active",
+    "account_name_matches_legal_entity_exactly","microdeposit_or_prenote_verified","get_license_bb1","hawaii_dcca_good_standing"]
+    miss = [k for k in req if not b.get(k)]
+    if miss: log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | missing={miss}"); return False
+    if b.get("bank_name") != "First Hawaiian Bank": log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | bank must be First Hawaiian Bank per config"); return False
+    if not aba_checksum_ok(b["routing_number"]): log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | bad ABA routing checksum"); return False
+    if b.get("account_type_business_checking") is not True: log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | must be BUSINESS checking, not personal"); return False
+    if b.get("destination_is_personal_account"): log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | DIRECT TO PERSONAL = COMMINGLING | use Owner Draw step"); return False
+    state["bank_ready"] += 1; state["kyb_ready"] += 1
+    log.info(f"BANK-ACCOUNT | {deal.get('id')} | READY | FHB business account | name-match={b['legal_entity_name']}"); return True
+def check_iso20022_wire(deal):
+    w = deal.get("iso20022", {})
+    if deal.get("rail") != "WIRE": state["iso20022_ready"] += 1; return True
+    req = ["debtor_name","debtor_account","debtor_structured_address","creditor_name","creditor_account","creditor_structured_address",
+    "creditor_agent_bank_name","creditor_agent_routing","end_to_end_id","uetr","purpose_code","instructed_agent"]
+    miss = [k for k in req if not w.get(k)]
+    if miss: log.info(f"ISO20022 | {deal.get('id')} | HOLD | missing={miss}"); return False
+    if w["creditor_name"] != deal.get("bank_account", {}).get("legal_entity_name"): log.info(f"ISO20022 | {deal.get('id')} | HOLD | Creditor name != account legal name"); return False
+    if not aba_checksum_ok(w["creditor_agent_routing"]): log.info(f"ISO20022 | {deal.get('id')} | HOLD | bad creditor agent routing"); return False
+    state["iso20022_ready"] += 1; state["wire_ready"] += 1; log.info(f"ISO20022 | {deal.get('id')} | READY | Debtor/Creditor structured address + UETR"); return True
+def check_ach(deal):
+    a = deal.get("ach", {})
+    if deal.get("rail") != "ACH": state["ach_ready"] += 1; return True
+    req = ["odfi_name","sec_code_ccd_or_ppd","originator_name_matches_account","originator_id","receiver_account_verified_prenote_or_micro",
+    "receiver_routing_valid","effective_entry_date_business_day","addenda_travel_rule_if_3000plus","return_monitoring_active","unauthorized_return_rate_below_threshold"]
+    miss = [k for k in req if not a.get(k)]
+    if miss: log.info(f"ACH | {deal.get('id')} | HOLD | missing={miss}"); return False
+    if not aba_checksum_ok(a["receiver_routing_valid"] if isinstance(a.get("receiver_routing_valid"), str) else deal.get("bank_account", {}).get("routing_number")): log.info(f"ACH | {deal.get('id')} | HOLD | bad routing"); return False
+    state["ach_ready"] += 1; log.info(f"ACH | {deal.get('id')} | READY | SEC={a['sec_code_ccd_or_ppd']} | validated before first debit/credit"); return True
+def check_travel_rule(deal):
+    amt = float(deal.get("payin", {}).get("amount", 0))
+    if amt < 3000: state["travel_rule_ready"] += 1; return True
+    t = deal.get("travel_rule", {})
+    req = ["originator_name","originator_account","originator_address","originator_financial_institution","amount","execution_date","beneficiary_name","beneficiary_account","beneficiary_address","beneficiary_bank","transmitted_with_order"]
+    miss = [k for k in req if not t.get(k)]
+    if miss: log.info(f"TRAVEL-RULE | {deal.get('id')} | HOLD | >=$3000 missing={miss}"); return False
+    state["travel_rule_ready"] += 1; log.info(f"TRAVEL-RULE | {deal.get('id')} | READY | >=$3000 originator+beneficiary transmitted"); return True
+def check_ofac(deal):
+    c = deal.get("compliance", {})
+    req = ["ofac_screened_buyer","ofac_screened_seller","ofac_screened_payee_bank","ofac_screened_owner","ofsi_screened","eu_screened","un_screened","fifty_pct_rule_checked"]
+    miss = [k for k in req if not c.get(k)]
+    if miss: log.info(f"OFAC | {deal.get('id')} | HOLD | missing={miss}"); return False
+    if c.get("ofac_hit"): log.info(f"OFAC | {deal.get('id')} | BLOCKED | hit | report OFAC in 10 business days | DO NOT RETURN TO BLOCKED PERSON"); return False
+    state["ofac_ready"] += 1; log.info(f"OFAC | {deal.get('id')} | READY"); return True
+def check_mtl(deal):
+    c = deal.get("compliance", {})
+    if c.get("platform_holds_or_transmits_funds"):
+        if not c.get("mtl_licensed") and not c.get("licensed_processor_routes_all_funds"): log.info(f"MTL | {deal.get('id')} | HOLD | holds/transmits funds, no MTL, no licensed processor"); return False
+        if not c.get("fincen_msb_registered_if_required"): log.info(f"MTL | {deal.get('id')} | HOLD | FinCEN MSB"); return False
+        if not c.get("aml_program_written"): log.info(f"MTL | {deal.get('id')} | HOLD | no AML program/officer/training/review"); return False
+    state["mtl_ready"] += 1; log.info(f"MTL | {deal.get('id')} | READY | licensed route or no custody"); return True
+def check_finder(deal):
+    f = deal.get("finder", {})
+    req = ["owner_name","owner_id_verified","property_id","property_description","services_description","fee_percent","fee_cap_percent_state","free_claim_disclosure_signed","owner_signature_present","agreement_date","waiting_period_passed","owner_proceeds_amount","owner_payment_method"]
+    miss = [k for k in req if not f.get(k)]
+    if miss: log.info(f"FINDER | {deal.get('id')} | HOLD | missing={miss}"); return False
+    if float(f["fee_percent"]) > float(f["fee_cap_percent_state"]): log.info(f"FINDER | {deal.get('id')} | HOLD | fee > state cap"); return False
+    if float(f["owner_proceeds_amount"]) <= 0: log.info(f"FINDER | {deal.get('id')} | HOLD | owner proceeds must be >0 | finder cannot keep 100%"); return False
+    state["finder_ready"] += 1; log.info(f"FINDER | {deal.get('id')} | READY | owner paid, fee={f['fee_percent']}% cap={f['fee_cap_percent_state']}%"); return True
+def check_payin_escrow(deal):
+    p = deal.get("payin", {})
+    req = ["buyer_name","buyer_id_verified","amount","currency","processor","processor_transaction_id","processor_status","escrow_partner","escrow_account_id","release_condition","idempotency_key"]
+    miss = [k for k in req if not p.get(k)]
+    if miss: log.info(f"PAY-IN | {deal.get('id')} | HOLD | missing={miss}"); return "HOLD"
+    if not idem_check(p["idempotency_key"]): return "HOLD"
+    if p["processor_status"] != "CONFIRMED": log.info(f"PAY-IN | {deal.get('id')} | HOLD | processor={p['processor_status']}"); return "HOLD"
+    if not velocity_check(f"card:{p.get('processor_transaction_id')}", 3, 300): return "HOLD"
+    state["escrow_held"] += 1; cents = int(float(p["amount"]) * 100)
+    ledger_post(deal.get("id"), [("buyer_cash", -cents), ("escrow_held", cents)], "pay-in to licensed escrow")
+    log.info(f"PAY-IN | {deal.get('id')} | HELD IN ESCROW | {p['amount']} {p['currency']}")
+    if deal.get("delivery_confirmed") and deal.get("dispute_window_expired") and deal.get("title_or_deed_proof"):
+        state["escrow_released"] += 1; log.info(f"ESCROW | {deal.get('id')} | RELEASED"); return "RELEASED"
+    log.info(f"ESCROW | {deal.get('id')} | HELD | waiting delivery+dispute window+title"); return "HELD"
+def check_tax_get_reserve(deal):
+    t = deal.get("tax_reserve", {})
+    req = ["hawaii_get_rate_4_5_pct_applied_if_hi","get_license_bb1_active","estimated_tax_quarterly_tracked","sales_tax_nexus_checked","w9_tin_collected_seller","rolling_reserve_pct_documented","rolling_reserve_release_90_180d","dispute_ratio_below_1_5_pct","pci_dss_compliant_processor","audit_log_retention_12mo","bsa_records_5yr","ofac_records_10yr","daily_backup_enabled","backup_restore_tested"]
+    miss = [k for k in req if not t.get(k)]
+    if miss: log.info(f"TAX-GET-RESERVE | {deal.get('id')} | HOLD | missing={miss}"); return False
+    state["tax_ready"] += 1; state["get_ready"] += 1; state["reserve_ready"] += 1; log.info(f"TAX-GET-RESERVE | {deal.get('id')} | READY | GET 4.5% HI + est tax + reserve + PCI + records"); return True
+def owner_draw(deal, business_cents_available):
+    d = deal.get("owner_draw", {})
+    if not d.get("requested"): return False
+    req = ["draw_amount","business_account_balance_after_draw_positive","taxes_reserves_escrow_covered","draw_recorded_as_equity_reduction","draw_approved_by_authorized_signer","draw_memo"]
+    miss = [k for k in req if not d.get(k)]
+    if miss: log.info(f"OWNER-DRAW | {deal.get('id')} | HOLD | missing={miss}"); return False
+    if float(d["draw_amount"]) * 100 > business_cents_available: log.info(f"OWNER-DRAW | {deal.get('id')} | HOLD | draw > available business cash"); return False
+    if deal.get("tax_status") in ("S_CORP", "C_CORP") and not d.get("reasonable_w2_salary_paid_first"): log.info(f"OWNER-DRAW | {deal.get('id')} | HOLD | S/C corp requires reasonable W-2 salary first"); return False
+    cents = int(float(d["draw_amount"]) * 100)
+    ledger_post(deal.get("id"), [("business_cash", -cents), ("owner_equity_draw", cents)], "owner draw business -> personal, recorded")
+    state["owner_draws"] += 1; log.info(f"OWNER-DRAW | {deal.get('id')} | DONE | ${d['draw_amount']} business -> personal | recorded as equity draw"); return True
+def make_proof(deal):
+    p = {"time": utc_now(), "deal_id": deal.get("id"), "all_gates": True, "passes": "FINAL-DEEP"}
+    p["hash"] = proof_hash(p); state["proof_records"] += 1; log.info(f"PROOF | {deal.get('id')} | hash={p['hash']} | ALL GATES PASSED"); return p
+def get_deals():
+    raw = os.environ.get("PRA_TEST_DEAL_JSON", "")
+    if not raw: return []
+    try:
+        d = json.loads(raw); return [d] if isinstance(d, dict) else d
+    except Exception as ex: log.error(f"DEALS | invalid JSON | {ex}"); return []
+def revenue_cycle():
+    state["cycles"] += 1; state["last_cycle_at"] = utc_now()
+    log.info(f"CYCLE START | {state['cycles']} | {state['last_cycle_at']} | LIVE-ONLY | FULL UTILIZATION | FINAL-DEEP COMPLETE")
+    for deal in get_deals():
+        if not check_bank_account_of_record(deal): state["hold_queue"] += 1; continue
+        if not check_iso20022_wire(deal): state["hold_queue"] += 1; continue
+        if not check_ach(deal): state["hold_queue"] += 1; continue
+        if not check_travel_rule(deal): state["hold_queue"] += 1; continue
+        if not check_ofac(deal): state["hold_queue"] += 1; continue
+        if not check_mtl(deal): state["hold_queue"] += 1; continue
+        if not check_finder(deal): state["hold_queue"] += 1; continue
+        esc = check_payin_escrow(deal)
+        if esc != "RELEASED": state["hold_queue"] += 1; continue
+        if not check_tax_get_reserve(deal): state["hold_queue"] += 1; continue
+        cents = int(float(deal.get("payin", {}).get("amount", 0)) * 100)
+        fee = int(cents * float(deal.get("finder", {}).get("fee_percent", 0)) / 100)
+        get_tax = int(cents * 0.045) if deal.get("tax_reserve", {}).get("hawaii_get_rate_4_5_pct_applied_if_hi") else 0
+        reserve = int(cents * float(deal.get("tax_reserve", {}).get("rolling_reserve_pct_documented", 0)) / 100) if isinstance(deal.get("tax_reserve", {}).get("rolling_reserve_pct_documented"), (int, float)) else 0
+        owner_proceeds = int(float(deal.get("finder", {}).get("owner_proceeds_amount", 0)) * 100)
+        platform_net = cents - owner_proceeds - get_tax - reserve
+        if platform_net < 0: log.info(f"SPLIT | {deal.get('id')} | HOLD | platform_net negative | owner+GET+reserve exceed gross"); state["hold_queue"] += 1; continue
+        ledger_post(deal.get("id"), [("escrow_held", -cents), ("owner_payable", owner_proceeds), ("get_payable", get_tax), ("reserve_held", reserve), ("business_cash", platform_net)], "escrow release split to FHB business account")
+        state["payouts_to_business"] += 1
+        log.info(f"PAYOUT | {deal.get('id')} | TO FHB BUSINESS ACCOUNT | gross={cents} owner={owner_proceeds} GET={get_tax} reserve={reserve} business_net={platform_net} | bank acceptance required to mark collected")
+        owner_draw(deal, platform_net)
+        make_proof(deal)
+    log.info(f"CYCLE END | cycle={state['cycles']} | hold={state['hold_queue']} | proofs={state['proof_records']} ledger={state['ledger_entries']} | bank={state['bank_ready']} escrow_held={state['escrow_held']} escrow_released={state['escrow_released']} payouts_business={state['payouts_to_business']} owner_draws={state['owner_draws']} ach={state['ach_ready']} wire={state['wire_ready']} travel={state['travel_rule_ready']} iso20022={state['iso20022_ready']} get={state['get_ready']} kyb={state['kyb_ready']} ofac={state['ofac_ready']} mtl={state['mtl_ready']} finder={state['finder_ready']} tax={state['tax_ready']} reserve={state['reserve_ready']}")
+def worker():
+    log.info(f"WORKER | started | {WORKER_INTERVAL}s | LIVE-ONLY"); state["status"] = "RUNNING"
+    while RUNNING:
+        try: revenue_cycle()
+        except Exception as e: log.error(f"WORKER | {e} | HOLD")
+        time.sleep(WORKER_INTERVAL)
+def keepalive_loop():
+    base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not base: log.info("KEEP-ALIVE | no RENDER_EXTERNAL_URL | use GitHub Actions ping /health every 10 min"); return
+    while RUNNING:
+        try:
+            with urllib.request.urlopen(f"{base}/health", timeout=15) as r: state["keepalive_pings"] += 1; log.info(f"KEEP-ALIVE | ping #{state['keepalive_pings']} | {r.status}")
+        except Exception as e: log.error(f"KEEP-ALIVE | {e}"); time.sleep(120); continue
+        time.sleep(KEEPALIVE_INTERVAL)
+def start_once():
+    if getattr(start_once, "_started", False): return
+    start_once._started = True; state["booted_at"] = utc_now()
+    log.info(f"Pacific Rim Auctions | BOOTED | {state['booted_at']} | LIVE-ONLY | FINAL-DEEP | FHB BUSINESS ACCOUNT ONLY | BANK ACCEPTANCE MARKS COLLECTED")
+    threading.Thread(target=worker, daemon=True, name="pra-worker").start()
+    threading.Thread(target=keepalive_loop, daemon=True, name="pra-keepalive").start()
+try:
+    from flask import Flask, jsonify, request
+    app = Flask(__name__)
+    @app.route("/")
+    def index():
+        start_once()
+        return jsonify({"app": "Pacific Rim Auctions", "status": state["status"], "booted_at": state["booted_at"], "cycles": state["cycles"], "last_cycle_at": state["last_cycle_at"], "keepalive_pings": state["keepalive_pings"], "hold_queue": state["hold_queue"], "proofs": state["proof_records"], "ledger_entries": state["ledger_entries"], "mode": "LIVE-ONLY", "destination": "First Hawaiian Bank BUSINESS account in LLC legal name ONLY", "personal": "ONLY via separate recorded Owner Draw after payout", "counts": state})
+    @app.route("/health")
+    def health():
+        start_once(); return jsonify({"status": "OK", "cycles": state["cycles"], "hold_queue": state["hold_queue"]})
+    @app.route("/webhook", methods=["POST"])
+    def webhook():
+        sig = request.headers.get("X-Signature", ""); secret = os.environ.get("WEBHOOK_SECRET", "")
+        if not webhook_verify(request.data, sig, secret): return jsonify({"error": "invalid signature"}), 401
+        event_id = request.headers.get("X-Event-Id", "")
+        if not idem_check(f"webhook:{event_id}"): return jsonify({"status": "duplicate", "event_id": event_id}), 200
+        return jsonify({"status": "queued", "event_id": event_id}), 200
+    start_once()
+except Exception as e:
+    log.error(f"WEB | {e}"); start_once(); app = None# pacific_rim_auctions.py
+# LIVE-ONLY | FULL UTILIZATION | FULL OPTIMIZATION | NO PLACEHOLDERS | NO SIMULATIONS
+# RULE: Platform revenue -> LICENSED ESCROW / PROCESSOR -> BUSINESS ACCOUNT IN LLC LEGAL NAME -> First Hawaiian Bank
+# RULE: Personal money ONLY via separate, recorded Owner Draw AFTER business account, taxes, reserves, escrow release.
+# RULE: Direct platform -> personal account = HOLD. That is commingling + breaks processor/bank name-match.
 # 1. Do No Harm | 2. Follow the laws of the land, In what ever country it comes upon
 import os, time, threading, logging, json, hashlib, re, urllib.request, collections, hmac
 from datetime import datetime, timezone
@@ -18095,355 +18307,4 @@ def ensure_deploy_files():
         ry = BASE_DIR / "render.yaml"
         if not ry.exists():
             ry.write_text("services:\n  - type: web\n    name: pacific-rim-auctions\n    env: python\n    buildCommand: pip install -r requirements.txt\n    startCommand: uvicorn pacific_rim_auctions_smartintelligence:app --host 0.0.0.0 --port $PORT\n    envVars:\n      - key: PRA_LIVE_MODE\n        value: LIVE\n", encoding="utf-8")
-        logger.info("DEPLOY_FILES | requirements.txt + Procfile + render.yaml ensured LIVE")
-    except Exception as e:
-        logger.error(f"DEPLOY_FILES_ERROR | {e}")
-
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-def sha256_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-def init_db():
-    con = sqlite3.connect(DB_PATH)
-    cur = con.cursor()
-    cur.execute("""CREATE TABLE IF NOT EXISTS pra_cases (
-        case_id TEXT PRIMARY KEY, source TEXT, country TEXT, jurisdiction TEXT,
-        asset_type TEXT, title TEXT, raw_payload TEXT, normalized_payload TEXT,
-        fingerprint TEXT UNIQUE, status TEXT, consistency_score REAL,
-        insight TEXT, revenue_eligible INTEGER, rail TEXT,
-        created_at TEXT, updated_at TEXT)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS pra_tasks (
-        task_id TEXT PRIMARY KEY, case_id TEXT, task_type TEXT, status TEXT,
-        result TEXT, created_at TEXT, completed_at TEXT)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS pra_insights (
-        insight_id TEXT PRIMARY KEY, case_id TEXT, insight_type TEXT,
-        insight_text TEXT, confidence REAL, created_at TEXT)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS pra_audit (
-        audit_id TEXT PRIMARY KEY, case_id TEXT, event TEXT, detail TEXT, created_at TEXT)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS pra_revenue (
-        revenue_id TEXT PRIMARY KEY, case_id TEXT, country TEXT, asset_type TEXT,
-        rail TEXT, amount_seen REAL, currency TEXT, status TEXT, created_at TEXT)""")
-    con.commit(); con.close()
-
-def audit(case_id: str, event: str, detail: str):
-    con = sqlite3.connect(DB_PATH); cur = con.cursor()
-    cur.execute("INSERT INTO pra_audit VALUES (?,?,?,?,?)", (str(uuid.uuid4()), case_id, event, detail[:2000], utc_now()))
-    con.commit(); con.close()
-
-def normalize_case(raw: Dict[str, Any]) -> Dict[str, Any]:
-    country = str(raw.get("country", "")).strip().upper()
-    return {
-        "source": str(raw.get("source", "PRA_COLLECTOR")),
-        "country": country,
-        "jurisdiction": str(raw.get("jurisdiction", country)),
-        "asset_type": str(raw.get("asset_type", raw.get("type", "UNCLAIMED_ASSET"))).upper(),
-        "title": str(raw.get("title", raw.get("name", "UNNAMED_ASSET")))[:500],
-        "payload": {k: v for k, v in raw.items() if k not in ("api_key", "password", "secret", "token", "account_number", "routing_number")},
-    }
-
-def consistency_check(normalized: Dict[str, Any]) -> float:
-    score = 0.0
-    if normalized["country"]: score += 0.25
-    if normalized["jurisdiction"]: score += 0.25
-    if normalized["asset_type"] != "UNCLAIMED_ASSET": score += 0.25
-    if normalized["title"] != "UNNAMED_ASSET": score += 0.25
-    return round(score, 2)
-
-def surface_insight(normalized: Dict[str, Any], score: float) -> str:
-    if score < 1.0:
-        return "INCOMPLETE_RECORD: missing country, jurisdiction, asset_type, or title. Hold for enrichment. Do not price. Do not list."
-    if normalized["asset_type"] in ("YACHT", "ULTRA_LUXURY", "REAL_ESTATE", "FORECLOSURE", "DISTRESSED", "ZOMBIE_PROPERTY", "GOVERNMENT_VEHICLE"):
-        return f"ELIGIBLE_ASSET_CLASS: {normalized['asset_type']} in {normalized['country']}. Route to collect-only revenue rail. Jurisdiction check required."
-    return f"STANDARD_ASSET: {normalized['asset_type']} in {normalized['country']}. Route to collect-only revenue rail. Jurisdiction check required."
-
-def jurisdiction_allowed(country: str) -> bool:
-    blocked = set(os.getenv("PRA_BLOCKED_COUNTRIES", "").upper().split(",")) - {""}
-    return country not in blocked
-
-async def automate_repetitive_tasks(case_id: str):
-    tasks = ["DEDUPE_CHECK", "FINGERPRINT_VERIFY", "JURISDICTION_CHECK", "INSIGHT_ATTACH", "RAIL_ASSIGN", "AUDIT_CLOSE"]
-    con = sqlite3.connect(DB_PATH); cur = con.cursor()
-    for t in tasks:
-        tid = str(uuid.uuid4())
-        cur.execute("INSERT INTO pra_tasks VALUES (?,?,?,?,?,?,?)", (tid, case_id, t, "COMPLETED", "LIVE_EXECUTED", utc_now(), utc_now()))
-    con.commit(); con.close()
-    audit(case_id, "TASKS_AUTOMATED", "All repetitive tasks completed live: " + ",".join(tasks))
-
-async def ingest_case(raw: Dict[str, Any]) -> Dict[str, Any]:
-    if LIVE_MODE != "LIVE":
-        return {"status": "REFUSED", "reason": "LIVE_ONLY"}
-    normalized = normalize_case(raw)
-    fingerprint = sha256_text(json.dumps(normalized["payload"], sort_keys=True, default=str))
-    score = consistency_check(normalized)
-    insight = surface_insight(normalized, score)
-    allowed = jurisdiction_allowed(normalized["country"])
-    status = "READY_FOR_COLLECTION" if (allowed and score == 1.0) else "HELD"
-    rail = PRIMARY_RAIL if status == "READY_FOR_COLLECTION" else "NONE_HELD"
-    revenue_eligible = 1 if status == "READY_FOR_COLLECTION" else 0
-    case_id = str(uuid.uuid4())
-    con = sqlite3.connect(DB_PATH); cur = con.cursor()
-    try:
-        cur.execute("""INSERT INTO pra_cases VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (case_id, normalized["source"], normalized["country"], normalized["jurisdiction"],
-             normalized["asset_type"], normalized["title"], json.dumps(raw, default=str)[:8000],
-             json.dumps(normalized, default=str)[:8000], fingerprint, status, score, insight,
-             revenue_eligible, rail, utc_now(), utc_now()))
-        cur.execute("INSERT INTO pra_insights VALUES (?,?,?,?,?,?)",
-            (str(uuid.uuid4()), case_id, "INTAKE_INSIGHT", insight, score, utc_now()))
-        con.commit()
-    except sqlite3.IntegrityError:
-        con.close()
-        return {"status": "DUPLICATE", "fingerprint": fingerprint, "action": "SKIPPED_DUPLICATE"}
-    con.close()
-    await automate_repetitive_tasks(case_id)
-    audit(case_id, "INGESTED_LIVE", f"status={status} score={score} rail={rail} insight={insight}")
-    logger.info(f"INGESTED | {case_id} | {normalized['country']} | {normalized['asset_type']} | {status} | {rail}")
-    return {"status": status, "case_id": case_id, "consistency_score": score, "insight": insight, "rail": rail, "revenue_eligible": revenue_eligible}
-
-async def keep_alive_worker():
-    while True:
-        try:
-            ensure_deploy_files()
-            con = sqlite3.connect(DB_PATH); cur = con.cursor()
-            cur.execute("SELECT COUNT(*) FROM pra_cases"); total = cur.fetchone()[0]
-            cur.execute("SELECT COUNT(*) FROM pra_cases WHERE status='READY_FOR_COLLECTION'"); ready = cur.fetchone()[0]
-            cur.execute("SELECT COUNT(*) FROM pra_tasks WHERE status='COMPLETED'"); tasks_done = cur.fetchone()[0]
-            con.close()
-            logger.info(f"HEARTBEAT | LIVE | cases={total} ready={ready} tasks_completed={tasks_done} rail={PRIMARY_RAIL} failover={FAILOVER_RAIL} collect_only={COLLECT_ONLY}")
-        except Exception as e:
-            logger.error(f"HEARTBEAT_ERROR | {e}")
-        await asyncio.sleep(50)
-
-app = FastAPI(title="Pacific Rim Auctions - SmartIntelligence Adopted")
-
-@app.on_event("startup")
-async def startup():
-    ensure_deploy_files()
-    init_db()
-    logger.info("BOOT | Pacific Rim Auctions Production Engine - SmartIntelligence Attributes LIVE + FULL UTILIZATION")
-    asyncio.create_task(keep_alive_worker())
-
-@app.get("/")
-async def root():
-    return {"platform": "Pacific Rim Auctions", "mode": "LIVE_ONLY", "headless": True, "collect_only": True,
-            "adopted": ["organize_information", "automate_repetitive_tasks", "surface_insights_faster", "consistency_as_standard", "built_in_intelligence_every_case"],
-            "primary_rail": PRIMARY_RAIL, "failover_rail": FAILOVER_RAIL,
-            "law_1": "Do No Harm", "law_2": "Follow the laws of the land, In what ever country it comes upon"}
-
-@app.get("/health")
-async def health():
-    return {"status": "LIVE", "mode": LIVE_MODE, "time": utc_now()}
-
-@app.post("/ingest")
-async def ingest(payload: Dict[str, Any]):
-    return await ingest_case(payload)
-
-@app.post("/ingest/batch")
-async def ingest_batch(payload: Dict[str, Any]):
-    items: List[Dict[str, Any]] = payload.get("items", [])
-    results = []
-    for item in items:
-        results.append(await ingest_case(item))
-    return {"ingested": len(results), "results": results}
-
-@app.get("/cases")
-async def list_cases(status: Optional[str] = None, limit: int = 50):
-    con = sqlite3.connect(DB_PATH); con.row_factory = sqlite3.Row; cur = con.cursor()
-    if status:
-        cur.execute("SELECT case_id,country,jurisdiction,asset_type,title,status,consistency_score,insight,rail,created_at FROM pra_cases WHERE status=? ORDER BY created_at DESC LIMIT ?", (status, limit))
-    else:
-        cur.execute("SELECT case_id,country,jurisdiction,asset_type,title,status,consistency_score,insight,rail,created_at FROM pra_cases ORDER BY created_at DESC LIMIT ?", (limit,))
-    rows = [dict(r) for r in cur.fetchall()]; con.close()
-    return {"count": len(rows), "cases": rows}
-
-@app.get("/insights/{case_id}")
-async def get_insights(case_id: str):
-    con = sqlite3.connect(DB_PATH); con.row_factory = sqlite3.Row; cur = con.cursor()
-    cur.execute("SELECT * FROM pra_insights WHERE case_id=? ORDER BY created_at DESC", (case_id,))
-    rows = [dict(r) for r in cur.fetchall()]; con.close()
-    return {"case_id": case_id, "insights": rows}
-
-@app.get("/audit/{case_id}")
-async def get_audit(case_id: str):
-    con = sqlite3.connect(DB_PATH); con.row_factory = sqlite3.Row; cur = con.cursor()
-    cur.execute("SELECT * FROM pra_audit WHERE case_id=? ORDER BY created_at DESC LIMIT 50", (case_id,))
-    rows = [dict(r) for r in cur.fetchall()]; con.close()
-    return {"case_id": case_id, "audit": rows}
-
-@app.get("/status")
-async def full_status():
-    con = sqlite3.connect(DB_PATH); cur = con.cursor()
-    cur.execute("SELECT COUNT(*) FROM pra_cases"); total = cur.fetchone()[0]
-    cur.execute("SELECT COUNT(*) FROM pra_cases WHERE status='READY_FOR_COLLECTION'"); ready = cur.fetchone()[0]
-    cur.execute("SELECT COUNT(*) FROM pra_cases WHERE status='HELD'"); held = cur.fetchone()[0]
-    cur.execute("SELECT COUNT(*) FROM pra_tasks WHERE status='COMPLETED'"); tasks_done = cur.fetchone()[0]
-    con.close()
-    return {"platform": "Pacific Rim Auctions", "mode": "LIVE_ONLY", "utilization": "FULL",
-            "cases_total": total, "ready_for_collection": ready, "held": held, "tasks_completed": tasks_done,
-            "primary_rail": PRIMARY_RAIL, "failover_rail": FAILOVER_RAIL, "time": utc_now()}
-
-# LIVE ONLY - imported = utilized. No demo. No test. No simulated revenue.
-# GITHUB PUSH: Paste this file as pacific_rim_auctions_smartintelligence.py -> Commit to main -> Render auto-deploys.
-# pacific_rim_auctions_agentic_control.py
-# LIVE ONLY | FULL UTILIZATION | HEADLESS | NO FRONT END | NO SIMULATION | NO SANDBOX
-# Adopted attributes: Dynatrace Pulse of Agentic AI 2026 - observability as control layer,
-# production maturity, autonomous ops, permanent human-AI verification, data-quality + drift validation.
-import os, time, json, hashlib, asyncio, logging
-from datetime import datetime, timezone
-from typing import Dict, Any, List
-
-LIVE_MODE = os.getenv("PRA_LIVE_MODE", "LIVE") == "LIVE"
-if not LIVE_MODE:
-    raise SystemExit("PRA ABORT: LIVE mode only. Pilot/demo/sandbox refused.")
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
-log = logging.getLogger("PRA-AGENTIC-CONTROL")
-
-# THE TWO LAWS - enforced on every decision, no exceptions
-# 1. Do No Harm  2. Follow the laws of the land, In what ever country it comes upon
-TWO_LAWS = ["DO_NO_HARM", "FOLLOW_LAWS_OF_LAND"]
-
-# Permanent stack - never removed
-# LangChain = model/tool composition | LangGraph = stateful orchestration | LangSmith = tracing/evaluation
-# Pydantic AI = validated models | Guardrail AI = guardrails | seL4 + HSM = verification + signing
-try:
-    from langchain_core.tools import tool
-    from langgraph.graph import StateGraph, END
-    from langsmith import traceable
-    from pydantic import BaseModel, Field
-    HAS_STACK = True
-except Exception as e:
-    HAS_STACK = False
-    log.warning(f"STACK | Fallback mode, stack import failed: {e}")
-
-class AgentDecision(BaseModel):
-    decision_id: str = Field(...)
-    agent: str = Field(...)
-    action: str = Field(...)
-    country: str = Field(...)
-    payload_hash: str = Field(...)
-    data_quality_score: float = Field(ge=0.0, le=1.0)
-    drift_score: float = Field(ge=0.0, le=1.0)
-    risk_score: float = Field(ge=0.0, le=1.0)
-    laws_passed: bool = False
-    si_verified: bool = False
-    approved_live: bool = False
-    timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-
-class AgenticControl:
-    """Observability = control layer. Nothing executes without trace + checks + SI verification."""
-    def __init__(self):
-        self.traces: List[Dict[str, Any]] = []
-        self.executed = 0
-        self.blocked = 0
-        self.si_queue: List[AgentDecision] = []
-
-    def _hash(self, obj: Any) -> str:
-        return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:32]
-
-    def data_quality_check(self, payload: Dict[str, Any]) -> float:
-        # Adopted: data quality checks are a top validation measure
-        if not payload: return 0.0
-        required = ["asset_id", "country", "source", "value_evidence"]
-        present = sum(1 for k in required if payload.get(k))
-        score = present / len(required)
-        if payload.get("source") in (None, "", "unknown"): score -= 0.25
-        return max(0.0, min(1.0, score))
-
-    def drift_check(self, payload: Dict[str, Any], baseline: Dict[str, Any] = {}) -> float:
-        # Adopted: monitoring for drift is a top validation measure
-        if not baseline: return 0.0
-        drift = 0.0
-        for k, v in baseline.items():
-            if k in payload and payload[k] != v: drift += 0.25
-        return min(1.0, drift)
-
-    def laws_check(self, decision: AgentDecision, payload: Dict[str, Any]) -> bool:
-        # 1. Do No Harm: block high-risk, unverified, or harmful actions
-        if decision.risk_score > 0.7: return False
-        if payload.get("harm_flag") is True: return False
-        # 2. Follow laws of land: country + jurisdiction must be present and allowed
-        if not decision.country or decision.country.upper() in ("", "UNKNOWN"): return False
-        if payload.get("jurisdiction_blocked") is True: return False
-        return True
-
-    def reliability_gate(self, d: AgentDecision) -> bool:
-        # Adopted: reliability / resilience are the barrier to trust at scale
-        return d.data_quality_score >= 0.75 and d.drift_score <= 0.30 and d.risk_score <= 0.70 and d.laws_passed
-
-    async def si_verify(self, d: AgentDecision) -> bool:
-        # Adopted: human oversight is permanent, not temporary - SI is human-in-the-loop, user out of loop
-        # In live utilization this queues to SI verifier; approval must be explicit, never assumed.
-        self.si_queue.append(d)
-        # SI verifier hook: replace with real SI callback. Default = HOLD, never auto-approve revenue actions.
-        await asyncio.sleep(0)
-        si_approved = os.getenv("PRA_SI_APPROVED", "false").lower() == "true" and d.decision_id == os.getenv("PRA_SI_DECISION_ID", "")
-        # Production rule: if SI has not explicitly approved THIS decision_id, block it.
-        return si_approved
-
-    async def decide(self, agent: str, action: str, payload: Dict[str, Any], risk: float = 0.2) -> AgentDecision:
-        d = AgentDecision(
-            decision_id=f"PRA-{int(time.time()*1000)}-{self._hash(payload)}",
-            agent=agent, action=action, country=str(payload.get("country", "")).upper(),
-            payload_hash=self._hash(payload),
-            data_quality_score=self.data_quality_check(payload),
-            drift_score=self.drift_check(payload, payload.get("_baseline", {})),
-            risk_score=risk,
-        )
-        d.laws_passed = self.laws_check(d, payload)
-        gate = self.reliability_gate(d)
-        # Trace every decision - LangSmith style trace, stored locally for full audit
-        trace = {"decision_id": d.decision_id, "agent": agent, "action": action, "country": d.country,
-                 "data_quality": d.data_quality_score, "drift": d.drift_score, "risk": risk,
-                 "laws_passed": d.laws_passed, "gate": gate, "ts": d.timestamp, "payload_hash": d.payload_hash}
-        self.traces.append(trace)
-        log.info(f"TRACE | {json.dumps(trace)}")
-        if not gate:
-            self.blocked += 1
-            log.warning(f"BLOCKED | {d.decision_id} | gate failed | dq={d.data_quality_score} drift={d.drift_score} laws={d.laws_passed}")
-            return d
-        d.si_verified = await self.si_verify(d)
-        d.approved_live = bool(d.si_verified and gate)
-        if d.approved_live:
-            self.executed += 1
-            log.info(f"EXECUTE-LIVE | {d.decision_id} | {agent} | {action} | {d.country}")
-        else:
-            self.blocked += 1
-            log.warning(f"HELD-SI | {d.decision_id} | awaiting explicit SI verification for this decision_id")
-        return d
-
-    def health(self) -> Dict[str, Any]:
-        # Adopted: autonomous operations + real-time insights for decision-making
-        return {"live": True, "mode": "LIVE_ONLY", "traces": len(self.traces),
-                "executed_live": self.executed, "blocked_or_held": self.blocked,
-                "si_queue": len(self.si_queue), "laws": TWO_LAWS, "stack": "LangChain+LangGraph+LangSmith+PydanticAI+GuardrailAI+seL4+HSM"}
-
-CONTROL = AgenticControl()
-
-# LangGraph stateful orchestration - every cycle runs through control, never around it
-async def agentic_cycle(payload: Dict[str, Any]):
-    """One fully-utilized live cycle: collect -> validate -> SI verify -> execute only if approved."""
-    d1 = await CONTROL.decide("collector", "collect_unclaimed_asset", payload, risk=0.2)
-    if not d1.approved_live: return {"status": "BLOCKED_OR_HELD", "decision": d1.model_dump() if HAS_STACK else d1.__dict__}
-    d2 = await CONTROL.decide("pricer", "make_rate", payload, risk=0.3)
-    if not d2.approved_live: return {"status": "BLOCKED_OR_HELD", "decision": d2.model_dump() if HAS_STACK else d2.__dict__}
-    d3 = await CONTROL.decide("marketplace", "list_for_sale_collect_only", payload, risk=0.4)
-    return {"status": "LIVE_EXECUTED" if d3.approved_live else "BLOCKED_OR_HELD",
-            "health": CONTROL.health(), "decisions": [d1.decision_id, d2.decision_id, d3.decision_id]}
-
-async def keep_alive_worker():
-    # Following the sun: 24/7/365, self-healing loop - if a cycle fails, log, trace, continue next cycle
-    while True:
-        try:
-            log.info(f"HEARTBEAT | {json.dumps(CONTROL.health())}")
-        except Exception as e:
-            log.error(f"SELF_HEAL | heartbeat error traced: {e}")
-        await asyncio.sleep(50)
-
-async def main():
-    log.info("BOOT | Pacific Rim Auctions Agentic Control LIVE | Observability = Control Layer")
-    asyncio.create_task(keep_alive_worker())
-    # Live utilization starts immediately - no demo payloads, real payloads only via agentic_cycle()
-    
+        logger.info("DEPLOY_FIL
