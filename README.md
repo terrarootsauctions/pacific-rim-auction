@@ -1,4 +1,13 @@
-import os
+services:
+    - type: web
+    name: pacific-rim-auction
+    runtime: python
+    plan: 1c-2g
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    autoDeployTrigger: commit
+    healthCheckPath: /import os
 import threading
 import requests
 
@@ -17039,26 +17048,4 @@ def onetrust_jurisdiction_check(country: str, category: str) -> bool:
     return True
 
 def sel4_verify(deal: Deal) -> bool:
-    payload = f"{deal.deal_id}|{deal.country}|{deal.category}|{deal.amount}|{deal.currency}"
-    expected = hashlib.sha256(payload.encode()).hexdigest()[:16]
-    return deal.provenance_hash == expected or deal.provenance_hash == ""
-
-# ---------- HSM - FULL INTEGRATION - KEY NEVER LEAVES HSM ----------
-# Env only - NEVER hardcode PIN, key, or slot in GitHub:
-# PRA_HSM_LIB, PRA_HSM_SLOT, PRA_HSM_PIN (Render Secret only), PRA_HSM_KEY_LABEL, PRA_HSM_TOKEN_LABEL
-try:
-    import pkcs11 as _pkcs11_lib
-    from pkcs11 import ObjectClass, Mechanism, Attribute
-    _HSM_AVAILABLE = True
-except Exception:
-    _pkcs11_lib = None
-    _HSM_AVAILABLE = False
-
-class HSMClient:
-    _instance = None
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._session = None
-            cls._instance._key = None
-    
+    payload = f"{deal.deal_id}|{deal.country}|{deal.category}|{dea
