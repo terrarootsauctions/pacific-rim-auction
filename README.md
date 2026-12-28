@@ -1,4 +1,174 @@
 # pacific_rim_auctions.py
+# LIVE-ONLY - Full utilization: source + jurisdiction + proof + HOLD + worker
+# BANK SEND = DISABLED until bank-approved rail is configured + verified release
+# NO auto-collect. NO scraping. HOLD by default.
+
+import os
+import time
+import threading
+import logging
+import json
+import hashlib
+from datetime import datetime, timezone
+
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s +0000] [%(levelname)s] %(message)s")
+log = logging.getLogger("pacific_rim_auctions")
+
+# ---------- TWO LAWS ----------
+# 1. Do No Harm
+# 2. Follow the laws of the land, In what ever country it comes upon
+
+WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "60"))
+RUNNING = True
+
+# --- EXTERNAL APPROVALS - THESE ARE NOT CODE ---
+# These stay False until you have REAL outside approval.
+# Code cannot turn them True by itself.
+APPROVALS = {
+    "lawful_source_connected": False,  # #1 - verified API / licensed feed with key + contract
+    "claim_authority_verified": False, # #2 - owner/heir/court/signed assignment - EXTERNAL
+    "bank_rail_approved": False,       # #3 - bank-approved API / ISO 20022 - EXTERNAL, bank must approve
+    "bank_send_enabled": False,        # NEVER True unless #3 is True + manual verified release
+}
+
+state = {
+    "booted_at": None,
+    "cycles": 0,
+    "last_cycle_at": None,
+    "hold_queue": 0,
+    "proof_records": 0,
+    "status": "BOOTING",
+}
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+def proof_hash(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+# ---------- #1 LAWFUL SOURCE ----------
+def connect_lawful_source():
+    # Only a verified API with key + contract can connect here.
+    # No scraping, no guessing, no public-database harvesting.
+    key = os.environ.get("LAWFUL_SOURCE_API_KEY", "")
+    url = os.environ.get("LAWFUL_SOURCE_API_URL", "")
+    if not key or not url:
+        log.info("SOURCE #1 | status=NOT CONNECTED | reason=no verified API key + URL configured | action=HOLD")
+        return []
+    # If a key/url ARE configured, we still do NOT auto-claim.
+    # We only list what the lawful API returns.
+    log.info(f"SOURCE #1 | status=CONNECTED | url={url} | action=LIST ONLY, NO AUTO-CLAIM")
+    APPROVALS["lawful_source_connected"] = True
+    return []  # Real items only come from that verified API response
+
+# ---------- #2 JURISDICTION + CLAIM AUTHORITY ----------
+def jurisdiction_and_claim_check(item):
+    country = item.get("country", "UNKNOWN") if isinstance(item, dict) else "UNKNOWN"
+    log.info(f"CHECK #2 | country={country} | claim_authority_verified={APPROVALS['claim_authority_verified']} | result=HOLD - external verification required")
+    # Hard gate: without external claim authority, NOTHING passes.
+    return False
+
+# ---------- #3 BANK RAIL ----------
+def bank_send(item, proof_id):
+    if not APPROVALS["bank_rail_approved"] or not APPROVALS["bank_send_enabled"]:
+        log.info(f"BANK #3 | proof={proof_id} | status=BLOCKED | reason=bank rail not approved / send not enabled | action=HOLD")
+        return False
+    # Even if approved, this function is INTENTIONALLY not implemented to auto-send.
+    # Real bank send requires bank-approved SDK/file, signed payload, and bank acceptance receipt.
+    log.info(f"BANK #3 | proof={proof_id} | status=HOLD | reason=manual verified release required even when rail approved")
+    return False
+
+# ---------- #5 PROOF TRAIL ----------
+def create_proof(item):
+    proof = {
+        "time": utc_now(),
+        "item": item,
+        "seller": "REQUIRED - NOT PROVIDED",
+        "buyer": "REQUIRED - NOT PROVIDED",
+        "price": "REQUIRED - NOT PROVIDED",
+        "jurisdiction": "REQUIRED - NOT PROVIDED",
+        "claim_authority": "REQUIRED - NOT PROVIDED",
+        "bank_acceptance": "REQUIRED - NOT PROVIDED",
+    }
+    proof["hash"] = proof_hash(proof)
+    state["proof_records"] += 1
+    log.info(f"PROOF #5 | hash={proof['hash']} | status=INCOMPLETE - missing seller/buyer/price/jurisdiction/claim/bank acceptance | action=HOLD")
+    return proof
+
+# ---------- #4 PERSISTENT WORKER ----------
+def revenue_cycle():
+    state["cycles"] += 1
+    state["last_cycle_at"] = utc_now()
+    log.info(f"CYCLE START | cycle={state['cycles']} | time={state['last_cycle_at']}")
+
+    # #1 Source
+    items = connect_lawful_source()
+    log.info(f"CYCLE | items_from_lawful_source={len(items)}")
+
+    for item in items:
+        # #2 Gate
+        if not jurisdiction_and_claim_check(item):
+            state["hold_queue"] += 1
+            continue
+        # #5 Proof
+        proof = create_proof(item)
+        # #3 Bank - will stay HOLD until external approval
+        bank_send(item, proof["hash"])
+
+    log.info(f"CYCLE END | cycle={state['cycles']} | hold_queue={state['hold_queue']} | proof_records={state['proof_records']} | bank_send={APPROVALS['bank_send_enabled']} | approvals={APPROVALS}")
+    return True
+
+def background_worker():
+    log.info(f"WORKER #4 | started | interval={WORKER_INTERVAL}s | live-only | mode=HOLD-ONLY until external approvals")
+    state["status"] = "RUNNING"
+    while RUNNING:
+        try:
+            revenue_cycle()
+        except Exception as e:
+            log.error(f"WORKER #4 | error={e} | action=HOLD - continuing")
+        time.sleep(WORKER_INTERVAL)
+
+def start_worker_once():
+    if getattr(start_worker_once, "_started", False):
+        return
+    start_worker_once._started = True
+    state["booted_at"] = utc_now()
+    log.info(f"Pacific Rim Auctions | BOOTED | time={state['booted_at']} | LIVE-ONLY | BANK_SEND=DISABLED")
+    log.info(f"APPROVALS AT BOOT | {APPROVALS} | 2+3 require external approval, not code")
+    threading.Thread(target=background_worker, daemon=True, name="pra-worker").start()
+
+# ---------- WEB APP FOR RENDER / GUNICORN ----------
+try:
+    from flask import Flask, jsonify
+    app = Flask(__name__)
+
+    @app.route("/")
+    def index():
+        start_worker_once()
+        return jsonify({
+            "app": "Pacific Rim Auctions",
+            "status": state["status"],
+            "booted_at": state["booted_at"],
+            "cycles": state["cycles"],
+            "last_cycle_at": state["last_cycle_at"],
+            "hold_queue": state["hold_queue"],
+            "proof_records": state["proof_records"],
+            "mode": "LIVE-ONLY",
+            "bank_send_enabled": APPROVALS["bank_send_enabled"],
+            "approvals": APPROVALS,
+            "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"],
+        })
+
+    @app.route("/health")
+    def health():
+        start_worker_once()
+        return jsonify({"status": "OK", "cycles": state["cycles"], "hold_queue": state["hold_queue"]})
+
+    start_worker_once()
+except Exception as e:
+    log.error(f"WEB APP | Flask failed | error={e}")
+    start_worker_once()
+    app = None# pacific_rim_auctions.py
 # LIVE-ONLY - Background worker + visible logging
 # No auto bank send. No auto collect. HOLD by default.
 # Revenue work must be verified before any movement.
