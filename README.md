@@ -1,4 +1,14 @@
-# pacific_rim_auctions.py
+name: Keep Render Alive
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render /health every 10 min
+        run: curl -fsS https://YOUR-SERVICE-NAME.onrender.com/health || true# pacific_rim_auctions.py
 # LIVE-ONLY - Keep-alive + Worker + Source + Jurisdiction + Proof + Bank Gate
 # Keep-alive = external ping every 10 min to /health, so free never hits 15 min idle.
 # Self-ping uses RENDER_EXTERNAL_URL when present.
