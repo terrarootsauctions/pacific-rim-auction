@@ -1,4 +1,13 @@
-import os
+services:
+    - type: web
+    name: pacific-rim-auction
+    runtime: python
+    plan: 1c-2g
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    autoDeployTrigger: commit
+    healthCheckPath: /import os
 import threading
 import time
 import urllib.request
@@ -17023,21 +17032,4 @@ class HSMClient:
             self._key = keys[0]
             return True
         except Exception as e:
-            log.error(f"HSM connect failed: {e}")
-            self._session = None
-            self._key = None
-            return False
-    def sign(self, payload: str) -> str:
-        if self._connect():
-            try:
-                data = payload.encode()
-                try:
-                    sig = self._key.sign(data, mechanism=Mechanism.ECDSA_SHA256)
-                except Exception:
-                    sig = self._key.sign(data, mechanism=Mechanism.SHA256_RSA_PKCS_PSS)
-                return sig.hex() if isinstance(sig, bytes) else str(sig)
-            except Exception as e:
-                log.error(f"HSM sign failed: {e}")
-                raise RuntimeError("HSM_SIGN_FAILED_FAIL_CLOSED") from e
-        raise RuntimeError("HSM_NOT_CONFIGURED - set PRA_HSM_LIB / PRA_HSM_PIN / PRA_HSM_KEY_LABEL - refusing to sign in software")
-    def verify(self, payload: str, 
+        
