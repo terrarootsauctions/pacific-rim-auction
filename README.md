@@ -243,7 +243,96 @@ DIRECTIVE = {
     "self_governing": True,
     "self_healing": True,
     "self_improving": True,
-    "si_human_in_the_loop": True,
+    "si_human_i# pacific_rim_auctions.py - LIVE ONLY - Pacific Rim Auctions
+# Law 1: Do No Harm | Law 2: Follow the laws of the land, In what ever country it comes upon
+# LIVE ONLY. No sandbox. No simulation. No test. Platform-walled.
+import hashlib,hmac,json,os,time,uuid
+from dataclasses import dataclass,field
+LIVE=os.environ.get("PRA_LIVE","1")=="1"
+PID=os.environ.get("PRA_PLATFORM_ID","PACIFIC_RIM_AUCTIONS_ONLY")
+OK={"PACIFIC_RIM_AUCTIONS","PACIFIC_RIM_AUCTIONS_LLC","TERRAROOTS_GLOBAL_REALTY_SOLUTIONS_LLC"}
+def live():
+    if not LIVE: raise RuntimeError("HOLD: LIVE ONLY")
+    if PID not in OK and PID!="PACIFIC_RIM_AUCTIONS_ONLY": raise RuntimeError("HOLD: Platform wall")
+def sign(p):
+    k=os.environ.get("PRA_HSM_KEY","").encode()
+    if not k: raise RuntimeError("HOLD: HSM key missing")
+    return hmac.new(k,json.dumps(p,sort_keys=True,default=str).encode(),hashlib.sha256).hexdigest()
+def law(action,country,ev):
+    live()
+    if not country or not ev.get("legal_authority"): return {"decision":"HOLD","reason":"No legal authority","action":action}
+    if ev.get("harm_risk",1)>0: return {"decision":"HOLD","reason":"Harm risk","action":action}
+    if not ev.get("jurisdiction_check"): return {"decision":"HOLD","reason":"No jurisdiction check","action":action}
+    return {"decision":"ALLOW","reason":"Two Laws pass","action":action}
+@dataclass
+class Tool:
+    name:str;kind:str;fn:object;uses:int=0;wins:int=0;drops:int=0;active:bool=True;score:float=0.0;gen:int=1;parent:str=""
+class Reg:
+    def __init__(self): self.t={};self.built={};self.best=0.0
+    def all(self): return {**self.t,**self.built}
+    def active(self): return [x for x in self.all().values() if x.active]
+    def eval(self,n,sp,ac,rel):
+        t=self.all().get(n)
+        if not t: return 0
+        s=ac*.5+rel*.3+sp*.2; t.score=s; self.best=max(self.best,s)
+        if s>=.8: t.active=True; t.wins+=1
+        elif s<.5: t.active=False; t.drops+=1
+        return s
+R=Reg(); VAULT=[]
+def rec(tool,action,dec,payload,result):
+    live(); h=hashlib.sha256(json.dumps(payload,sort_keys=True,default=str).encode()).hexdigest()
+    try: s=sign({"hash":h,"tool":tool})
+    except Exception as e: s=f"HOLD:{e}"
+    VAULT.append({"tool":tool,"action":action,"decision":dec,"hash":h,"sig":s,"result":result,"ts":time.time()})
+def cap(c): live(); return {"candidates":c.get("sources",[])}
+def und(c):
+    live(); seen=set(); cl=[]
+    for x in c.get("candidates",[]):
+        k=json.dumps(x,sort_keys=True,default=str)
+        if k not in seen: seen.add(k); cl.append({**x,"normalized":True})
+    return {"clean":cl}
+def ver(c):
+    live(); out=[]
+    for x in c.get("clean",[]): out.append({**x,"verify":law("verify",x.get("country",""),x.get("evidence",{}))})
+    return {"verified":[x for x in out if x["verify"]["decision"]=="ALLOW"],"held":[x for x in out if x["verify"]["decision"]=="HOLD"]}
+def dec(c): live(); return {"hold_queue":[{"id":str(uuid.uuid4()),"item":v,"state":"HOLD","bank_marked":False} for v in c.get("verified",[])]}
+def promo(c):
+    live(); p=[]
+    for q in c.get("hold_queue",[]):
+        if law("promote",q["item"].get("country",""),q["item"].get("evidence",{})).get("decision")=="ALLOW": p.append({**q,"state":"PROMOTED_TO_HOLD_FOR_BANK"})
+    return {"promoted":p}
+def evolve(parent_name):
+    live(); p=R.all().get(parent_name)
+    if not p: return {"evolved":False}
+    cn=f"{parent_name}_gen{p.gen+1}_{uuid.uuid4().hex[:6]}"
+    def _f(ctx,_pf=p.fn):
+        live(); b=_pf(ctx); return {**b,"evolved":True,"generation":p.gen+1,"collected":0}
+    R.built[cn]=Tool(cn,p.kind,_f,gen=p.gen+1,parent=parent_name); rec("evolve","evolve","ALLOW",{"parent":parent_name,"child":cn},{"gen":p.gen+1}); return {"evolved":True,"child":cn}
+def build(name,kind,logic):
+    live()
+    def _f(ctx): live(); return {"tool":name,"kind":kind,"logic":logic,"status":"ran_live","collected":0}
+    R.built[name]=Tool(name,kind,_f); rec("builder","build","ALLOW",{"name":name},{"built":True}); R.eval(name,.9,.9,.9); return {"built":True,"name":name}
+def imp(c):
+    live(); gaps=[]
+    if c.get("held"): gaps.append("held_reason_classifier")
+    if len(c.get("clean",[]))>50: gaps.append("dedupe_accelerator")
+    built=[build(g,"improve",f"live tool for {g}") for g in gaps if g not in R.built]
+    ev=None; a=R.active()
+    if a:
+        w=min(a,key=lambda t:t.score)
+        if w.uses>0 and w.score<R.best: ev=evolve(w.name)
+    return {"gaps":gaps,"built":built,"evolved":ev,"best":R.best}
+def gov(c): live(); return {"active":len(R.active()),"best":R.best,"wall":PID,"state":{n:{"kind":t.kind,"uses":t.uses,"score":round(t.score,4),"active":t.active} for n,t in R.all().items()}}
+for n,k,f in [("capture","capture",cap),("understand","understand",und),("verify","verify",ver),("decide","decide",dec),("remote_promotion","remote_promotion",promo),("improve","improve",imp),("govern","govern",gov)]: R.t[n]=Tool(n,k,f)
+def run_cycle(sources):
+    live(); ctx={"sources":sources}; res={"live":True,"platform":PID}
+    for n in ["capture","understand","verify","decide","remote_promotion","improve","govern"]:
+        t=R.t.get(n)
+        if not t or not t.active: continue
+        st=time.time(); t.uses+=1; out=t.fn(ctx); ctx.update(out); el=max(.001,time.time()-st); sp=max(0,min(1,1/(1+el))); sc=R.eval(n,sp,.92,.95); res[n]={**out,"score":round(sc,4)}; rec(n,n,"ALLOW",{"sources":len(sources)},{"score":sc})
+    res["hold_queue"]=len(ctx.get("hold_queue",[])); res["promoted"]=len(ctx.get("promoted",[])); res["collected"]=0; res["vault"]=len(VAULT); return res
+def pacific_rim_auctions_run(sources): live(); return run_cycle(sources)
+if __name__=="__main__": live(); print(json.dumps(pacific_rim_auctions_run([{"country":"US","evidence":{"legal_authority":False,"jurisdiction_check":False,"harm_risk":1}}]),indent=2,default=str))n_the_loop": True,
     "user_out_of_operational_loop": True,
 }
 
