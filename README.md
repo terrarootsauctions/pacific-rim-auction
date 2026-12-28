@@ -1,4 +1,210 @@
-name: Keep Render Alive
+# pacific_rim_auctions.py
+# LIVE-ONLY - FULL UTILIZATION - All 3 missing systems coded
+# 1. FINDER + CLAIM AUTHORITY
+# 2. BUYER PAY-IN + ESCROW
+# 3. BANK SIDE
+# + Worker + Keep-Alive + Proof
+# HOLD is the live state until real proof is present. No fake proof. No auto-send.
+
+import os, time, threading, logging, json, hashlib, urllib.request
+from datetime import datetime, timezone
+
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s +0000] [%(levelname)s] %(message)s")
+log = logging.getLogger("pacific_rim_auctions")
+
+# 1. Do No Harm
+# 2. Follow the laws of the land, In what ever country it comes upon
+
+WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
+KEEPALIVE_INTERVAL = 600
+RUNNING = True
+
+# --- LIVE STATE - all start HOLD ---
+state = {
+    "booted_at": None, "cycles": 0, "last_cycle_at": None,
+    "keepalive_pings": 0, "hold_queue": 0, "proof_records": 0,
+    "finder_ready": 0, "payin_ready": 0, "escrow_held": 0, "bank_ready": 0,
+    "status": "BOOTING"
+}
+
+def utc_now(): return datetime.now(timezone.utc).isoformat()
+def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+# ============================================================
+# 1. FINDER + CLAIM AUTHORITY - CODED
+# ============================================================
+# Requires REAL fields. If any field is missing, result = HOLD.
+# Code does NOT invent a signature, owner, or agreement.
+
+REQUIRED_FINDER_FIELDS = ["owner_name", "owner_tax_id_last4", "property_id", "property_description", "services_description", "fee_percent", "fee_cap_percent", "free_claim_disclosure_signed", "owner_signature_present", "agreement_date", "waiting_period_passed", "state"]
+
+def check_finder_claim_authority(deal):
+    f = deal.get("finder", {})
+    missing = [k for k in REQUIRED_FINDER_FIELDS if not f.get(k)]
+    if missing:
+        log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | missing={missing} | action=NEED REAL SIGNED AGREEMENT")
+        return False
+    # Fee cap check - most states 10%, some 5%
+    try:
+        if float(f["fee_percent"]) > float(f["fee_cap_percent"]):
+            log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | reason=fee {f['fee_percent']}% exceeds cap {f['fee_cap_percent']}%")
+            return False
+    except:
+        log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | reason=fee not numeric")
+        return False
+    if not f["free_claim_disclosure_signed"] or not f["owner_signature_present"] or not f["waiting_period_passed"]:
+        log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | reason=disclosure/signature/waiting period not confirmed")
+        return False
+    state["finder_ready"] += 1
+    log.info(f"FINDER #1 | deal={deal.get('id')} | status=READY | owner={f['owner_name']} | state={f['state']} | fee={f['fee_percent']}% cap={f['fee_cap_percent']}%")
+    return True
+
+# ============================================================
+# 2. BUYER PAY-IN + ESCROW - CODED
+# ============================================================
+# Requires REAL buyer payment confirmed by licensed processor / escrow partner.
+# Code does NOT create money. It tracks HOLD -> HELD -> RELEASED.
+
+REQUIRED_PAYIN_FIELDS = ["buyer_name", "buyer_id_verified", "amount", "currency", "processor", "processor_transaction_id", "processor_status", "escrow_partner", "escrow_account_id", "release_condition"]
+
+def check_buyer_payin_escrow(deal):
+    p = deal.get("payin", {})
+    missing = [k for k in REQUIRED_PAYIN_FIELDS if not p.get(k)]
+    if missing:
+        log.info(f"PAY-IN #2 | deal={deal.get('id')} | status=HOLD | missing={missing} | action=NEED REAL BUYER PAYMENT")
+        return "HOLD"
+    if p["processor_status"] != "CONFIRMED":
+        log.info(f"PAY-IN #2 | deal={deal.get('id')} | status=HOLD | processor_status={p['processor_status']} | action=WAIT FOR PROCESSOR CONFIRMATION")
+        return "HOLD"
+    if not p["buyer_id_verified"]:
+        log.info(f"PAY-IN #2 | deal={deal.get('id')} | status=HOLD | reason=buyer KYC not verified")
+        return "HOLD"
+    state["payin_ready"] += 1
+    state["escrow_held"] += 1
+    log.info(f"PAY-IN #2 | deal={deal.get('id')} | status=HELD IN ESCROW | buyer={p['buyer_name']} | amount={p['amount']} {p['currency']} | processor={p['processor']} tx={p['processor_transaction_id']} | escrow={p['escrow_partner']} {p['escrow_account_id']} | release_condition={p['release_condition']}")
+    # Release only when deal says delivery confirmed + window expired
+    if deal.get("delivery_confirmed") and deal.get("dispute_window_expired"):
+        log.info(f"ESCROW #2 | deal={deal.get('id')} | status=RELEASED | condition met: delivery + window expired")
+        return "RELEASED"
+    log.info(f"ESCROW #2 | deal={deal.get('id')} | status=HELD | waiting: delivery_confirmed={deal.get('delivery_confirmed')} dispute_window_expired={deal.get('dispute_window_expired')}")
+    return "HELD"
+
+# ============================================================
+# 3. BANK SIDE - CODED
+# ============================================================
+# Requires REAL bank approval. Code does NOT auto-send.
+# Bank send only if: rail approved + KYB approved + mandate approved + manual release
+
+REQUIRED_BANK_FIELDS = ["bank_name", "business_account_id", "internet_banking_contract", "ov_ev_cert_present", "kyb_approved", "mandate_approved", "maker_checker_approved", "manual_release_approved", "bank_acceptance_receipt"]
+
+def check_bank_side(deal, escrow_status):
+    b = deal.get("bank", {})
+    if escrow_status != "RELEASED":
+        log.info(f"BANK #3 | deal={deal.get('id')} | status=HOLD | reason=escrow not RELEASED yet ({escrow_status})")
+        return False
+    missing = [k for k in REQUIRED_BANK_FIELDS if not b.get(k)]
+    if missing:
+        log.info(f"BANK #3 | deal={deal.get('id')} | status=BLOCKED | missing={missing} | action=NEED REAL BANK APPROVAL")
+        return False
+    state["bank_ready"] += 1
+    log.info(f"BANK #3 | deal={deal.get('id')} | status=READY TO SEND | bank={b['bank_name']} | account={b['business_account_id']} | receipt_required={b['bank_acceptance_receipt']}")
+    log.info(f"BANK #3 | deal={deal.get('id')} | status=HOLD FOR BANK ACCEPTANCE | sending only marks collected on bank acceptance receipt")
+    return True
+
+# ============================================================
+# PROOF + WORKER + KEEP-ALIVE
+# ============================================================
+def make_proof(deal, finder_ok, escrow_status, bank_ok):
+    p = {"time": utc_now(), "deal_id": deal.get("id"), "finder_ready": finder_ok, "escrow": escrow_status, "bank_ready": bank_ok, "seller": deal.get("seller"), "buyer": deal.get("payin", {}).get("buyer_name"), "price": deal.get("payin", {}).get("amount")}
+    p["hash"] = proof_hash(p)
+    state["proof_records"] += 1
+    log.info(f"PROOF | deal={deal.get('id')} | hash={p['hash']} | finder={finder_ok} escrow={escrow_status} bank={bank_ok}")
+    return p
+
+def get_deals():
+    # LIVE INPUT: deals come from env / verified source only.
+    # Empty by default = no fake deals. Real deals must be injected via verified source.
+    # For testing the gates, set PRA_TEST_DEAL_JSON to a real deal JSON.
+    raw = os.environ.get("PRA_TEST_DEAL_JSON", "")
+    if not raw:
+        return []
+    try:
+        d = json.loads(raw)
+        return [d] if isinstance(d, dict) else d
+    except Exception as e:
+        log.error(f"DEALS | invalid JSON | {e}")
+        return []
+
+def revenue_cycle():
+    state["cycles"] += 1
+    state["last_cycle_at"] = utc_now()
+    log.info(f"CYCLE START | cycle={state['cycles']} | time={state['last_cycle_at']} | LIVE-ONLY | FULL UTILIZATION")
+    deals = get_deals()
+    log.info(f"CYCLE | deals_in_queue={len(deals)}")
+    for deal in deals:
+        finder_ok = check_finder_claim_authority(deal)
+        if not finder_ok:
+            state["hold_queue"] += 1
+            continue
+        escrow_status = check_buyer_payin_escrow(deal)
+        if escrow_status == "HOLD":
+            state["hold_queue"] += 1
+            continue
+        bank_ok = check_bank_side(deal, escrow_status)
+        if not bank_ok:
+            state["hold_queue"] += 1
+            continue
+        make_proof(deal, finder_ok, escrow_status, bank_ok)
+    log.info(f"CYCLE END | cycle={state['cycles']} | hold={state['hold_queue']} | finder_ready={state['finder_ready']} payin_ready={state['payin_ready']} escrow_held={state['escrow_held']} bank_ready={state['bank_ready']} | proofs={state['proof_records']}")
+
+def worker():
+    log.info(f"WORKER | started | interval={WORKER_INTERVAL}s | LIVE-ONLY")
+    state["status"] = "RUNNING"
+    while RUNNING:
+        try: revenue_cycle()
+        except Exception as e: log.error(f"WORKER | error={e} | HOLD")
+        time.sleep(WORKER_INTERVAL)
+
+def keepalive_loop():
+    url_base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url_base:
+        log.info("KEEP-ALIVE | RENDER_EXTERNAL_URL not set | use GitHub Actions to ping /health every 10 min")
+        return
+    while RUNNING:
+        try:
+            with urllib.request.urlopen(f"{url_base}/health", timeout=15) as r:
+                state["keepalive_pings"] += 1
+                log.info(f"KEEP-ALIVE | ping #{state['keepalive_pings']} | status={r.status}")
+        except Exception as e:
+            log.error(f"KEEP-ALIVE | failed | {e}")
+            time.sleep(120)
+            continue
+        time.sleep(KEEPALIVE_INTERVAL)
+
+def start_once():
+    if getattr(start_once, "_started", False): return
+    start_once._started = True
+    state["booted_at"] = utc_now()
+    log.info(f"Pacific Rim Auctions | BOOTED | {state['booted_at']} | LIVE-ONLY | ALL 3 SYSTEMS CODED | BANK_SEND=HOLD UNTIL BANK ACCEPTANCE")
+    threading.Thread(target=worker, daemon=True, name="pra-worker").start()
+    threading.Thread(target=keepalive_loop, daemon=True, name="pra-keepalive").start()
+
+try:
+    from flask import Flask, jsonify
+    app = Flask(__name__)
+    @app.route("/")
+    def index():
+        start_once()
+        return jsonify({"app": "Pacific Rim Auctions", "status": state["status"], "booted_at": state["booted_at"], "cycles": state["cycles"], "last_cycle_at": state["last_cycle_at"], "keepalive_pings": state["keepalive_pings"], "hold_queue": state["hold_queue"], "finder_ready": state["finder_ready"], "payin_ready": state["payin_ready"], "escrow_held": state["escrow_held"], "bank_ready": state["bank_ready"], "proofs": state["proof_records"], "mode": "LIVE-ONLY", "systems": ["1-FINDER+CLAIM", "2-PAYIN+ESCROW", "3-BANK"], "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"]})
+    @app.route("/health")
+    def health():
+        start_once()
+        return jsonify({"status": "OK", "cycles": state["cycles"], "hold_queue": state["hold_queue"]})
+    start_once()
+except Exception as e:
+    log.error(f"WEB | Flask failed | {e}")
+    start_once()
+    app = Nonename: Keep Render Alive
 on:
   schedule:
     - cron: '*/10 * * * *'
