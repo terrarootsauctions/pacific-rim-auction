@@ -1,4 +1,28 @@
-services:
+import os
+import threading
+import time
+import urllib.request
+
+def _keep_alive_loop():
+    url = os.environ.get("RENDER_EXTERNAL_URL")
+    if not url:
+        return
+    # Keep trailing slash off so we don't double it
+    url = url.rstrip("/") + "/"
+    while True:
+        try:
+            # 10 minutes = 600 seconds, under Render's 15-minute idle limit
+            time.sleep(600)
+            req = urllib.request.Request(url, method="GET")
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                print(f"[keep-alive] pinged {url} -> {resp.status}", flush=True)
+        except Exception as e:
+            print(f"[keep-alive] ping failed: {e}", flush=True)
+
+# Start it once when the app boots, in the background
+# Do not block the app from starting
+_keep_alive_thread = threading.Thread(target=_keep_alive_loop, daemon=True)
+_keep_alive_thread.start()services:
     - type: web
     name: pacific-rim-auction
     env: python
@@ -17016,9 +17040,4 @@ class HSMClient:
                 log.error(f"HSM sign failed: {e}")
                 raise RuntimeError("HSM_SIGN_FAILED_FAIL_CLOSED") from e
         raise RuntimeError("HSM_NOT_CONFIGURED - set PRA_HSM_LIB / PRA_HSM_PIN / PRA_HSM_KEY_LABEL - refusing to sign in software")
-    def verify(self, payload: str, signature_hex: str) -> bool:
-        if not self._connect():
-            return False
-        try:
-            label = os.environ.get("PRA_HSM_KEY_LABEL", "PRA-COLLECT-SIGN-01")
-            pubs =
+    def verify(self, payload: str, 
