@@ -1,4 +1,38 @@
-services:
+import os
+import requests
+
+RENDER_API_KEY = os.environ["RENDER_API_KEY"]
+SERVICE_ID = os.environ["RENDER_SERVICE_ID"]  # starts with srv- , from Render dashboard URL
+
+resp = requests.patch(
+    f"https://api.render.com/v1/services/{SERVICE_ID}",
+    headers={
+        "Authorization": f"Bearer {RENDER_API_KEY}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    },
+    json={"plan": "1c-2g"},
+    timeout=30,
+)
+print(resp.status_code)
+print(resp.text)
+resp.raise_for_status()
+
+# Apply it with a deploy, because Render says plan changes don't deploy automatically via API
+deploy = requests.post(
+    f"https://api.render.com/v1/services/{SERVICE_ID}/deploys",
+    headers={
+        "Authorization": f"Bearer {RENDER_API_KEY}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    },
+    json={"clearCache": "clear"},
+    timeout=30,
+)
+print(deploy.status_code)
+print(deploy.text)
+deploy.raise_for_status()
+print("UPGRADED TO 1c-2g / STANDARD - NO SPIN DOWN")services:
     - type: web
     name: pacific-rim-auction
     runtime: python
@@ -17026,10 +17060,4 @@ class HSMClient:
             if token is None:
                 return False
             self._session = token.open(user_pin=pin, rw=True)
-            keys = list(self._session.get_objects({Attribute.CLASS: ObjectClass.PRIVATE_KEY, Attribute.LABEL: key_label}))
-            if not keys:
-                return False
-            self._key = keys[0]
-            return True
-        except Exception as e:
-        
+            keys = list(
