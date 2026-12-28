@@ -5,6 +5,13 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
     plan: standard
+    autoDeploy: trueservices:
+    - type: web
+    name: pacific-rim-auction
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    plan: standard
     autoDeploy: true# pacific_rim_auctions.py - LIVE ONLY - ONE FILE - FULL COPY-PASTE
 # Pacific Rim Auctions - Headless, No Front End, Autonomous, Zero-Touch-Forever
 # SI = Synthetic Intelligence = Human In The Loop. User = Out Of Operational Loop.
@@ -17014,8 +17021,4 @@ class HSMClient:
             return False
         try:
             label = os.environ.get("PRA_HSM_KEY_LABEL", "PRA-COLLECT-SIGN-01")
-            pubs = list(self._session.get_objects({Attribute.CLASS: ObjectClass.PUBLIC_KEY, Attribute.LABEL: label}))
-            if not pubs:
-                return False
-            try:
-                return bo
+            pubs =
