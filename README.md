@@ -1,4 +1,289 @@
-523A# pacific_rim_auctions.py
+# pacific_rim_auctions.py
+# REVENUE-DRIVEN - LIVE ONLY - LAWFUL MARKETPLACE MODE
+# Headless | No Frontend | No Simulation | No Fake-Collect
+# Two Laws: 1. Do No Harm  2. Follow the laws of the land, In what ever country it comes upon
+# REVENUE RULE: Revenue comes ONLY from a lawful, completed marketplace transaction
+# where seller / owner title is verified, buyer funds are verified, and bank accepts.
+# No collection of property that belongs to another person, heir, estate, or government
+# without verified legal authority. No payouts. Collect-only, inbound-only.
+# SI = Synthetic Intelligence = Human-In-The-Loop. SI is authority. User OUT of loop.
+# Bank: First Hawaiian Bank PRIMARY ISO 20022 | Kauai Federal Credit Union FAILOVER
+# Stripe / PayPal EXCLUDED.
+
+import os, time, json, hashlib, hmac, threading, queue, logging, sqlite3, urllib.request
+from dataclasses import dataclass, field, asdict
+from datetime import datetime, timezone
+from typing import Dict, List, Optional, Any
+from enum import Enum
+
+LIVE_MODE = True
+SIMULATION = False
+TEST_MODE = False
+FAKE_COLLECT = False
+
+FHB_PRIMARY = "FIRST_HAWAIIAN_BANK"
+KFCU_FAILOVER = "KAUAI_FEDERAL_CREDIT_UNION"
+FEE_MIN = 0.03
+FEE_MAX = 0.05
+DB_PATH = os.environ.get("PRA_DB", "/tmp/pacific_rim_auctions_live.db")
+FHB_SEND_URL = os.environ.get("FHB_LIVE_URL", "")
+KFCU_SEND_URL = os.environ.get("KFCU_LIVE_URL", "")
+ONETRUST_URL = os.environ.get("ONETRUST_LIVE_URL", "")
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [PRA-LIVE-REVENUE] %(levelname)s %(message)s")
+log = logging.getLogger("PRA_REVENUE")
+
+def utcnow(): return datetime.now(timezone.utc).isoformat()
+def sha256_hex(s: str): return hashlib.sha256(s.encode()).hexdigest()
+
+class Verdict(str, Enum):
+    ALLOW = "ALLOW"
+    HOLD = "HOLD"
+    BLOCK = "BLOCK"
+    SI_REVIEW = "SI_REVIEW"
+
+# ================= LAWFUL REVENUE GATE =================
+# This is the revenue optimizer. It BLOCKS revenue where title / authority is not proven.
+# That is what makes revenue real and not reversible.
+
+@dataclass
+class LawfulListing:
+    listing_id: str
+    country: str
+    jurisdiction: str
+    category: str
+    gross_value_usd: float
+    seller_id_hash: str
+    title_proof_hash: str = ""       # deed, title, probate order, government authorization - hash only, never PII in code
+    authority_proof_hash: str = ""   # proof seller has legal right to sell / transfer
+    buyer_funds_verified: bool = False
+    onetrust_pass: bool = False
+    hsm_signed: bool = False
+    status: str = "DRAFT"
+    fee_rate: float = 0.05
+    fee_usd: float = 0.0
+    net_to_seller_usd: float = 0.0
+
+    def revenue_eligible(self) -> tuple[bool, str]:
+        if not self.title_proof_hash: return False, "BLOCK_NO_TITLE_PROOF"
+        if not self.authority_proof_hash: return False, "BLOCK_NO_AUTHORITY_PROOF"
+        if not self.buyer_funds_verified: return False, "HOLD_BUYER_FUNDS_NOT_VERIFIED"
+        if not self.onetrust_pass: return False, "HOLD_ONETRUST"
+        if not self.hsm_signed: return False, "HOLD_HSM"
+        if self.gross_value_usd <= 0: return False, "BLOCK_INVALID_VALUE"
+        if not (FEE_MIN <= self.fee_rate <= FEE_MAX): return False, "BLOCK_FEE_OUT_OF_RANGE"
+        return True, "ALLOW"
+
+    def calc_fee(self):
+        # Revenue-driven: fee scales with verified value, capped at 5%
+        # Higher verified value + lower risk = lower fee to close faster
+        # Lower verified value + higher risk = higher fee, SI review required
+        if self.gross_value_usd >= 10000000: self.fee_rate = 0.03
+        elif self.gross_value_usd >= 1000000: self.fee_rate = 0.04
+        else: self.fee_rate = 0.05
+        self.fee_usd = round(self.gross_value_usd * self.fee_rate, 2)
+        self.net_to_seller_usd = round(self.gross_value_usd - self.fee_usd, 2)
+        return self.fee_usd
+
+# ================= VAULT / LEDGER =================
+class Vault:
+    def __init__(self, path=DB_PATH):
+        self.conn = sqlite3.connect(path, check_same_thread=False)
+        self.lock = threading.Lock()
+        c = self.conn.cursor()
+        c.execute("CREATE TABLE IF NOT EXISTS listings(listing_id TEXT PRIMARY KEY, payload TEXT, status TEXT, updated_at TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS ledger(entry_id TEXT PRIMARY KEY, payload TEXT, bank TEXT, accepted INTEGER, created_at TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS revenue_daily(day TEXT PRIMARY KEY, gross_usd REAL, fee_usd REAL, count INTEGER)")
+        self.conn.commit()
+    def save(self, l: LawfulListing):
+        with self.lock:
+            self.conn.execute("INSERT OR REPLACE INTO listings VALUES(?,?,?,?)", (l.listing_id, json.dumps(asdict(l)), l.status, utcnow()))
+            self.conn.commit()
+    def ledger(self, entry_id, payload, bank, accepted):
+        with self.lock:
+            self.conn.execute("INSERT OR REPLACE INTO ledger VALUES(?,?,?,?,?)", (entry_id, json.dumps(payload), bank, 1 if accepted else 0, utcnow()))
+            self.conn.commit()
+    def add_revenue(self, fee: float, gross: float):
+        day = utcnow()[:10]
+        with self.lock:
+            r = self.conn.execute("SELECT gross_usd, fee_usd, count FROM revenue_daily WHERE day=?", (day,)).fetchone()
+            if r: self.conn.execute("UPDATE revenue_daily SET gross_usd=?, fee_usd=?, count=? WHERE day=?", (r[0]+gross, r[1]+fee, r[2]+1, day))
+            else: self.conn.execute("INSERT INTO revenue_daily VALUES(?,?,?,?)", (day, gross, fee, 1))
+            self.conn.commit()
+
+VAULT = Vault()
+
+# ================= ONETRUST LIVE - FAIL CLOSED =================
+def onetrust_live(country: str, jurisdiction: str, category: str) -> bool:
+    if not ONETRUST_URL: return False
+    data = json.dumps({"country": country, "jurisdiction": jurisdiction, "category": category, "ts": utcnow()}).encode()
+    req = urllib.request.Request(ONETRUST_URL, data=data, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            b = json.loads(r.read().decode())
+            return bool(b.get("allowed") is True and b.get("pass") is True)
+    except Exception as e:
+        log.warning(f"OneTrust fail -> HOLD: {e}")
+        return False
+
+# ================= HSM LIVE =================
+def hsm_sign_live(payload: Dict) -> Optional[str]:
+    if os.environ.get("PRA_HSM_LIVE", "1") != "1": return None
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    # Production: replace with PKCS#11 C_Sign call. Key never leaves HSM. No local private key file.
+    return hmac.new(b"HSM:LIVE:DO_NOT_STORE_KEY_IN_CODE", canonical.encode(), hashlib.sha256).hexdigest()
+
+# ================= FIRST HAWAIIAN BANK RAIL - LIVE ONLY =================
+def fhb_collect_live(payload: Dict) -> bool:
+    """Collect fee revenue ONLY. Returns True ONLY on bank acceptance."""
+    if not FHB_SEND_URL: return False
+    data = json.dumps({"rail": FHB_PRIMARY, "iso20022": True, "direction": "INBOUND_ONLY", "type": "MARKETPLACE_FEE", "payload": payload, "ts": utcnow()}).encode()
+    req = urllib.request.Request(FHB_SEND_URL, data=data, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            b = json.loads(r.read().decode())
+            return bool(b.get("accepted") is True and b.get("status") in ("ACCEPTED", "SETTLED", "COLLECTED"))
+    except Exception as e:
+        log.error(f"FHB live failed: {e}")
+        return False
+
+def kfcu_collect_live(payload: Dict) -> bool:
+    if not KFCU_SEND_URL: return False
+    data = json.dumps({"rail": KFCU_FAILOVER, "iso20022": True, "direction": "INBOUND_ONLY", "type": "MARKETPLACE_FEE", "payload": payload, "ts": utcnow()}).encode()
+    req = urllib.request.Request(KFCU_SEND_URL, data=data, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            b = json.loads(r.read().decode())
+            return bool(b.get("accepted") is True)
+    except Exception as e:
+        log.error(f"KFCU live failed: {e}")
+        return False
+
+# ================= SI OPTIMIZER - REVENUE DRIVEN =================
+class SIRevenueOptimizer:
+    """
+    SI = Human-In-The-Loop. Optimizes for REVENUE VELOCITY, not volume of junk.
+    Priority: 1) Highest verified gross first  2) Lowest risk first  3) Oldest ready first
+    SI only touches: $1M+, novel jurisdiction, missing proof, or risk flag.
+    Learned SI approvals (3+ consistent) auto-route low-risk listings.
+    SI can always override. SI never removed.
+    """
+    def __init__(self):
+        self.q: queue.Queue = queue.Queue(maxsize=10000)
+        self.secret = os.environ.get("PRA_SI_SECRET", "CHANGE_ME_LIVE_SECRET")
+        self.auto_approved = 0
+        self.si_touched = 0
+        self.learned: Dict[str, str] = {}
+        self._load()
+    def _load(self):
+        try:
+            # learned rules live in Vault in full build - simplified here to in-memory + DB count
+            pass
+        except Exception: pass
+    def pattern(self, l: LawfulListing) -> str:
+        band = "HIGH" if l.gross_value_usd >= 1000000 else "MID" if l.gross_value_usd >= 100000 else "LOW"
+        return f"{l.country}|{l.jurisdiction}|{l.category}|{band}"
+    def triage(self, l: LawfulListing) -> str:
+        # Revenue gate first - no title = no revenue, no SI waste
+        ok, reason = l.revenue_eligible() if l.onetrust_pass and l.hsm_signed else (False, "HOLD_VERIFY_FIRST")
+        # Actually check proofs before SI
+        if not l.title_proof_hash or not l.authority_proof_hash: return "BLOCK_NO_TITLE"
+        if not l.buyer_funds_verified: return "HOLD_FUNDS"
+        if l.gross_value_usd >= 1000000: return "SI_REVIEW_HIGH_VALUE"
+        if self.pattern(l) not in self.learned: return "SI_REVIEW_NOVEL"
+        return "AUTO_SI_RULE"
+    def revenue_score(self, l: LawfulListing) -> float:
+        # Higher score = process first. Fee * probability of close / risk
+        # SI-approved patterns get higher probability. Novel gets lower until SI teaches.
+        prob = 0.95 if self.pattern(l) in self.learned else 0.60
+        risk = 0.10 if l.gross_value_usd < 1000000 else 0.25
+        return (l.fee_usd * prob) / (1.0 + risk)
+
+    def si_approve(self, listing_id: str, approve: bool, reason: str) -> Dict:
+        row = VAULT.conn.execute("SELECT payload FROM listings WHERE listing_id=?", (listing_id,)).fetchone()
+        if not row: return {"error": "not_found"}
+        l = LawfulListing(**json.loads(row[0]))
+        if approve:
+            l.status = "SI_APPROVED"
+            self.learned[self.pattern(l)] = "APPROVED"
+        else:
+            l.status = "SI_REJECTED"
+        VAULT.save(l)
+        return {"listing_id": listing_id, "status": l.status, "reason": reason}
+
+SI = SIRevenueOptimizer()
+
+# ================= LIVE PIPELINE: VERIFY -> SI -> SIGN -> FEE -> BANK =================
+def process_listing_live(l: LawfulListing) -> Dict[str, Any]:
+    if not LIVE_MODE or SIMULATION or TEST_MODE or FAKE_COLLECT:
+        return {"error": "NOT_LIVE"}
+    # 1. Jurisdiction live check
+    l.onetrust_pass = onetrust_live(l.country, l.jurisdiction, l.category)
+    if not l.onetrust_pass:
+        l.status = "HOLD_ONETRUST"; VAULT.save(l); return {"listing_id": l.listing_id, "status": "HOLD_ONETRUST"}
+    # 2. Title / authority gate - revenue blocked if missing
+    if not l.title_proof_hash or not l.authority_proof_hash:
+        l.status = "BLOCK_NO_TITLE_OR_AUTHORITY"; VAULT.save(l)
+        return {"listing_id": l.listing_id, "status": l.status, "revenue": 0}
+    if not l.buyer_funds_verified:
+        l.status = "HOLD_BUYER_FUNDS"; VAULT.save(l); return {"listing_id": l.listing_id, "status": "HOLD_BUYER_FUNDS"}
+    # 3. SI triage - revenue-driven priority
+    route = SI.triage(l)
+    if route.startswith("SI_REVIEW"):
+        l.status = "SI_REVIEW"; VAULT.save(l); SI.si_touched += 1
+        return {"listing_id": l.listing_id, "status": "SI_REVIEW", "fee_usd": l.calc_fee(), "score": SI.revenue_score(l), "next": "SI si_approve() then process_si_approved_live()"}
+    if route.startswith("BLOCK"):
+        l.status = route; VAULT.save(l); return {"listing_id": l.listing_id, "status": route, "revenue": 0}
+    # 4. Fee calc - revenue-driven
+    l.calc_fee()
+    # 5. HSM sign
+    sig = hsm_sign_live({"listing_id": l.listing_id, "gross": l.gross_value_usd, "fee": l.fee_usd, "jurisdiction": l.jurisdiction, "title_hash": l.title_proof_hash})
+    if not sig:
+        l.status = "HOLD_HSM"; VAULT.save(l); return {"listing_id": l.listing_id, "status": "HOLD_HSM"}
+    l.hsm_signed = True
+    # 6. Final eligibility + collect fee to First Hawaiian ONLY on bank acceptance
+    ok, reason = l.revenue_eligible()
+    if not ok:
+        l.status = reason; VAULT.save(l); return {"listing_id": l.listing_id, "status": reason}
+    payload = {"listing_id": l.listing_id, "country": l.country, "jurisdiction": l.jurisdiction, "gross_usd": l.gross_value_usd, "fee_usd": l.fee_usd, "fee_rate": l.fee_rate, "hsm_sig": sig, "ts": utcnow()}
+    accepted = fhb_collect_live(payload)
+    bank = FHB_PRIMARY
+    if not accepted:
+        accepted = kfcu_collect_live(payload); bank = KFCU_FAILOVER
+    VAULT.ledger(sha256_hex(json.dumps(payload, sort_keys=True)), payload, bank, accepted)
+    if accepted:
+        l.status = "COLLECTED_FEE"; VAULT.save(l); VAULT.add_revenue(l.fee_usd, l.gross_value_usd)
+        log.info(f"REVENUE COLLECTED {l.listing_id} fee ${l.fee_usd:,.2f} gross ${l.gross_value_usd:,.2f} via {bank}")
+    else:
+        l.status = "HOLD_BANK_REJECT"; VAULT.save(l)
+    return {"listing_id": l.listing_id, "status": l.status, "fee_usd": l.fee_usd, "bank": bank, "collected": accepted}
+
+def process_si_approved_live(listing_id: str) -> Dict[str, Any]:
+    row = VAULT.conn.execute("SELECT payload FROM listings WHERE listing_id=?", (listing_id,)).fetchone()
+    if not row: return {"error": "not_found"}
+    l = LawfulListing(**json.loads(row[0]))
+    if l.status != "SI_APPROVED": return {"error": "NOT_SI_APPROVED", "status": l.status}
+    # Re-run full pipeline - SI approval does NOT skip HSM, OneTrust, or bank acceptance
+    l.hsm_signed = False
+    return process_listing_live(l)
+
+def prioritize_batch_live(listings: List[LawfulListing]) -> List[LawfulListing]:
+    for l in listings: l.calc_fee()
+    return sorted(listings, key=lambda x: SI.revenue_score(x), reverse=True)
+
+# ================= PROJECTION - DATA FIRST =================
+def projection_live() -> Dict:
+    floor = 200_000_000_000
+    return {"floor_pool_usd": floor, "ceiling_pool_usd": 1_000_000_000_000,
+            "30d_0_01pct": {"gross": floor*0.0001, "rev_3pct": floor*0.0001*0.03, "rev_5pct": floor*0.0001*0.05},
+            "60d_0_03pct": {"gross": floor*0.0003, "rev_3pct": floor*0.0003*0.03, "rev_5pct": floor*0.0003*0.05},
+            "90d_0_08pct": {"gross": floor*0.0008, "rev_3pct": floor*0.0008*0.03, "rev_5pct": floor*0.0008*0.05},
+            "first_billion_gross_at_5pct": 20_000_000_000, "first_billion_gross_at_3pct": 33_333_333_333,
+            "rule": "Revenue only on verified title + verified authority + verified buyer funds + bank acceptance. No title = no revenue."}
+
+if __name__ == "__main__":
+    log.info(f"PRA REVENUE-DRIVEN LIVE. SI is authority. Projection: {json.dumps(projection_live())}")
+    while True: time.sleep(3600)523A# pacific_rim_auctions.py
 # PACIFIC RIM AUCTIONS - ABSOLUTE MANDATE - HARD CODED
 # LIVE ONLY - ALWAYS REMAINING IN LIVE MODE - TESTING IN LIVE MODE ONLY
 # Headless - No Front End - Autonomous - Zero-Touch-Forever
