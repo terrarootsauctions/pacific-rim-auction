@@ -1,3 +1,4 @@
+https://github.com/terrarootsauctiona/pacific-rim-auction/edit/main/pacific_rim_auctions.py
 import os, threading, requests
 from flask import Flask
 
@@ -17037,48 +17038,3 @@ def RUN(source: Dict, amount: float, payer: str, buyers: List[Dict] = []):
     if c.status == "COLLECTED_TO_FIRST_HAWAIIAN":
         return RELEASE(c)
     return c
-
-try:
-    from fastapi import FastAPI
-    app = FastAPI(title="Pacific Rim Auctions - Best 2026 -> 2027", version=VERSION)
-
-    @app.get("/health")
-    def health():
-        return {
-            "status": "live",
-            "level": LEVEL,
-            "thesis": asdict(THESIS_DOC),
-            "cover": "ROOF covers it all",
-            "limit": "SKY IS THE LIMIT",
-            "platform": "Pacific Rim Auctions",
-            "version": VERSION,
-            "countries": COUNTRIES,
-            "nodes": NODES,
-            "rail": PRIMARY_RAIL,
-            "si": "human-in-the-loop",
-            "revenue_lines": "100% collect-only + 3-5% rolling + 100% physical",
-            "sky": asdict(SKY_LIMIT),
-            "roof": asdict(ROOF_COVER),
-        }
-
-    @app.post("/run")
-    def run_api(source: Dict, amount: float = 0, payer: str = ""):
-        r = RUN(source, amount, payer, [])
-        return asdict(r) if hasattr(r, "__dataclass_fields__") else r
-except Exception:
-    app = None
-
-if __name__ == "__main__":
-    print("Pacific Rim Auctions - Formal proof + Math + Audit + 190 countries - Best 2026 -> 2027 - It runs autonomously inside Pacific Rim Auctions - SI In Loop - First Hawaiian Only")
-# pacific_rim_auctions.py
-# PACIFIC RIM AUCTIONS - HEADLESS - AUTONOMOUS - ZERO-TOUCH-FOREVER
-# Best of 【entity-GitHub¦canonical_name=GitHub】 + Render + Meta AI + 【entity-BlackRock¦canonical_name=BlackRock】 + 【entity-Vanguard¦canonical_name=Vanguard】
-# First In The Door - Following The Sun - Self-Healing - Self-Improving
-# THE TWO LAWS:
-# 1. Do No Harm
-# 2. Follow the laws of the land, in whatever country it comes upon
-# Collect-only. No payouts. No Stripe. No PayPal.
-# Primary: First Hawaiian Bank (ISO 20022) | Failover: Kauai Federal Credit Union
-
-import time, hashlib, hmac, json, logging, os
-from dataclasses import da
