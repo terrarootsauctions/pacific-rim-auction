@@ -50,6 +50,58 @@ app = Flask(__name__)
 
 @app.route("/")
 def home():
+    return "Pacific Rim Auctions - LIVE - Standard 1c-2g - No Spin Down", 200import os, threading, requests
+from flask import Flask
+
+RENDER_YAML = """services:
+    - type: web
+    name: pacific-rim-auction
+    runtime: python
+    plan: 1c-2g
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn pacific_rim_auctions:app
+    autoDeployTrigger: commit
+    healthCheckPath: /
+"""
+
+try:
+    with open("render.yaml", "w") as f:
+        f.write(RENDER_YAML)
+except Exception as e:
+    print(f"RENDER.YAML WRITE FAILED: {e}")
+
+def _force_standard():
+    try:
+        api_key = os.environ.get("RENDER_API_KEY")
+        service_id = os.environ.get("RENDER_SERVICE_ID")
+        if not api_key or not service_id:
+            print("RENDER PLAN FORCE SKIPPED: RENDER_API_KEY or RENDER_SERVICE_ID missing")
+            return
+        r = requests.patch(
+            f"https://api.render.com/v1/services/{service_id}",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
+            json={"plan": "1c-2g"},
+            timeout=20,
+        )
+        print(f"RENDER PLAN FORCE: {r.status_code} {r.text[:500]}")
+        if r.status_code in (200, 201):
+            d = requests.post(
+                f"https://api.render.com/v1/services/{service_id}/deploys",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
+                json={"clearCache": "clear"},
+                timeout=20,
+            )
+            print(f"RENDER DEPLOY: {d.status_code} {d.text[:500]}")
+    except Exception as e:
+        print(f"RENDER PLAN FORCE FAILED, CONTINUING: {e}")
+
+threading.Thread(target=_force_standard, daemon=True).start()
+
+app = Flask(__name__)
+
+@app.route("/")
+def home():
     return "Pacific Rim Auctions - LIVE - Standard 1c-2g - No Spin Down", 200services:
     - type: web
     name: pacific-rim-auction
@@ -17029,69 +17081,4 @@ if __name__ == "__main__":
 # Primary: First Hawaiian Bank (ISO 20022) | Failover: Kauai Federal Credit Union
 
 import time, hashlib, hmac, json, logging, os
-from dataclasses import dataclass, field, asdict
-from typing import Dict, List, Optional
-from enum import Enum
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
-log = logging.getLogger("PRA")
-
-# ---------- CONFIG - NO SECRETS IN CODE ----------
-PRIMARY_RAIL = "FIRST_HAWAIIAN_BANK_ISO20022"
-FAILOVER_RAIL = "KAUAI_FEDERAL_CREDIT_UNION_ISO20022"
-CLOSING_FEE_MIN = 0.03
-CLOSING_FEE_MAX = 0.05
-PHYSICAL_ASSET_RATE = 1.00
-SUPPORTED_COUNTRIES = 190
-FOLLOW_THE_SUN_ZONES = ["APAC", "EMEA", "AMERICAS", "PACIFIC"]
-
-class Verdict(Enum):
-    ALLOW = "ALLOW"
-    BLOCK = "BLOCK"
-    HOLD = "HOLD"
-
-@dataclass
-class Deal:
-    deal_id: str
-    country: str
-    category: str
-    title: str
-    amount: float
-    currency: str = "USD"
-    jurisdiction_ok: bool = False
-    title_ok: bool = False
-    harm_score: float = 1.0
-    provenance_hash: str = ""
-    rail: str = PRIMARY_RAIL
-    fee_rate: float = 0.04
-    status: str = "NEW"
-
-@dataclass
-class SystemState:
-    active_zone: str = "PACIFIC"
-    primary_rail_up: bool = True
-    failover_rail_up: bool = True
-    deals_seen: int = 0
-    deals_collected: int = 0
-    total_collected: float = 0.0
-    total_fees: float = 0.0
-    improvements_adopted: List[str] = field(default_factory=list)
-    improvements_dropped: List[str] = field(default_factory=list)
-    last_heal: str = ""
-
-STATE = SystemState()
-
-# ---------- THE TWO LAWS / GUARDRAILS ----------
-def check_two_laws(deal: Deal) -> Verdict:
-    if deal.harm_score > 0.10:
-        return Verdict.BLOCK
-    if deal.amount <= 0:
-        return Verdict.BLOCK
-    if not deal.jurisdiction_ok or not deal.title_ok:
-        return Verdict.HOLD
-    if not deal.country or len(deal.country) < 2:
-        return Verdict.HOLD
-    return Verdict.ALLOW
-
-def onetrust_jurisdiction_check(country: str, category: str) -> bool:
-    blocked_categorie
+from dataclasses import da
