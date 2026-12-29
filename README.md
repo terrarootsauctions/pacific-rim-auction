@@ -1,4 +1,16 @@
-# render.yaml — cold override, Standard only
+services:
+    - type: web
+    name: pacific-rim-auction
+    env: python
+    plan: standard
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    autoDeploy: true
+    healthCheckPath: /
+    envVars:
+            - key: PYTHON_VERSION
+        value: 3.11.0# render.yaml — cold override, Standard only
 services:
     - type: web
     name: pacific-rim-auction
@@ -16859,10 +16871,4 @@ def VIRTUAL_ACCOUNTS(deal: Dict) -> Dict:
     # Attributes from Hudson / Cashfac / Finzly / ZSuite / Agiletics / iGTB - left out before, now inputted
     # Six leading escrow + virtual account platforms for banks $1B-$20B: sub-accounts receive money directly, native payments, contract-driven payouts, fee on deposit balances
     deal["virtual_accounts"] = "Hudson/Cashfac/Finzly/ZSuite/Agiletics/iGTB pattern: virtual sub-accounts per deal, receive money directly, contract-driven payouts"
-    deal["virtual_account_per_deal"] = True
-    return verify_record(deal)
-
-def ESCROW_AGENT_AI(deal: Dict) -> Dict:
-    # Attributes from EscrowAgent AI + Escrow MCP - left out before, now inputted
-    # EscrowAgent AI: autonomous no-code financial coordinator, bridges natural-language freelance agreements to secure transaction management
-    # Escrow MCP: escrow for agents registry Nov 2026, Trustless Work Soroban Stellar, named dispute-resolver
+    
