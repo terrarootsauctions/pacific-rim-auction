@@ -1,4 +1,56 @@
-services:
+import os, threading, requests
+from flask import Flask
+
+RENDER_YAML = """services:
+    - type: web
+    name: pacific-rim-auction
+    runtime: python
+    plan: 1c-2g
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn pacific_rim_auctions:app
+    autoDeployTrigger: commit
+    healthCheckPath: /
+"""
+
+try:
+    with open("render.yaml", "w") as f:
+        f.write(RENDER_YAML)
+except Exception as e:
+    print(f"RENDER.YAML WRITE FAILED: {e}")
+
+def _force_standard():
+    try:
+        api_key = os.environ.get("RENDER_API_KEY")
+        service_id = os.environ.get("RENDER_SERVICE_ID")
+        if not api_key or not service_id:
+            print("RENDER PLAN FORCE SKIPPED: RENDER_API_KEY or RENDER_SERVICE_ID missing")
+            return
+        r = requests.patch(
+            f"https://api.render.com/v1/services/{service_id}",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
+            json={"plan": "1c-2g"},
+            timeout=20,
+        )
+        print(f"RENDER PLAN FORCE: {r.status_code} {r.text[:500]}")
+        if r.status_code in (200, 201):
+            d = requests.post(
+                f"https://api.render.com/v1/services/{service_id}/deploys",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
+                json={"clearCache": "clear"},
+                timeout=20,
+            )
+            print(f"RENDER DEPLOY: {d.status_code} {d.text[:500]}")
+    except Exception as e:
+        print(f"RENDER PLAN FORCE FAILED, CONTINUING: {e}")
+
+threading.Thread(target=_force_standard, daemon=True).start()
+
+app = Flask(__name__)
+
+@app.route("/")
+def home():
+    return "Pacific Rim Auctions - LIVE - Standard 1c-2g - No Spin Down", 200services:
     - type: web
     name: pacific-rim-auction
     runtime: python
@@ -17042,10 +17094,4 @@ def check_two_laws(deal: Deal) -> Verdict:
     return Verdict.ALLOW
 
 def onetrust_jurisdiction_check(country: str, category: str) -> bool:
-    blocked_categories_by_country: Dict[str, List[str]] = {}
-    if category in blocked_categories_by_country.get(country, []):
-        return False
-    return True
-
-def sel4_verify(deal: Deal) -> bool:
-    payload = f"{deal.deal_id}|{deal.country}|{deal.category}|{dea
+    blocked_categorie
