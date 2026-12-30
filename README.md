@@ -1,4 +1,13 @@
-# pacific_rim_auctions.py
+User-agent: *
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+Sitemap: https://pacific-rim-auction.onrender.com/sitemap.xml# pacific_rim_auctions.py
 # Hard coded Pydantic AI + Guardrail AI, live only, fail closed to HOLD
 # Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
 # Headless, no front end, autonomous, SI as human-in-the-loop
@@ -14581,37 +14590,4 @@ KEEPALIVE_INTERVAL = 600
 RUNNING = True
 state = {"booted_at": None, "cycles": 0, "last_cycle_at": None, "keepalive_pings": 0, "hold_queue": 0, "proof_records": 0, "finder_ready": 0, "payin_ready": 0, "escrow_held": 0, "bank_ready": 0, "compliance_ready": 0, "status": "BOOTING"}
 def utc_now(): return datetime.now(timezone.utc).isoformat()
-def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:16]
-
-# --- 1 FINDER ---
-def check_finder(deal):
-    f = deal.get("finder", {})
-    req = ["owner_name","owner_tax_id_last4","property_id","property_description","services_description","fee_percent","fee_cap_percent","free_claim_disclosure_signed","owner_signature_present","agreement_date","waiting_period_passed","state"]
-    miss = [k for k in req if not f.get(k)]
-    if miss: log.info(f"FINDER | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    if float(f["fee_percent"]) > float(f["fee_cap_percent"]): log.info(f"FINDER | deal={deal.get('id')} | HOLD | fee exceeds cap"); return False
-    if not f["free_claim_disclosure_signed"] or not f["owner_signature_present"] or not f["waiting_period_passed"]: log.info(f"FINDER | deal={deal.get('id')} | HOLD | disclosure/signature/waiting"); return False
-    state["finder_ready"] += 1; log.info(f"FINDER | deal={deal.get('id')} | READY"); return True
-
-# --- 2 PAY-IN + ESCROW ---
-def check_payin_escrow(deal):
-    p = deal.get("payin", {})
-    req = ["buyer_name","buyer_id_verified","amount","currency","processor","processor_transaction_id","processor_status","escrow_partner","escrow_account_id","release_condition"]
-    miss = [k for k in req if not p.get(k)]
-    if miss: log.info(f"PAY-IN | deal={deal.get('id')} | HOLD | missing={miss}"); return "HOLD"
-    if p["processor_status"] != "CONFIRMED": log.info(f"PAY-IN | deal={deal.get('id')} | HOLD | processor={p['processor_status']}"); return "HOLD"
-    if not p["buyer_id_verified"]: log.info(f"PAY-IN | deal={deal.get('id')} | HOLD | buyer KYC"); return "HOLD"
-    state["payin_ready"] += 1; state["escrow_held"] += 1
-    log.info(f"PAY-IN | deal={deal.get('id')} | HELD IN ESCROW | {p['amount']} {p['currency']} | tx={p['processor_transaction_id']}")
-    if deal.get("delivery_confirmed") and deal.get("dispute_window_expired"):
-        log.info(f"ESCROW | deal={deal.get('id')} | RELEASED"); return "RELEASED"
-    log.info(f"ESCROW | deal={deal.get('id')} | HELD | waiting delivery+window"); return "HELD"
-
-# --- 3 BANK ---
-def check_bank(deal, escrow_status):
-    b = deal.get("bank", {})
-    if escrow_status != "RELEASED": log.info(f"BANK | deal={deal.get('id')} | HOLD | escrow={escrow_status}"); return False
-    req = ["bank_name","business_account_id","internet_banking_contract","ov_ev_cert_present","kyb_approved","mandate_approved","maker_checker_approved","manual_release_approved","bank_acceptance_receipt"]
-    miss = [k for k in req if not b.get(k)]
-    if miss: log.info(f"BANK | deal={deal.get('id')} | BLOCKED | missing={miss}"); return False
-    state["bank_ready"] += 1; log.info(f"B
+def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str)
