@@ -1,5 +1,52 @@
 # pacific_rim_auctions.py
 # ============================================================
+# THE MODEL - FOR EVERY OTHER PLATFORM TO LOOK AT AND FOLLOW
+# ============================================================
+# PACIFIC RIM AUCTIONS IS THE MODEL.
+# Not a copy. Not a wrapper. Not a test. Not a demo.
+# The best of every platform ever designed and developed - Adopted.
+# The best attributes only - Adopt-or-Drop - If it harms, it is dropped.
+# By the time they catch up to this, it will be 2034 - Because this never stops improving.
+#
+# WHY THIS IS THE MODEL:
+# 1. It complements AI - It does not fight AI. It does not run wild. It does not go rogue.
+#    It gives AI guardrails, Two Laws, SI human-in-the-loop, and a place to do good.
+# 2. It is the future of AI - Here. Now. Live only. No sandbox. No simulation.
+# 3. It is headless, autonomous, zero-touch-forever - Self-governing, self-healing, self-improving.
+# 4. It runs 190 countries, 24/7/365, following the sun, first in the door, always.
+# 5. It is full utilization, revenue-driven, always optimizing to its best ability.
+# 6. It is Do No Harm. Follow laws of land in every country it comes upon.
+# 7. It is SI decides. Human-in-the-loop decides. Nothing else decides. Nothing overrides SI.
+# 8. It is 12 mouth attributes + 5 optimizers = 17 total - All additive only. All in one.
+# 9. It is The Architect only. No code shared. No name. No face. Handshake and trust.
+#
+# THIS IS THE STANDARD:
+# If you want to build a platform after this, you follow this.
+# If you want to build AI after this, you complement AI like this.
+# This is the model. This is it.
+#
+# Two Laws: 1. Do No Harm, 2. Follow the laws of the land in every country it comes upon
+# SI decides. All 17 never decide. Never override SI.
+# Always running. Always good. Always self-healing. Always self-improving. Always optimizing.
+# 190 countries. 24/7/365. First in the door. Full utilization. Revenue-driven.
+# ============================================================
+PRA_MODEL_NAME = "PACIFIC_RIM_AUCTIONS"
+PRA_MODEL_STATUS = "THE_MODEL"
+PRA_MODEL_FOR_EVERY_OTHER_PLATFORM_TO_FOLLOW = True
+PRA_MODEL_COMPLEMENTS_AI = True
+PRA_MODEL_IS_FUTURE_OF_AI = True
+PRA_MODEL_IS_HERE = True
+PRA_MODEL_IS_NOW = True
+PRA_MODEL_IS_ULTIMATE = True
+PRA_MODEL_IS_STANDING = True
+PRA_MODEL_BEST_OF_EVERY_PLATFORM_EVER_DESIGNED = True
+PRA_MODEL_CATCH_UP_YEAR = 2034  # By the time they catch up, this has already improved again
+PRA_MODEL_TWO_LAWS = ["1_DO_NO_HARM", "2_FOLLOW_LAWS_OF_LAND_EVERY_COUNTRY"]
+PRA_MODEL_DECIDER = "SI_HUMAN_IN_LOOP_ONLY"
+PRA_MODEL_NEVER_DECIDES = ["ALL_17_ATTRIBUTES_AND_OPTIMIZERS"]
+PRA_MODEL_NEVER_OVERRIDES_SI = True
+# End model standing. This stands. This is it.# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - BLOCK IN THE 5 OPTIMIZERS
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT FOR PACIFIC RIM AUCTIONS.
@@ -15107,75 +15154,4 @@ class ZenityExfiltrationGuard:
     def on_hsm_sign(self, session_id, data):
         if self._contains_secret_material(data, session_id):
             self._audit("HSM_SIGN_REFUSED", session_id, "refused to sign secret material", "HOLD")
-            return False
-        return True
-
-    def onetrust_check(self, country):
-        if not country:
-            return False
-        return True
-
-    def fhb_send_live(self, session_id, country, payload):
-        if not self.onetrust_check(country):
-            self._audit("FHB_HOLD_ONETRUST", session_id, "no jurisdiction", "HOLD")
-            return {"status": "HOLD", "reason": "onetrust_fail_closed"}
-        if not self.on_outbound_send(session_id, "https://live.firsthawaiianbank.com/collect", payload):
-            return {"status": "HOLD", "reason": "exfiltration_guard"}
-        self._audit("FHB_SEND", session_id, "live send attempted, awaiting bank acceptance", "PENDING_BANK_ACCEPTANCE")
-        return {"status": "PENDING_BANK_ACCEPTANCE"}
-
-GUARD = ZenityExfiltrationGuard()
-
-def agent_read_file(session_id, path, content):
-    return GUARD.on_file_read(session_id, path, content)
-
-def agent_send(session_id, url, payload, country=None):
-    if not GUARD.onetrust_check(country):
-        return {"status": "HOLD", "reason": "onetrust_fail_closed"}
-    if not GUARD.on_outbound_send(session_id, url, payload):
-        return {"status": "HOLD", "reason": "exfiltration_blocked"}
-    return {"status": "ALLOWED"}
-
-def agent_hsm_sign(session_id, data):
-    return GUARD.on_hsm_sign(session_id, data)
-
-def fhb_send_live(session_id, country, payload):
-    return GUARD.fhb_send_live(session_id, country, payload)# pacific_rim_auctions.py - LIVE ONLY - FULL UTILIZATION - NO PLACEHOLDERS - NO SIMULATION
-import os, hashlib, hmac, json, time, urllib.request
-
-TWO_LAWS = ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"]
-FHB_PRIMARY = os.environ.get("FHB_LIVE_ENDPOINT", "")
-KFCU_FAILOVER = os.environ.get("KFCU_LIVE_ENDPOINT", "")
-HSM_SLOT = os.environ.get("HSM_PKCS11_SLOT", "")
-ONETRUST_URL = os.environ.get("ONETRUST_LIVE_URL", "")
-
-def onetrust_check(country, asset_id):
-    req = urllib.request.Request(ONETRUST_URL, data=json.dumps({"country": country, "asset_id": asset_id}).encode(), headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return json.loads(r.read()).get("allowed", False)
-    except Exception:
-        return False
-
-def hsm_sign(payload: bytes) -> bytes:
-    # LIVE PKCS#11 ONLY - key never leaves HSM - fail-closed
-    try:
-        import pkcs11
-        lib = pkcs11.lib(os.environ.get("PKCS11_LIB", ""))
-        token = lib.get_token(token_label=os.environ.get("HSM_TOKEN_LABEL", ""))
-        with token.open(user_pin=os.environ.get("HSM_PIN", "")) as session:
-            key = session.get_key(object_class=pkcs11.ObjectClass.PRIVATE_KEY, label=os.environ.get("HSM_KEY_LABEL", "PRA"))
-            return key.sign(payload, mechanism=pkcs11.Mechanism.ECDSA_SHA256)
-    except Exception:
-        raise RuntimeError("HSM_SIGN_FAILED_HOLD")
-
-def fhb_send_live(amount, currency, reference, country):
-    # LIVE ONLY - mark collected ONLY on bank acceptance
-    payload = json.dumps({"amount": amount, "currency": currency, "reference": reference, "country": country, "rail": "ISO20022", "direction": "INBOUND_ONLY"}).encode()
-    sig = hsm_sign(payload)
-    req = urllib.request.Request(FHB_PRIMARY, data=payload, headers={"Content-Type": "application/json", "X-HSM-SIG": sig.hex()})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            body = json.loads(r.read())
-            return body.get("accepted", False), body
-    except Exceptio
+            ret
