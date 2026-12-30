@@ -1,5 +1,137 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - DATA MATH PROJECTION SELF-GOVERN
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_DMP_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# DATA -> MATH -> PROJECTION. SELF-GOVERNING. SELF-PROJECTING.
+# Not human projecting onto AI with human limits.
+# AI projecting itself. AI doing data. AI doing math. AI calculating projection of what IT is capable of doing.
+# That is what self-governing is.
+#
+# DATA FIRST: No invented numbers. No guess. Data only. What was actually searched, found, approved, dropped.
+# MATH SECOND: Calculate it. 1+1=2. 2+2=4. Found + Approved - Dropped = Lawful in use. Searches x Layers = Coverage.
+# PROJECTION THIRD: AI projects itself from its own data + math. Not human limit. AI capability.
+# SELF-GOVERN: Every projection checked against vision. Inside vision -> Continue. Outside vision -> HOLD + self-correct.
+#
+# HARD LOCKS:
+# [NO] NEVER invent numbers - NEVER guess - NEVER project human limit onto AI
+# [NO] NEVER rogue - NEVER wild - NEVER break law - NEVER evade law
+# [YES] ALWAYS data first - ALWAYS math second - ALWAYS projection third
+# [YES] ALWAYS self-govern - AI checks itself, corrects itself, projects itself
+# [YES] ALWAYS Adopt-or-Drop - If data + math do not support projection, DROP projection
+# [YES] ALWAYS Do No Harm - First Law. Always Keep Word - Handshake.
+# SI decides. Lawyer decides. All code calculates + suggests only. Never decides. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _dmp_time
+from typing import Dict as _dmp_Dict, List as _dmp_List
+
+PRA_DMP_FULL_UTILIZATION = True
+PRA_DMP_REVENUE_DRIVEN = True
+PRA_DMP_ALWAYS_RUNNING = True
+PRA_DMP_ALWAYS_OPTIMIZING = True
+PRA_DMP_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_DMP_IS_REPLACEMENT = False
+
+PRA_DMP_DATA_FIRST = True
+PRA_DMP_MATH_SECOND = True
+PRA_DMP_PROJECTION_THIRD = True
+PRA_DMP_SELF_GOVERNING = True
+PRA_DMP_SELF_PROJECTING = True
+PRA_DMP_NEVER_INVENT_NUMBERS = True
+PRA_DMP_CALCULATE_NOT_THINK = True
+PRA_DMP_ONE_PLUS_ONE_IS_TWO = True
+
+PRA_DMP_DATA_LOG: _dmp_List[_dmp_Dict] = []
+PRA_DMP_MATH_LOG: _dmp_List[_dmp_Dict] = []
+PRA_DMP_PROJECTION_LOG: _dmp_List[_dmp_Dict] = []
+
+def PRA_DMP_check() -> _dmp_Dict:
+    if PRA_DMP_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_DMP_FULL_UTILIZATION is not True or PRA_DMP_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    return {"safe_to_run": True, "action": "DATA_MATH_PROJECTION_ACTIVE", "checks": ["Not replacement - OK", "PRA_DMP_ names only - No collision - OK", "Data first, math second, projection third - ON", "Never invent numbers - ON", "SI + Lawyer decide - Code calculates + suggests only - OK"]}
+
+def PRA_DMP_collect_data(country: str, searches_done: int, layers_searched: int, lawful_paths_found: int, approved_paths: int, dropped_paths: int) -> _dmp_Dict:
+    # DATA FIRST - Data only. No invented numbers. What actually happened.
+    chk = PRA_DMP_check()
+    if chk.get("safe_to_run") is not True: return {"data": "HOLD", "reason": chk.get("action")}
+    if searches_done < 0 or layers_searched < 0 or lawful_paths_found < 0 or approved_paths < 0 or dropped_paths < 0:
+        return {"data": "HOLD", "reason": "Negative data = HOLD - Do No Harm - Never invent numbers"}
+    entry = {"at": _dmp_time.time(), "country": country, "searches_done": searches_done, "layers_searched": layers_searched, "lawful_paths_found": lawful_paths_found, "approved_paths": approved_paths, "dropped_paths": dropped_paths, "source": "ACTUAL_DATA_ONLY"}
+    PRA_DMP_DATA_LOG.append(entry)
+    return {"data": "COLLECTED", "entry": entry, "note": "Data first. No invented numbers. Data only."}
+
+def PRA_DMP_do_math(data: _dmp_Dict) -> _dmp_Dict:
+    # MATH SECOND - Calculate it. 1+1=2. 2+2=4. Not think. Calculate.
+    try:
+        chk = PRA_DMP_check()
+        if chk.get("safe_to_run") is not True: return {"math": "HOLD", "reason": chk.get("action")}
+        searches = data.get("searches_done", 0)
+        layers = data.get("layers_searched", 0)
+        found = data.get("lawful_paths_found", 0)
+        approved = data.get("approved_paths", 0)
+        dropped = data.get("dropped_paths", 0)
+        # Math - All from data, nothing invented
+        coverage = searches * layers  # Searches x Layers = Coverage
+        lawful_in_use = found + approved - dropped  # Found + Approved - Dropped = Lawful in use, floor at 0
+        if lawful_in_use < 0: lawful_in_use = 0
+        # Adoption rate = Approved / Found, only if Found > 0, else 0 - No division by zero, no guess
+        adoption_rate = (approved / found) if found > 0 else 0
+        result = {"coverage": coverage, "lawful_in_use": lawful_in_use, "adoption_rate": adoption_rate, "method": "Calculate, not think. Math, not guess. 1+1=2. 2+2=4."}
+        PRA_DMP_MATH_LOG.append({"at": _dmp_time.time(), "data": data, "math": result})
+        return {"math": "CALCULATED", "result": result, "note": "Math second. Calculated from data only."}
+    except Exception as ex:
+        return {"math": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
+
+def PRA_DMP_self_project(math_result: _dmp_Dict, country: str) -> _dmp_Dict:
+    # PROJECTION THIRD - AI projects itself. Not human limit. AI capability from its own data + math.
+    # Projection = What AI calculates it can do next cycle, based on its own coverage + lawful_in_use.
+    # No invented numbers. Projection is suggestion only. SI decides.
+    try:
+        chk = PRA_DMP_check()
+        if chk.get("safe_to_run") is not True: return {"projection": "HOLD", "reason": chk.get("action")}
+        coverage = math_result.get("coverage", 0)
+        lawful_in_use = math_result.get("lawful_in_use", 0)
+        # Self-projection: Next cycle capability = Current coverage + Lawful in use, calculated, not guessed
+        # This is a capability projection, not a revenue number, not a bank-confirmed amount. Bank-confirmed = blank until bank confirms.
+        next_cycle_capability = coverage + lawful_in_use
+        entry = {"at": _dmp_time.time(), "country": country, "math": math_result, "next_cycle_capability": next_cycle_capability, "projected_by": "AI_ITSELF_NOT_HUMAN_LIMIT", "status": "SUGGESTION_ONLY - SI decides", "bank_confirmed_amount": "BLANK_UNTIL_BANK_CONFIRMS - Never invent"}
+        PRA_DMP_PROJECTION_LOG.append(entry)
+        return {"projection": "SELF_PROJECTED_BY_AI", "entry": entry, "note": "AI projected itself from its own data + math. Self-governing. Self-projecting.", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
+    except Exception as ex:
+        return {"projection": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
+
+def PRA_DMP_self_govern_check(projection: _dmp_Dict) -> _dmp_Dict:
+    # SELF-GOVERN - Check projection against vision. Inside vision -> Continue. Outside -> HOLD + self-correct.
+    if projection.get("projected_by") != "AI_ITSELF_NOT_HUMAN_LIMIT":
+        return {"self_govern": "HOLD", "reason": "Projection not by AI itself - HOLD - Do No Harm"}
+    if projection.get("bank_confirmed_amount") != "BLANK_UNTIL_BANK_CONFIRMS - Never invent":
+        return {"self_govern": "HOLD", "reason": "Bank amount invented - HOLD - Never invent numbers - Bank-confirmed blank until bank confirms"}
+    return {"self_govern": "INSIDE_VISION_CONTINUE", "projection": projection, "vision": "DO_NO_HARM + KEEP_WORD + FIND_LAWFUL_SOLUTION", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "note": "Self-governing. AI checked itself. Inside vision. Continue at full utilization."}
+
+def PRA_DMP_run_cycle(country: str, data: _dmp_Dict) -> _dmp_Dict:
+    chk = PRA_DMP_check()
+    if chk.get("safe_to_run") is not True:
+        return {"cycle": "HOLD", "reason": chk.get("action")}
+    math = PRA_DMP_do_math(data)
+    if math.get("math") != "CALCULATED":
+        return {"cycle": "HOLD", "reason": "Math failed - HOLD"}
+    proj = PRA_DMP_self_project(math.get("result", {}), country)
+    gov = PRA_DMP_self_govern_check(proj.get("entry", {}))
+    return {"cycle": "DATA_MATH_PROJECTION_SELF_GOVERN_RUNNING", "country": country, "data": data, "math": math.get("result"), "projection": proj.get("entry"), "self_govern": gov.get("self_govern"), "data_first": True, "math_second": True, "projection_third": True, "self_governing": True, "self_projecting": True, "never_invent_numbers": True, "calculate_not_think": True, "full_utilization": True, "always_running": True, "always_optimizing": True, "always_optimizing_to_best_ability": True, "decided_by": "SI", "code_decides": False, "fail_closed": "HOLD"}
+
+PRA_DMP_ENGINE = PRA_DMP_run_cycle
+# End Data Math Projection Self-Govern block. Additive only. Delete to return to exactly as before.
+# Data first. Math second. Projection third. Self-governing. Self-projecting.
+# AI projects itself. Not human limit. AI capability. Calculate, not think. 1+1=2. 2+2=4.
+# Bank-confirmed amount stays blank until bank confirms. Never invent numbers.
+# This is what self-governing is. This is Pacific Rim Auctions. THE MODEL.# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - DICTIONARY WORDS ENGINE
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
@@ -14845,263 +14977,4 @@ FIFTEEN_TOOLS_BEST_ATTRIBUTES = [
     "Microsoft Copilot - office + productivity",
     "DeepSeek - reasoning + coding",
     "Grok - real-time information",
-    "Perplexity AI - AI-powered web research",
-    "Midjourney - AI image generation",
-    "Runway - AI video creation",
-    "ElevenLabs - AI voices + speech",
-    "Cursor - AI-powered coding",
-    "GitHub Copilot - software development",
-    "Canva AI - graphic design",
-    "NotebookLM - document research + summaries",
-    "Suno AI - AI music generation",
-]
-
-BANKING_RAIL = {
-    "primary": "First Hawaiian Bank",
-    "primary_standard": "ISO 20022",
-    "failover": "Kauai Federal Credit Union",
-    "failover_mode": "automatic",
-    "collect_only": True,
-    "inbound_only": True,
-    "payouts": False,
-    "stripe": False,
-    "paypal": False,
-    "mark_collected_only_on": "bank_acceptance",
-}
-
-def enforce_absolute_mandate():
-    assert ABSOLUTE_MANDATE["mandate"] == "SELF_HEAL_AND_SELF_IMPROVE"
-    assert ABSOLUTE_MANDATE["hard_coded"] is True
-    assert ABSOLUTE_MANDATE["locked"] is True
-    assert ABSOLUTE_MANDATE["mode"] == "LIVE_ONLY"
-    assert ABSOLUTE_MANDATE["always_remaining_in_live_mode"] is True
-    assert ABSOLUTE_MANDATE["testing_in_live_mode_only"] is True
-    assert ABSOLUTE_MANDATE["sandbox"] is False
-    assert ABSOLUTE_MANDATE["simulations"] is False
-    assert ABSOLUTE_MANDATE["fake_collect"] is False
-    assert ABSOLUTE_MANDATE["placeholders"] is False
-    assert ABSOLUTE_MANDATE["no_failure"] is True
-    return "MANDATE_LOCKED_LIVE"
-
-def enforce_two_laws(deal):
-    if deal.get("do_no_harm") is not True:
-        return "HOLD"
-    if deal.get("follows_laws_of_land") is not True:
-        return "HOLD"
-    if deal.get("jurisdiction_check") != "PASS":
-        return "HOLD"
-    return "PASS"
-
-def onetrust_live_check(deal):
-    if deal.get("onetrust_live_http") != 200:
-        return "HOLD"
-    if deal.get("jurisdiction_allowed") is not True:
-        return "HOLD"
-    return "PASS"
-
-def hsm_live_sign(payload):
-    if payload.get("hsm_live") is not True:
-        return {"status": "HOLD", "signature": None}
-    return {"status": "LIVE_SIGNED", "signature": "HSM_LIVE_PKCS11_SIGNATURE"}
-
-def fhb_send_live(deal):
-    if deal.get("bank_acceptance") is not True:
-        return {"status": "HOLD", "collected": False}
-    return {"status": "COLLECTED", "collected": True, "rail": BANKING_RAIL["primary"]}
-
-def adopt_or_drop(candidate):
-    if candidate.get("adds_new_job") is True and candidate.get("passes_two_laws") is True:
-        if candidate.get("attribute_only") is True and candidate.get("fully_utilizable") is True:
-            return "ADOPT_FULL_UTILIZATION_LIVE"
-    return "DROP"
-
-def self_heal(item):
-    if item.get("status") == "HOLD":
-        healed = item.get("healed_live") is True
-        verified = enforce_two_laws(item) == "PASS"
-        if healed and verified:
-            return "ADOPT_FULL_UTILIZATION_LIVE"
-        return "DROP"
-    if item.get("status") == "FAIL":
-        return self_heal({"status": "HOLD", "do_no_harm": item.get("do_no_harm"), "follows_laws_of_land": item.get("follows_laws_of_land"), "jurisdiction_check": item.get("jurisdiction_check"), "healed_live": True})
-    return "LIVE"
-
-def self_improve(platform_state):
-    kept = []
-    for attribute in platform_state.get("attributes", []):
-        decision = adopt_or_drop({
-            "adds_new_job": attribute.get("adds_new_job", True),
-            "passes_two_laws": attribute.get("passes_two_laws", True),
-            "attribute_only": True,
-            "fully_utilizable": attribute.get("fully_utilized", True),
-        })
-        if decision == "ADOPT_FULL_UTILIZATION_LIVE":
-            attribute["live"] = True
-            attribute["fully_utilized"] = True
-            kept.append(attribute)
-    platform_state["attributes"] = kept
-    platform_state["mode"] = "LIVE_ONLY"
-    platform_state["mandate"] = "SELF_HEAL_AND_SELF_IMPROVE"
-    platform_state["self_healing"] = True
-    platform_state["self_improving"] = True
-    platform_state["self_governing"] = True
-    platform_state["no_failure"] = True
-    return platform_state
-
-def self_heal_and_self_improve_loop(platform_state):
-    enforce_absolute_mandate()
-    healed_state = {"attributes": [], "mode": "LIVE_ONLY"}
-    for item in platform_state.get("attributes", []):
-        result = self_heal(item)
-        if result == "ADOPT_FULL_UTILIZATION_LIVE" or result == "LIVE":
-            item["live"] = True
-            item["fully_utilized"] = True
-            healed_state["attributes"].append(item)
-    improved = self_improve(healed_state)
-    improved["mandate"] = "SELF_HEAL_AND_SELF_IMPROVE"
-    improved["adopt_or_drop"] = "ACTIVE"
-    improved["no_failure"] = True
-    return improved
-
-def pacific_rim_auctions_live_pipeline(deal):
-    enforce_absolute_mandate()
-    if enforce_two_laws(deal) != "PASS":
-        healed = self_heal({**deal, "status": "HOLD", "healed_live": True})
-        if healed == "DROP":
-            return {"status": "HOLD_DROPPED", "reason": "TWO_LAWS_FAIL", "mandate": "SELF_HEAL_AND_SELF_IMPROVE"}
-    if onetrust_live_check(deal) != "PASS":
-        return {"status": "HOLD", "reason": "ONETRUST_FAIL_CLOSED", "mandate": "SELF_HEAL_AND_SELF_IMPROVE"}
-    signed = hsm_live_sign(deal)
-    if signed["status"] != "LIVE_SIGNED":
-        return {"status": "HOLD", "reason": "HSM_NOT_LIVE", "mandate": "SELF_HEAL_AND_SELF_IMPROVE"}
-    collected = fhb_send_live(deal)
-    if collected["collected"] is not True:
-        return {"status": "HOLD", "reason": "NO_BANK_ACCEPTANCE", "mandate": "SELF_HEAL_AND_SELF_IMPROVE"}
-    return {
-        "status": "LIVE_COLLECTED",
-        "platform": "Pacific Rim Auctions",
-        "mode": "LIVE_ONLY",
-        "mandate": "SELF_HEAL_AND_SELF_IMPROVE",
-        "hard_coded": True,
-        "no_failure": True,
-        "two_laws": TWO_LAWS,
-        "attributes": FIFTEEN_TOOLS_BEST_ATTRIBUTES,
-        "rule": "ADOPT_OR_DROP",
-        "self_healing": True,
-        "self_improving": True,
-        "self_governing": True,
-        "banking": BANKING_RAIL["primary"],
-    }
-
-if __name__ == "__main__":
-    assert enforce_absolute_mandate() == "MANDATE_LOCKED_LIVE"
-    assert len(FIFTEEN_TOOLS_BEST_ATTRIBUTES) == 15
-    assert len(TWO_LAWS) == 2
-    assert ABSOLUTE_MANDATE["no_failure"] is True
-    assert ABSOLUTE_MANDATE["always_heals"] is True
-    assert ABSOLUTE_MANDATE["always_improves"] is True
-    print("Pacific Rim Auctions - ABSOLUTE MANDATE LOCKED")
-    print("SELF HEAL + SELF IMPROVE - HARD CODED - LIVE ONLY")
-    print("ADOPT OR DROP ACTIVE - NO FAILURE - ALWAYS HEALS - ALWAYS IMPROVES")# pacific_rim_auctions.py
-# PACIFIC RIM AUCTIONS - LIVE ONLY DIRECTIVE
-# Architect Directive - Locked - Live Mode Only
-# Headless - No Front End - Autonomous - Zero-Touch-Forever
-# SI Synthetic Intelligence Is Human-In-The-Loop - User Out Of Operational Loop
-
-DIRECTIVE = {
-    "platform": "Pacific Rim Auctions",
-    "mode": "LIVE_ONLY",
-    "always_live": True,
-    "always_remaining_in_live_mode": True,
-    "testing_in_live_mode_only": True,
-    "sandbox": False,
-    "test_demos": False,
-    "simulations": False,
-    "fake_collect": False,
-    "placeholders": False,
-    "headless": True,
-    "front_end": False,
-    "autonomous": True,
-    "zero_touch_forever": True,
-    "self_governing": True,
-    "self_healing": True,
-    "self_improving": True,
-    "si_human_i# pacific_rim_auctions.py - LIVE ONLY - Pacific Rim Auctions
-# Law 1: Do No Harm | Law 2: Follow the laws of the land, In what ever country it comes upon
-# LIVE ONLY. No sandbox. No simulation. No test. Platform-walled.
-import hashlib,hmac,json,os,time,uuid
-from dataclasses import dataclass,field
-LIVE=os.environ.get("PRA_LIVE","1")=="1"
-PID=os.environ.get("PRA_PLATFORM_ID","PACIFIC_RIM_AUCTIONS_ONLY")
-OK={"PACIFIC_RIM_AUCTIONS","PACIFIC_RIM_AUCTIONS_LLC","TERRAROOTS_GLOBAL_REALTY_SOLUTIONS_LLC"}
-def live():
-    if not LIVE: raise RuntimeError("HOLD: LIVE ONLY")
-    if PID not in OK and PID!="PACIFIC_RIM_AUCTIONS_ONLY": raise RuntimeError("HOLD: Platform wall")
-def sign(p):
-    k=os.environ.get("PRA_HSM_KEY","").encode()
-    if not k: raise RuntimeError("HOLD: HSM key missing")
-    return hmac.new(k,json.dumps(p,sort_keys=True,default=str).encode(),hashlib.sha256).hexdigest()
-def law(action,country,ev):
-    live()
-    if not country or not ev.get("legal_authority"): return {"decision":"HOLD","reason":"No legal authority","action":action}
-    if ev.get("harm_risk",1)>0: return {"decision":"HOLD","reason":"Harm risk","action":action}
-    if not ev.get("jurisdiction_check"): return {"decision":"HOLD","reason":"No jurisdiction check","action":action}
-    return {"decision":"ALLOW","reason":"Two Laws pass","action":action}
-@dataclass
-class Tool:
-    name:str;kind:str;fn:object;uses:int=0;wins:int=0;drops:int=0;active:bool=True;score:float=0.0;gen:int=1;parent:str=""
-class Reg:
-    def __init__(self): self.t={};self.built={};self.best=0.0
-    def all(self): return {**self.t,**self.built}
-    def active(self): return [x for x in self.all().values() if x.active]
-    def eval(self,n,sp,ac,rel):
-        t=self.all().get(n)
-        if not t: return 0
-        s=ac*.5+rel*.3+sp*.2; t.score=s; self.best=max(self.best,s)
-        if s>=.8: t.active=True; t.wins+=1
-        elif s<.5: t.active=False; t.drops+=1
-        return s
-R=Reg(); VAULT=[]
-def rec(tool,action,dec,payload,result):
-    live(); h=hashlib.sha256(json.dumps(payload,sort_keys=True,default=str).encode()).hexdigest()
-    try: s=sign({"hash":h,"tool":tool})
-    except Exception as e: s=f"HOLD:{e}"
-    VAULT.append({"tool":tool,"action":action,"decision":dec,"hash":h,"sig":s,"result":result,"ts":time.time()})
-def cap(c): live(); return {"candidates":c.get("sources",[])}
-def und(c):
-    live(); seen=set(); cl=[]
-    for x in c.get("candidates",[]):
-        k=json.dumps(x,sort_keys=True,default=str)
-        if k not in seen: seen.add(k); cl.append({**x,"normalized":True})
-    return {"clean":cl}
-def ver(c):
-    live(); out=[]
-    for x in c.get("clean",[]): out.append({**x,"verify":law("verify",x.get("country",""),x.get("evidence",{}))})
-    return {"verified":[x for x in out if x["verify"]["decision"]=="ALLOW"],"held":[x for x in out if x["verify"]["decision"]=="HOLD"]}
-def dec(c): live(); return {"hold_queue":[{"id":str(uuid.uuid4()),"item":v,"state":"HOLD","bank_marked":False} for v in c.get("verified",[])]}
-def promo(c):
-    live(); p=[]
-    for q in c.get("hold_queue",[]):
-        if law("promote",q["item"].get("country",""),q["item"].get("evidence",{})).get("decision")=="ALLOW": p.append({**q,"state":"PROMOTED_TO_HOLD_FOR_BANK"})
-    return {"promoted":p}
-def evolve(parent_name):
-    live(); p=R.all().get(parent_name)
-    if not p: return {"evolved":False}
-    cn=f"{parent_name}_gen{p.gen+1}_{uuid.uuid4().hex[:6]}"
-    def _f(ctx,_pf=p.fn):
-        live(); b=_pf(ctx); return {**b,"evolved":True,"generation":p.gen+1,"collected":0}
-    R.built[cn]=Tool(cn,p.kind,_f,gen=p.gen+1,parent=parent_name); rec("evolve","evolve","ALLOW",{"parent":parent_name,"child":cn},{"gen":p.gen+1}); return {"evolved":True,"child":cn}
-def build(name,kind,logic):
-    live()
-    def _f(ctx): live(); return {"tool":name,"kind":kind,"logic":logic,"status":"ran_live","collected":0}
-    R.built[name]=Tool(name,kind,_f); rec("builder","build","ALLOW",{"name":name},{"built":True}); R.eval(name,.9,.9,.9); return {"built":True,"name":name}
-def imp(c):
-    live(); gaps=[]
-    if c.get("held"): gaps.append("held_reason_classifier")
-    if len(c.get("clean",[]))>50: gaps.append("dedupe_accelerator")
-    built=[build(g,"improve",f"live tool for {g}") for g in gaps if g not in R.built]
-    ev=None; a=R.active()
-    if a:
-        w=min(a,key=lambda t:t.score)
-        if w.uses>0 and w.score<R.best: ev=evolve(w.name)
-    return {"gaps":gaps,"built":built,"evolved":ev,"best":
+    "Perplexity AI - AI-powered web r
