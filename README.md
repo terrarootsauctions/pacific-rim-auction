@@ -1,4 +1,23 @@
-D
+# In app.py - ADD ONLY, DO NOT REPLACE YOUR EXISTING / ROUTE
+from flask import Flask, Response
+
+app = Flask(__name__)
+
+# ... KEEP YOUR EXISTING @app.route("/") ... DO NOT DELETE IT ...
+
+@app.route("/robots.txt")
+def robots_txt():
+    body, status, ctype = PRA_ROBOTS_get_robots()
+    return Response(body, status=status, mimetype=ctype)
+
+@app.route("/favicon.ico")
+def favicon():
+    body, status, ctype = PRA_ROBOTS_get_favicon()
+    return Response(body, status=status, mimetype=ctype)
+
+@app.route("/health")
+def health():
+    return {"status": "live", "service": "pacific-rim-core-api", "gunicorn": "ok"}, 200D
 DO's workspace
 
 
@@ -14738,15 +14757,4 @@ def check_payments_dispute_api(deal):
     req = ["rolling_reserve_pct_documented","rolling_reserve_release_90_180d","reserve_release_schedule_tracked","dispute_ratio_below_1_5_pct","representment_deadline_visa_30d_mc_45d","representment_evidence_by_reason_code","avs_cvv_3ds_captured","ip_device_login_history_captured","listing_snapshot_at_checkout_captured","delivery_tracking_captured","refund_policy_snapshot_at_checkout","api_idempotency_key_required","api_rate_limit_429_retry_after","api_webhook_hmac_sha256","api_webhook_timestamp_reject","api_webhook_event_id_dedup","api_payload_size_limit","api_async_processing"]
     miss = [k for k in req if not a.get(k)]
     if miss: log.info(f"PAYMENTS-DISPUTE-API | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["payments_ready"] += 1; state["dispute_ready"] += 1; state["api_ready"] += 1; log.info(f"PAYMENTS-DISPUTE-API | deal={deal.get('id')} | READY | Reserve+Representment+Idempotency+HMAC"); return True
-# --- 14 TAX ESTIMATES + ENCRYPTION ---
-def check_tax_encryption(deal):
-    t = deal.get("tax_encryption", {})
-    req = ["estimated_tax_quarterly_tracked","estimated_due_apr15_jun15_sep15_jan15","corp_threshold_500_individual_1000","sales_tax_nexus_checked_per_state","sales_tax_facilitator_filed_where_nexus","aes_256_at_rest","tls_1_2_plus_in_transit","keys_in_hsm_fips_140_2_l3","keys_separate_from_data","key_rotation_documented","key_dual_control_split_knowledge","key_generation_in_hsm","key_retirement_destruction_documented"]
-    miss = [k for k in req if not t.get(k)]
-    if miss: log.info(f"TAX-ENCRYPTION | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["tax_ready"] += 1; state["encryption_ready"] += 1; log.info(f"TAX-ENCRYPTION | deal={deal.get('id')} | READY | EstTax+SalesTax+AES256+HSM"); return True
-# --- 15 BACKUP + SECRETS + AUDIT ---
-def check_backup_secrets_audit(deal):
-    b = deal.get("backup_secrets_audit", {})
-    req = ["backup_3_copies","backup_2_media_types","backup_1_offsite","backup_1_immutable_offline","backup_restore_0_errors","backup_file_restore_monthly","backup_full_restore_quarterly",
+    state["payments_ready"] += 1; state["dispute_ready"] += 1; state["api_ready"
