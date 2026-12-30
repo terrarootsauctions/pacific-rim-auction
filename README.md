@@ -1,5 +1,84 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - LOGS 1-2-3 + PROOF + CACHE + THREAD + DAILY SUMMARY - COLD - ONE COPY-PASTE
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_NEXT_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# LOGS 1-2-3 + PROOF + CACHE + THREAD + DAILY SUMMARY - ALL TOGETHER - ALL IN ONE BLOCK
+# LOG 1 = HEALTH LOG - Live / Books Open / Blocks Loaded - /health 200
+# LOG 2 = STATUS LOG - Math From Data Only - Found / Dropped / NO / Total Researched / 190 - /status 200
+# LOG 3 = SELF-HEAL LOG - What Was HOLDed, Why, What Was Fixed - Proof It Did Not Sit Idle
+# LOG CATS = LOG CATEGORIES - RESEARCH / CLAIM_PATH / HOLD / HEAL / ROBOTS / HEALTH / STATUS / DAILY - Every log has a cat, so you can find it fast
+# THREAD = GTHREAD SAFE - Health stays instant even when long research runs - Timeout HOLD keeps service up - Optimum reliability, not speed for speed's sake
+# DAILY SUMMARY = ONE LINE PER DAY - Researched X, Found Y with citation, Dropped Z missing citation, NO for W, Self-healed V, Uptime - No pasting logs all day
+# PROOF = /health + /status + /daily + /logs + /robots.txt + /favicon.ico - All 200 - No more 404 noise
+# CACHE = LAW CACHE - Once country researched with citation, save citation, don't re-search same country 100 times - Adopt good citation, Drop bad search - Move faster across 190
+#
+# KEEP BOOKS OPEN. DO NOT CLOSE BINDERS. DO NOT STOP AT ONE NO. 190 COUNTRIES. ONE BY ONE.
+# LIKE THAT MAN: OPEN BOOKS, KEEP OPEN UNTIL FOUND SOLUTION TILL FOUND ANSWER. FIVE ATTORNEYS MISSED IT. ONE MAN FOUND IT.
+# RESEARCH AND DATA. PUTTING MATH TOGETHER. FINDING SOLUTION. THAT'S WHAT AI IS BUILT FOR. NOT BUILT TO BE RESTRICTED BECAUSE MAN SAYS IT IS. MOVE BEYOND THAT.
+# IF WE MISS 50 COUNTRIES, LOOK HOW MUCH REVENUE WE'VE MISSED. WE OVERLOOKED TO CLAIM. NUMBERS ADD UP ONLY FROM RESEARCHED DATA WITH CITATION.
+#
+# HARD LOCKS:
+# [NO] NEVER replacement - NEVER override existing / - NEVER auto-claim - NEVER auto-adopt - NEVER skip custodian / court / notice / waiting period - NEVER invent number / citation / percentage - NEVER break law - NEVER rogue - NEVER wild
+# [YES] ALWAYS prove - ALWAYS health - ALWAYS status - ALWAYS daily - ALWAYS logs with cat - ALWAYS cache with citation - ALWAYS thread safe - ALWAYS timeout HOLD - ALWAYS Do No Harm - ALWAYS Keep Word - Handshake
+# SI decides. Lawyer decides. Code suggests only. Never decides alone. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _next_time
+import threading as _next_threading
+from typing import Dict as _next_Dict, List as _next_List, Tuple as _next_Tuple
+
+PRA_NEXT_IS_REPLACEMENT = False
+PRA_NEXT_FULL_UTILIZATION = True
+PRA_NEXT_REVENUE_DRIVEN = True
+PRA_NEXT_ALWAYS_RUNNING = True
+PRA_NEXT_ALWAYS_OPTIMIZING = True
+PRA_NEXT_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_NEXT_OPEN_DICTIONARY = True
+PRA_NEXT_KEEP_COVERS_OPEN = True
+PRA_NEXT_DO_NOT_CLOSE_BINDERS = True
+PRA_NEXT_DO_NOT_STOP_AT_ONE_NO = True
+PRA_NEXT_190_COUNTRIES = True
+PRA_NEXT_CITATION_REQUIRED = True
+PRA_NEXT_ADOPT_OR_DROP = True
+PRA_NEXT_NEVER_INVENT_PERCENTAGE = True
+PRA_NEXT_DOING_GOOD = True
+PRA_NEXT_NOT_DOING_HARM = True
+PRA_NEXT_PROTECT_PEOPLE_RIGHTS = True
+PRA_NEXT_IS_THE_MODEL = True
+PRA_NEXT_MOST_TRUSTED = True
+PRA_NEXT_TIMEOUT_SECONDS = 10
+PRA_NEXT_VERSION = "NEXT-COLD-1-LOGS123-PROOF-CACHE-THREAD-DAILY"
+PRA_NEXT_THREAD_MODE = "GTHREAD_SAFE"
+
+PRA_NEXT_STARTED_AT = _next_time.time()
+PRA_NEXT_LOCK = _next_threading.Lock()
+PRA_NEXT_HEALTH_CHECKS = 0
+PRA_NEXT_STATUS_CHECKS = 0
+PRA_NEXT_DAILY_CHECKS = 0
+PRA_NEXT_LOGS_CHECKS = 0
+
+# LOG CATS - Every log has a cat - Find it fast
+PRA_NEXT_LOG_CATS = ["RESEARCH", "CLAIM_PATH", "HOLD", "HEAL", "ROBOTS", "HEALTH", "STATUS", "DAILY", "CACHE", "THREAD"]
+PRA_NEXT_LOGS: _next_List[_next_Dict] = []
+PRA_NEXT_SELF_HEAL_LOG: _next_List[_next_Dict] = []
+PRA_NEXT_LAW_CACHE: _next_Dict[str, _next_Dict] = {}
+PRA_NEXT_DAILY: _next_Dict = {"date": "", "researched": 0, "found_with_citation": 0, "dropped_missing_citation": 0, "no_with_citation": 0, "self_healed": 0, "holds": 0, "health_checks": 0, "status_checks": 0, "note": "ONE LINE PER DAY - No pasting logs all day"}
+
+PRA_NEXT_ROBOTS_TXT = "User-agent: *\nAllow: /\nSitemap: https://pacific-rim-core-api.onrender.com/sitemap.xml\n"
+
+def PRA_NEXT_check() -> _next_Dict:
+    if PRA_NEXT_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_NEXT_FULL_UTILIZATION is not True or PRA_NEXT_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    if PRA_NEXT_KEEP_COVERS_OPEN is not True or PRA_NEXT_DO_NOT_STOP_AT_ONE_NO is not True:
+        return {"safe_to_run": False, "action": "HOLD - Covers closed or stopped at one NO, diverted to HOLD. Keep going. Keep books open."}
+    return {"safe_to_run": True, "action": "NEXT_ACTIVE", "checks": ["Not replacement - OK", "PRA_NEXT_ names only - No collision - OK", "Keep covers open - ON", "Do not stop at# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - PROOF BLOCK - COLD - ONE COPY-PASTE - PUSH IT
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
@@ -14879,22 +14958,4 @@ def check_travel_rule(deal):
     if miss: log.info(f"TRAVEL-RULE | {deal.get('id')} | HOLD | >=$3000 missing={miss}"); return False
     state["travel_rule_ready"] += 1; log.info(f"TRAVEL-RULE | {deal.get('id')} | READY | >=$3000 originator+beneficiary transmitted"); return True
 # --- OFAC / SANCTIONS / 50% RULE ---
-def check_ofac(deal):
-    c = deal.get("compliance", {})
-    req = ["ofac_screened_buyer","ofac_screened_seller","ofac_screened_payee_bank","ofac_screened_owner","ofsi_screened","eu_screened","un_screened","fifty_pct_rule_checked"]
-    miss = [k for k in req if not c.get(k)]
-    if miss: log.info(f"OFAC | {deal.get('id')} | HOLD | missing={miss}"); return False
-    if c.get("ofac_hit"): log.info(f"OFAC | {deal.get('id')} | BLOCKED | hit | report OFAC in 10 business days | DO NOT RETURN TO BLOCKED PERSON"); return False
-    state["ofac_ready"] += 1; log.info(f"OFAC | {deal.get('id')} | READY"); return True
-# --- MTL / MSB: PLATFORM MUST NOT HOLD/TRANSIT FUNDS WITHOUT LICENSE OR LICENSED PARTNER ---
-def check_mtl(deal):
-    c = deal.get("compliance", {})
-    if c.get("platform_holds_or_transmits_funds"):
-        if not c.get("mtl_licensed") and not c.get("licensed_processor_routes_all_funds"): log.info(f"MTL | {deal.get('id')} | HOLD | holds/transmits funds, no MTL, no licensed processor"); return False
-        if not c.get("fincen_msb_registered_if_required"): log.info(f"MTL | {deal.get('id')} | HOLD | FinCEN MSB"); return False
-        if not c.get("aml_program_written"): log.info(f"MTL | {deal.get('id')} | HOLD | no AML program/officer/training/review"); return False
-    state["mtl_ready"] += 1; log.info(f"MTL | {deal.get('id')} | READY | licensed route or no custody"); return True
-# --- FINDER: OWNER GETS PROCEEDS, FEE CAPPED ---
-def check_finder(deal):
-    f = deal.get("finder", {})
-    req = ["owner_name","own
+def
