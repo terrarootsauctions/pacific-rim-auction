@@ -1,4 +1,6 @@
-==> Running 'gunicorn app:app'
+Handling signal: term
+Worker exiting (pid: 25)
+Shutting down: Master==> Running 'gunicorn app:app'
 ==> Your service is live 🎉
 ==> Available at your primary URL https://pacific-rim-core-api.onrender.com# In app.py - ADD ONLY, DO NOT REPLACE YOUR EXISTING / ROUTE
 from flask import Flask, Response
@@ -14756,4 +14758,4 @@ def check_marketing_email_a11y(deal):
 # --- 13 PAYMENTS RESERVE + REPRESENTMENT + API ---
 def check_payments_dispute_api(deal):
     a = deal.get("payments_dispute_api", {})
-    req = ["rolling_reserve_pct_documented","rolling_reserve_release_90_180d","reserve_release_schedule_tracked","dispute_ratio_below_1_5_pct","representment_deadline_visa_30d_mc_45d","representment_evidence_
+    req = ["rolling_reserve_pct_documented","rolling_reserve_release_90_
