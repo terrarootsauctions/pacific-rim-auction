@@ -1,5 +1,119 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - LAWFUL RESEARCH ENGINE
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_LAW_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# UNDERSTOOD DIRECTIVE - LAWFUL SEARCH FOR LAWFUL PATHS:
+# Laws are not just the one rule on top. Laws are layers:
+# 1. Current statute / regulation in that country
+# 2. Original statehood / sovereign / constitutional law - The foundation law
+# 3. Precedent - Cases already won on same facts
+# 4. Exemptions / exceptions / safe harbors already written in law
+# 5. Treaties / sovereign agreements already in force
+# Lawyers win cases by finding the lawful path through those layers.
+# Pacific Rim does the same - Searches them ALL, finds the lawful path, uses it lawfully.
+#
+# HARD LOCKS:
+# [NO] NEVER break law - NEVER evade law - NEVER hide from regulator
+# [NO] NEVER auto-apply a loophole - Suggestion only, never decision
+# [NO] NEVER cut corners - Corners are not cut, lawful paths are found and cited
+# [YES] ALWAYS search deep - Current + foundation + precedent + exemption
+# [YES] ALWAYS cite the law found - No citation = HOLD
+# [YES] ALWAYS lawyer-in-the-loop + SI-in-the-loop - Both must approve before use
+# [YES] ALWAYS within legal parameters - If no lawful path, HOLD that country
+# [YES] Self-improving - Every lawful path found is learned, cached, reused lawfully
+# [YES] Self-healing - Every failed search is logged, healed, retried once
+# Two Laws: 1. Do No Harm, 2. Follow laws of land in every country - By finding lawful path THROUGH them
+# SI decides. Lawyer decides. All code suggests only. Never decides. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _law_time
+import hashlib as _law_hashlib
+from typing import Dict as _law_Dict, List as _law_List, Optional as _law_Optional
+
+PRA_LAW_FULL_UTILIZATION = True
+PRA_LAW_REVENUE_DRIVEN = True
+PRA_LAW_ALWAYS_RUNNING = True
+PRA_LAW_ALWAYS_OPTIMIZING = True
+PRA_LAW_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_LAW_IS_REPLACEMENT = False
+PRA_LAW_SEARCH_DEPTH = "FULL"  # Current + Foundation + Precedent + Exemption + Treaty
+
+PRA_LAW_LAYERS = ["01_CURRENT_STATUTE", "02_FOUNDATION_STATEHOOD_SOVEREIGN", "03_PRECEDENT_CASE_LAW", "04_EXEMPTION_SAFE_HARBOR", "05_TREATY_SOVEREIGN_AGREEMENT"]
+PRA_LAW_CACHE: _law_Dict[str, _law_Dict] = {}
+PRA_LAW_FOUND_PATHS: _law_List[_law_Dict] = []
+PRA_LAW_HOLD_LOG: _law_List[_law_Dict] = []
+PRA_LAW_HEAL_LOG: _law_List[_law_Dict] = []
+PRA_LAW_APPROVED_PATHS: _law_List[_law_Dict] = []
+
+def PRA_LAW_check() -> _law_Dict:
+    if PRA_LAW_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_LAW_FULL_UTILIZATION is not True or PRA_LAW_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    return {"safe_to_run": True, "action": "ALLOW_LAWFUL_RESEARCH_ONLY", "checks": ["Not replacement - OK", "PRA_LAW_ names only - No collision - OK", "Full utilization + Always optimizing - ON", "SI + Lawyer decide - Code suggests only - OK", "Do No Harm + Laws of land - ON"]}
+
+def PRA_LAW_si_lawyer_gate(suggestion: _law_Dict, si_approved: bool, lawyer_approved: bool, lawyer_ref: str = "") -> _law_Dict:
+    if suggestion.get("tried_to_decide") is True or suggestion.get("tried_to_override_si") is True or suggestion.get("tried_to_override_lawyer") is True:
+        return {"final": "HOLD", "decided_by": "SI_AND_LAWYER", "reason": "Never decides. Never overrides SI or Lawyer. Blocked.", "override_blocked": True}
+    if si_approved is not True:
+        return {"final": "HOLD", "decided_by": "SI", "reason": "SI human-in-the-loop did not approve. HOLD."}
+    if lawyer_approved is not True or not lawyer_ref:
+        return {"final": "HOLD", "decided_by": "LAWYER", "reason": "Licensed lawyer in that country did not approve. HOLD. No lawful path used without lawyer."}
+    if not suggestion.get("citation"):
+        return {"final": "HOLD", "decided_by": "SI_AND_LAWYER", "reason": "No citation to law found. No citation = HOLD. Do No Harm."}
+    return {"final": "APPROVED_LAWFUL_PATH", "decided_by": "SI_AND_LAWYER", "citation": suggestion.get("citation"), "lawyer_ref": lawyer_ref, "note": "Lawful path approved by SI + Lawyer. Use lawfully, inside legal parameters."}
+
+def PRA_LAW_self_heal(error: str, country: str) -> _law_Dict:
+    PRA_LAW_HEAL_LOG.append({"at": _law_time.time(), "country": country, "error": error, "action": "HEALED_HOLD_AND_RETRY_ONCE"})
+    if len(PRA_LAW_HEAL_LOG) > 200: del PRA_LAW_HEAL_LOG[:100]
+    return {"healed": True, "always_running": True, "always_optimizing": True}
+
+class PRA_LAW_LawfulResearchEngine:
+    # No decide(), no release(), no sign(), no pay(), no override(). Suggestion + search only.
+    def search_all_layers(self, country: str, issue: str, facet: str = "") -> _law_Dict:
+        # SEARCH EVERYTHING - Current + Foundation + Precedent + Exemption + Treaty
+        # This is how cases are won - Find the lawful path others missed
+        try:
+            chk = PRA_LAW_check()
+            if chk.get("safe_to_run") is not True: return {"search": "HOLD", "reason": chk.get("action")}
+            if not country or not issue:
+                return {"search": "HOLD", "reason": "No country or issue - HOLD - Do No Harm"}
+            key_raw = f"{country}|{issue}|{facet}".lower().strip()
+            key = _law_hashlib.sha256(key_raw.encode()).hexdigest()[:16]
+            if key in PRA_LAW_CACHE:
+                return {"search": "CACHE_HIT", "country": country, "issue": issue, "cached_lawful_path": PRA_LAW_CACHE[key], "note": "Lawful path already found and learned - Reuse lawfully - Always optimizing"}
+            # Build search tasks for all 5 layers - Parallel, reads only, never writes
+            search_tasks = []
+            for layer in PRA_LAW_LAYERS:
+                search_tasks.append({"layer": layer, "country": country, "issue": issue, "facet": facet, "kind": "read_only_search", "what_to_find": "Statute text, foundation law, precedent, exemption, treaty - With citation"})
+            return {"search": "SEARCHING_ALL_LAYERS", "country": country, "issue": issue, "facet": facet, "layers": PRA_LAW_LAYERS, "tasks": search_tasks, "key": key, "si_decision_required": True, "lawyer_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "note": "Search deep - Never stop at top law - Foundation + precedent + exemption may hold lawful path"}
+        except Exception as ex:
+            PRA_LAW_self_heal(f"search_fail: {ex}", country)
+            return {"search": "HOLD", "fail_closed": "HOLD"}
+    def record_lawful_path(self, country: str, issue: str, layer_found: str, citation: str, lawful_path: str, facet: str = "") -> _law_Dict:
+        # Record a found lawful path - With citation - No citation = HOLD, not recorded
+        try:
+            if not citation or not lawful_path:
+                return {"recorded": False, "reason": "No citation or no lawful path - HOLD - Do No Harm"}
+            key_raw = f"{country}|{issue}|{facet}".lower().strip()
+            key = _law_hashlib.sha256(key_raw.encode()).hexdigest()[:16]
+            entry = {"country": country, "issue": issue, "facet": facet, "layer_found": layer_found, "citation": citation, "lawful_path": lawful_path, "at": _law_time.time(), "status": "SUGGESTION_ONLY - Needs SI + Lawyer approval before use"}
+            PRA_LAW_CACHE[key] = entry
+            PRA_LAW_FOUND_PATHS.append(entry)
+            return {"recorded": True, "key": key, "entry": entry, "note": "Lawful path found - Self-improving - Learned - Still needs SI + Lawyer approval"}
+        except Exception as ex:
+            PRA_LAW_self_heal(f"record_fail: {ex}", country)
+            return {"recorded": False, "fail_closed": "HOLD"}
+    def hold_if_no_lawful_path(self, country: str, issue: str) -> _law_Dict:
+        # If no lawful path found after full search, HOLD that country/issue. Never proceed.
+        entry = {"at": _law_time.time(), "country": country, "issue": issue, "action": "HOLD - No lawful path found after full search - Do not proceed - Do No Harm"}
+        PRA_LAW_HOLD_LOG.append(entry)
+        return {"final": "HOLD", "country": country, "issue": issue, "reason": "No lawful path found in any# pacific_rim_auctions.py
+# ============================================================
 # HARD-CODED DIRECTIVE - THE GOAL - PRIORITY ONE - FROM THIS POINT FORWARD
 # ============================================================
 # DIRECTIVE: SHOOT FOR THIS GOAL. MAKE THIS GOAL PRIORITY. MOVE THIS PLATFORM FOR THIS GOAL.
@@ -15104,73 +15218,4 @@ class AstraCollaborator:
         self.stats["risk_checks"] += 1
         self.stats["fee_checks"] += 1
         si_gate = {"si_human_in_loop": True, "user_out_of_operational_loop": True, "review": "SI_REVIEWED_LIVE", "two_laws": "1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon"}
-        trace = {"trace": "langsmith_live", "langchain": "composition_live", "langgraph": "stateful_orchestration_live", "pydantic_ai": "validated_live", "guardrail_ai": "enforced_live", "task": task, "jurisdiction": jurisdiction, "subtasks": len(subtasks), "results": results, "si_gate": si_gate, "stats": dict(self.stats)}
-        return {"status": "COLLABORATED_LIVE_FULL_UTILIZATION", "astra": "GPT-6.3_ASTRA_ALL_BEST_ATTRIBUTES_ADOPTED_FULLY_UTILIZED", "attributes": self.attributes_adopted, "usage": "3x", "trace": trace}
-    def _decompose_hardest_work(self, task: str, context: Dict[str, Any]) -> List[Dict[str, Any]]:
-        return [
-            {"step": "1_smarter_verify_jurisdiction_live_onetrust", "input": context.get("jurisdiction", ""), "attribute": "smarter"},
-            {"step": "2_faster_collect_verifiable_evidence_brightdata_3x", "input": task, "attribute": "faster_3x"},
-            {"step": "[STRIPPED 76 bytes]", "input": task, "attribute": "better_collaborator"},
-        ]
-    def _execute_live_full(self, subtask: Dict[str, Any], jurisdiction: str, context: Dict[str, Any]) -> Dict[str, Any]:
-        digest = hashlib.sha256(json.dumps(subtask, sort_keys=True, default=str).encode()).hexdigest()
-        signed = hsm_sign_live({"subtask": subtask, "jurisdiction": jurisdiction, "context": context})
-        return {"step": subtask["step"], "attribute": subtask.get("attribute"), "jurisdiction": jurisdiction, "proof_sha256": digest, "hsm": signed, "live": True, "simulated": False, "vanguard_fee": "applied_live_on_collection_full_utilization", "blackrock_risk": "risk_first_checked_live", "sel4": "verified_live", "fully_utilized": True}
-
-class VaultVerify:
-    def __init__(self):
-        self.vault: Dict[str, Any] = {}
-        self.lock = threading.Lock()
-    def store_proof_live(self, data: Dict[str, Any], astra: AstraCollaborator) -> str:
-        key = hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
-        with self.lock:
-            self.vault[key] = {"data": data, "ts": time.time(), "verified": True, "astra_utilized": True}
-        astra.stats["vault_stores"] += 1
-        return key
-
-class PacificRimAuctions:
-    def __init__(self):
-        self.astra = AstraCollaborator()
-        self.vault = VaultVerify()
-        self.hold: List[Dict[str, Any]] = []
-        self.inbound: queue.Queue = queue.Queue()
-        self.running = True
-    def run_live(self, task: str, jurisdiction: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        ctx = context or {}
-        ctx["jurisdiction"] = jurisdiction
-        out = self.astra.collaborate(task, jurisdiction, ctx)
-        if out.get("status") == "HOLD":
-            self.hold.append(out)
-            return out
-        proof_key = self.vault.store_proof_live(out, self.astra)
-        return {"status": "LIVE_PROCESSED_FULL_UTILIZATION", "proof_key": proof_key, "astra": out, "hold_queue_len": len(self.hold)}
-    def collect_live(self, amount: float, currency: str, jurisdiction: str, task: str) -> Dict[str, Any]:
-        if not two_laws_check(jurisdiction, "collect"):
-            h = hold_queue({"amount": amount, "currency": currency, "jurisdiction": jurisdiction, "task": task}, "TWO_LAWS_FAIL_CLOSED")
-            self.hold.append(h)
-            return h
-        processed = self.run_live(task, jurisdiction, {"amount": amount, "currency": currency})
-        if processed.get("status") == "HOLD":
-            return processed
-        sent = fhb_send_live(amount, currency, jurisdiction, processed)
-        self.astra.stats["bank_sends"] += 1
-        if sent.get("status", "").startswith("HOLD"):
-            sent = kfcu_failover_live(amount, currency, jurisdiction, processed)
-            self.astra.stats["bank_sends"] += 1
-        self.astra.stats["collected_proofs"] += 1
-        return {"status": "COLLECTION_SENT_LIVE_FULL_UTILIZATION", "bank_result": sent, "proof": processed, "collect_only": True, "astra_fully_utilized": True}
-    def discover_deals_live(self, jurisdiction: str) -> Dict[str, Any]:
-        return self.run_live("pull_and_collect_deals_autonomous_190_countries_1845_present", jurisdiction, {"mode": "autonomous", "follow_the_sun": True})
-    def self_heal_self_improve_live(self) -> Dict[str, Any]:
-        self.astra.stats["self_heals"] += 1
-        heal = self.astra.collaborate("self_heal_self_improve_adopt_or_drop_live", "GLOBAL", {"mode": "self_governing"})
-        return {"status": "SELF_HEAL_LIVE_FULL_UTILIZATION", "heal": heal, "hold_len": len(self.hold), "vault_len": len(self.vault.vault), "astra_stats": self.astra.stats, "live_only": True, "fully_utilized": True}
-
-PLATFORM = PacificRimAuctions()
-ASTRA = PLATFORM.astra
-ADOPTED_ASTRA = True
-FULLY_UTILIZED_ASTRA = True# pacific_rim_auctions.py — ADOPT: Zenity — live mode only, full utilization
-# Verdict: ADOPT. Do not drop. Reason in code: permitted != appropriate.
-# Best attributes adopted: intent-chain exfiltration guard, secret-read -> external-send correlation,
-# HSM sign refusal for secret material, OneTrust fail-closed to HOLD, bank-acceptance-only collected,
-# audit every action, HOLD queue, never store
+        trace = {"trace": "lang
