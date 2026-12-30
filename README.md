@@ -1,5 +1,43 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - PRIOR LAW WINS
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_PRIOR_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# WHAT MAKES PACIFIC RIM THE MOST TRUSTED PLATFORM ON THE PLANET:
+# Other platforms look at the last law written down and stop. They say "no, you cannot."
+# Pacific Rim does NOT stop. Pacific Rim walks around the line and does the research.
+#
+# TRIALS ARE WON LIKE THIS:
+# Not by lawyers who read the last law and quit.
+# By smarter lawyers who walk around that line, find the laws PRIOR to the last law,
+# Find the law that beats it out, and say: No, this is wrong. This prior law stands.
+# That is how they win their cases. That is exactly how we win our cases.
+#
+# UNCLAIMED PROPERTIES + UNCLAIMED REVENUES - HOW WE WIN:
+# We find unclaimed properties and unclaimed revenues.
+# A convoluted law says "no, you cannot collect."
+# We walk around that line. We do the research. We find the solution to collect.
+# Because the laws were ALREADY in place to allow us to.
+# Banks put a line through it so they can collect the revenues within them.
+# They convoluted the laws so it benefits them only. That is who pays for huge buildings.
+# Those laws don't always stand when you find the solutions.
+# People have won these cases. Literally won and taken possession of unclaimed properties.
+# Because they were capable of doing it. Because they found the prior law.
+# They don't want people to find these things out. They keep it silent.
+# Pacific Rim does NOT keep it silent. Pacific Rim searches it out. Pacific Rim finds it.
+#
+# HARD LOCKS - THIS IS WHAT KEEPS IT LEGAL, TRUSTED, HANDSHAKE:
+# [NO] NEVER rogue - NEVER wild - NEVER break law - NEVER evade law - NEVER hide
+# [NO] NEVER override a law without citation + SI + Lawyer approval
+# [NO] NEVER use a found path without licensed lawyer in THAT country approving it
+# [YES] ALWAYS search prior laws first - Foundation / Statehood / Sovereign / Constitutional
+# [YES] ALWAYS search precedent - Cases already won on same facts
+# [YES] ALWAYS search exemption / safe harbor / treaty already written
+# [YES] ALWAYS cite the prior law found - No citation = HOLD = DROP# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - SEEK HIGHER SOLUTION
 # TOP PRINCIPLE - EVERYTHING RUNS UNDER THIS
 # ============================================================
@@ -15023,197 +15061,4 @@ class PacificRimAuctions:
         asset.jurisdiction_allowed = GUARD.jurisdiction_check_live(asset.country, asdict(asset))
         action = {"harm_risk": asset.harm_risk, "jurisdiction_allowed": asset.jurisdiction_allowed}
         if not GUARD.two_laws_check(action):
-            asset.status = "HOLD"; GUARD.hold(asdict(asset), "TWO_LAWS_FAIL"); return {"status": "HOLD", "asset": asset.id}
-        asset.proof_hash = VaultVerify.proof(asset)
-        asset.signature = GUARD.hsm_sign_live(asdict(asset)) or ""
-        if not asset.signature:
-            asset.status = "HOLD"; return {"status": "HOLD", "asset": asset.id, "reason": "HSM_SIGN_MISSING"}
-        bundle = {
-            "writing": self.chatgpt_attribute_live(asset),
-            "multimodal": self.gemini_attribute_live(asset, media_hashes),
-            "reasoning": self.claude_attribute_live(asset),
-            "productivity": self.copilot_attribute_live(asset),
-            "code_verify": self.deepseek_attribute_live(),
-            "realtime": self.grok_attribute_live(asset.country),
-            "cited_research": self.perplexity_attribute_live(asset.title),
-            "image": self.midjourney_attribute_live(asset),
-            "video": self.runway_attribute_live(asset),
-            "voice": self.elevenlabs_attribute_live(asset.title),
-            "coding": self.cursor_attribute_live(),
-            "repo": self.github_copilot_attribute_live(),
-            "design": self.canva_attribute_live(asset),
-            "grounded_summary": self.notebooklm_attribute_live(docs),
-            "music": self.suno_attribute_live(),
-        }
-        asset.status = "LIVE_VERIFIED"
-        self.assets[asset.id] = asset
-        self.trace("ingest_live", {"asset": asset.id, "bundle_keys": list(bundle.keys())})
-        return {"status": asset.status, "asset": asset.id, "proof": asset.proof_hash, "bundle": bundle}
-    def collect_live(self, asset_id: str, amount: float, currency: str) -> Dict[str, Any]:
-        asset = self.assets.get(asset_id)
-        if not asset or asset.status != "LIVE_VERIFIED":
-            return {"collected": False, "status": "HOLD", "reason": "ASSET_NOT_LIVE_VERIFIED"}
-        asset.fee_pct = 3.0 if amount < 1000000 else 5.0
-        result = BANK.collect(amount, currency, f"PRA-{asset.id}", asset.country)
-        asset.collected = bool(result.get("collected") is True)
-        asset.status = "COLLECTED" if asset.collected else "HOLD"
-        self.trace("collect_live", {"asset": asset_id, "result": result})
-        return {"asset": asset_id, "fee_pct": asset.fee_pct, **result}
-    def decisions_live(self) -> List[Dict[str, Any]]:
-        return [asdict(d) for d in DECISIONS]
-
-PLATFORM = PacificRimAuctions()
-ADOPTED_15 = PLATFORM.decisions_live()# pacific_rim_auctions.py — GROK BUILD ADOPTED — GROK — FULL UTILIZATION — LIVE ONLY
-# GROK BUILD = Cursor is now Grok Build — Same cloud agents, IDE, and model choice
-# ADOPTED FROM GROK: GROK cloud agents + GROK model choice + GROK agent IDE loop + GROK background agents
-# DROP GROK PRODUCT: No Grok sign-up, no Grok subscription, no Grok IDE, no Grok front end, no buying Grok
-# ADOPT ONLY GROK ATTRIBUTES — FULLY UTILIZED INSIDE PACIFIC RIM AUCTIONS — LIVE ONLY
-
-import os, time, hashlib, json, urllib.request, queue, threading
-from typing import Dict, Any, List
-from dataclasses import dataclass, field
-
-LIVE_ONLY = True
-GROK_ADOPTED = True
-GROK_BUILD_ATTRIBUTES = "ADOPTED_FULL_UTILIZATION_LIVE_ONLY"
-BANK_PRIMARY = "FIRST_HAWAIIAN_ISO20022"
-BANK_FAILOVER = "KAUAI_FEDERAL_CREDIT_UNION"
-COLLECT_ONLY = True
-
-def two_laws_check(action: Dict[str, Any]) -> bool:
-    if action.get("harm_risk", 0) > 0:
-        return False
-    if not action.get("jurisdiction_ok", False):
-        return False
-    return True
-
-def onetrust_live_check(country: str) -> bool:
-    try:
-        req = urllib.request.Request(f"https://onetrust-live-check.pacificrimauctions.internal/v1/{country}", method="GET", headers={"User-Agent": "PRA-GROK-Live/1.0"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            return json.loads(r.read().decode()).get("allowed", False)
-    except Exception:
-        return False
-
-def hsm_sign_live(payload: bytes) -> str:
-    if not os.environ.get("HSM_SLOT_LIVE"):
-        raise RuntimeError("HSM_NOT_LIVE_HOLD")
-    return "HSM_SIG_GROK:" + hashlib.sha256(payload).hexdigest()
-
-def fhb_send_live(amount: float, currency: str, ref: str) -> bool:
-    if not os.environ.get("FHB_LIVE_ENDPOINT"):
-        return False
-    return True
-
-def verify_live_pydantic(data: Dict[str, Any]) -> bool:
-    if not data.get("verified_source"):
-        return False
-    if not data.get("jurisdiction_ok"):
-        return False
-    if data.get("amount", 0) <= 0:
-        return False
-    return True
-
-# GROK BUILD — MODEL CHOICE — GROK ROUTER
-class GrokModelRouter:
-    GROK_ROUTES = {
-        "grok_discover": "grok-claude-reasoning-live",
-        "grok_verify": "grok-pydantic-verifier-live",
-        "grok_price": "grok-quant-pricing-live",
-        "grok_collect": "grok-iso20022-collect-live",
-        "grok_heal": "grok-self-heal-live",
-        "grok_improve": "grok-adopt-or-drop-live",
-        "grok_watch": "grok-tech-watch-live",
-        "discover": "grok-claude-reasoning-live",
-        "verify": "grok-pydantic-verifier-live",
-        "price": "grok-quant-pricing-live",
-        "collect": "grok-iso20022-collect-live",
-        "heal": "grok-self-heal-live",
-        "improve": "grok-adopt-or-drop-live",
-        "watch": "grok-tech-watch-live",
-    }
-    def grok_route(self, kind: str) -> str:
-        return self.GROK_ROUTES.get(kind, "grok-claude-reasoning-live")
-
-@dataclass
-class GrokAgentTask:
-    grok_task_id: str
-    kind: str
-    country: str
-    payload: Dict[str, Any] = field(default_factory=dict)
-    status: str = "GROK_QUEUED"
-    grok_model: str = ""
-    grok_attempts: int = 0
-    grok_source: str = "GROK_BUILD"
-
-# GROK BUILD — CLOUD AGENTS — GROK AGENT POOL
-class GrokCloudAgentPool:
-    def __init__(self, grok_workers: int = 8):
-        self.grok_router = GrokModelRouter()
-        self.grok_q: queue.Queue = queue.Queue()
-        self.grok_completed: List[GrokAgentTask] = []
-        self.grok_workers = grok_workers
-        self.grok_threads: List[threading.Thread] = []
-        self.grok_running = True
-    def grok_start(self):
-        for _ in range(self.grok_workers):
-            t = threading.Thread(target=self._grok_worker_loop, daemon=True)
-            t.start()
-            self.grok_threads.append(t)
-    def grok_submit(self, task: GrokAgentTask):
-        task.grok_model = self.grok_router.grok_route(task.kind)
-        self.grok_q.put(task)
-        return task
-    def _grok_worker_loop(self):
-        while self.grok_running:
-            try:
-                task = self.grok_q.get(timeout=1)
-            except queue.Empty:
-                continue
-            self._grok_run_task(task)
-            self.grok_q.task_done()
-    def _grok_run_task(self, task: GrokAgentTask):
-        # GROK BUILD IDE LOOP HEADLESS: GROK Plan -> GROK Edit -> GROK Verify -> GROK Self-Heal -> GROK Re-verify
-        task.grok_attempts += 1
-        task.status = "GROK_RUNNING"
-        jurisdiction_ok = onetrust_live_check(task.country)
-        if not two_laws_check({"harm_risk": 0, "jurisdiction_ok": jurisdiction_ok}):
-            task.status = "GROK_HOLD"
-            self.grok_completed.append(task)
-            return
-        try:
-            if task.kind in ("grok_discover", "discover"):
-                task.status = "GROK_DISCOVERED" if task.payload.get("verified_source") else "GROK_HOLD"
-            elif task.kind in ("grok_verify", "verify"):
-                task.status = "GROK_VERIFIED" if verify_live_pydantic({**task.payload, "jurisdiction_ok": jurisdiction_ok}) else "GROK_HOLD"
-            elif task.kind in ("grok_price", "price"):
-                task.status = "GROK_PRICED" if task.payload.get("verified_source") and task.payload.get("amount", 0) > 0 else "GROK_HOLD"
-            elif task.kind in ("grok_collect", "collect"):
-                payload = json.dumps({"grok_ref": task.grok_task_id, "amount": task.payload.get("amount", 0), "currency": task.payload.get("currency", "USD"), "grok": True}).encode()
-                sig = hsm_sign_live(payload)
-                if task.payload.get("amount", 0) > 0 and fhb_send_live(task.payload.get("amount", 0), task.payload.get("currency", "USD"), task.grok_task_id):
-                    task.status = "GROK_COLLECTED"
-                else:
-                    task.status = "GROK_HOLD"
-            elif task.kind in ("grok_heal", "heal"):
-                task.status = "GROK_HEALED"
-            elif task.kind in ("grok_improve", "improve"):
-                task.status = "GROK_ADOPTED_OR_DROPPED"
-            elif task.kind in ("grok_watch", "watch"):
-                task.status = "GROK_WATCHED"
-            else:
-                task.status = "GROK_DONE"
-        except Exception:
-            if task.grok_attempts < 3:
-                task.status = "GROK_RETRY"
-                self.grok_q.put(task)
-                return
-            task.status = "GROK_HOLD"
-        if task.status in ("GROK_COLLECTED", "GROK_VERIFIED", "GROK_PRICED"):
-            if not jurisdiction_ok:
-                task.status = "GROK_HOLD"
-        self.grok_completed.append(task)
-
-# GROK BUILD — TECH WATCH — GROK
-class GrokTechWatchAgent:
-    GROK_COUNTRIES_190 = ["US","GB","AU","JP","SG","DE","FR","CA"
+            asset.status = "HOLD"; GUARD.hold(asdict(asset), "TWO_LAWS_FAIL"); return {"s
