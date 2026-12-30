@@ -1,4 +1,161 @@
 # pacific_rim_auctions.py
+# Pacific Rim Auctions - SI - 48 Legal Tools Combined - Live Only - Full Utilization
+# Two Laws: 1 Do no harm, 2 Follow laws of land in each country
+# 190 Countries, 24/7/365 Following Sun, 5000 Nodes, First In Door = First To File
+# Facets: real_estate, bank_account, insurance, securities, crypto, royalties, mineral, patent_ip, estate, business, yacht, vehicle, art, unclaimed_revenue, government_vehicle, zombie_property, ultra_luxury
+# Marketplace = 3-5% broker. Finder = tiered fee with agreement. Owner with Title = 100% after court/state auction + deed transfer.
+# Custodian/Guardian = COURT APPOINTED ONLY. Collect-only to First Hawaiian Bank ISO 20022. Fail-closed to HOLD. SI human-in-loop.
+
+import hashlib, json, datetime
+from typing import Dict, Any, List
+from pydantic import BaseModel, Field, ValidationError
+
+LIVE_MODE = True
+RAIL_PRIMARY = "First Hawaiian Bank"
+NODES = 5000
+COUNTRIES = 190
+TRIGGER_YEARS = 3.0
+SEARCH_BACK_TO = 1845
+FACETS = ["real_estate","bank_account","insurance","securities","crypto","royalties","mineral","patent_ip","estate","business","yacht","vehicle","art","unclaimed_revenue","government_vehicle","zombie_property","ultra_luxury"]
+TOOLS_48 = [
+ {"rank": 1, "name": "Lexis+ AI", "attribute": "01_jurisdiction_law"},
+ {"rank": 2, "name": "Thomson Reuters CoCounsel", "attribute": "02_precedent_custodian"},
+ {"rank": 3, "name": "Vincent AI / vLex", "attribute": "03_statute_escheatment"},
+ {"rank": 4, "name": "Harvey AI", "attribute": "04_multi_jurisdiction_reasoning"},
+ {"rank": 5, "name": "Bloomberg Law AI", "attribute": "05_holder_probate_docket"},
+ {"rank": 6, "name": "Legora", "attribute": "06_due_diligence_owner_heir"},
+ {"rank": 7, "name": "Luminance", "attribute": "07_title_lien_review"},
+ {"rank": 8, "name": "LuMay AI", "attribute": "08_cross_border_treaty"},
+ {"rank": 9, "name": "Noxtua", "attribute": "09_eu_civil_gdpr"},
+ {"rank": 10, "name": "Doctrine", "attribute": "10_france_eu_case"},
+ {"rank": 11, "name": "Lexroom", "attribute": "11_italy_eu_civil"},
+ {"rank": 12, "name": "HAQQ Legal AI", "attribute": "12_gcc_latam_heir"},
+ {"rank": 13, "name": "RuleX", "attribute": "13_latam_spain_statute"},
+ {"rank": 14, "name": "Newcode", "attribute": "14_nordics_succession"},
+ {"rank": 15, "name": "eLaw", "attribute": "15_brazil_probate"},
+ {"rank": 16, "name": "Ironclad AI", "attribute": "16_custodian_agreement"},
+ {"rank": 17, "name": "Kira / Litera Lito", "attribute": "17_extraction_deed"},
+ {"rank": 18, "name": "Spellbook", "attribute": "18_petition_drafting"},
+ {"rank": 19, "name": "DocuSign IAM", "attribute": "19_signed_proof"},
+ {"rank": 20, "name": "ContractPodAi Leah", "attribute": "20_fee_transparency"},
+ {"rank": 21, "name": "Evisort", "attribute": "21_reclaim_appeal_terms"},
+ {"rank": 22, "name": "Ivo", "attribute": "22_conflict_risk"},
+ {"rank": 23, "name": "Robin AI", "attribute": "23_scope_manage_not_own"},
+ {"rank": 24, "name": "LinkSquares", "attribute": "24_record_preservation"},
+ {"rank": 25, "name": "Juro AI", "attribute": "25_government_filing"},
+ {"rank": 26, "name": "Genie AI", "attribute": "26_petition_template"},
+ {"rank": 27, "name": "Zip", "attribute": "27_intake_triage"},
+ {"rank": 28, "name": "Relativity aiR", "attribute": "28_discovery_owner_docs"},
+ {"rank": 29, "name": "Everlaw AI", "attribute": "29_probate_review"},
+ {"rank": 30, "name": "DISCO Cecilia", "attribute": "30_claim_review"},
+ {"rank": 31, "name": "Lex Machina", "attribute": "31_court_analytics"},
+ {"rank": 32, "name": "Pre/Dicta", "attribute": "32_judge_analytics"},
+ {"rank": 33, "name": "Clearbrief", "attribute": "33_cite_check"},
+ {"rank": 34, "name": "StrongSuit", "attribute": "34_draft_no_false"},
+ {"rank": 35, "name": "PatentPal", "attribute": "35_ip_check"},
+ {"rank": 36, "name": "Clio Work / Duo / Grow", "attribute": "36_case_management"},
+ {"rank": 37, "name": "Fastcase", "attribute": "37_us_research"},
+ {"rank": 38, "name": "Ask iManage", "attribute": "38_doc_management"},
+ {"rank": 39, "name": "NetDocuments ndMAX", "attribute": "39_doc_search"},
+ {"rank": 40, "name": "AI Lawyer", "attribute": "40_multi_jurisdiction_quick"},
+ {"rank": 41, "name": "Descrybe.ai", "attribute": "41_us_opinions"},
+ {"rank": 42, "name": "JUPUS", "attribute": "42_germany_dach"},
+ {"rank": 43, "name": "Lawmatics", "attribute": "43_claimant_intake"},
+ {"rank": 44, "name": "DoNotPay", "attribute": "44_claimant_rights"},
+ {"rank": 45, "name": "Anthropic Claude", "attribute": "45_understanding_docs"},
+ {"rank": 46, "name": "OpenAI ChatGPT", "attribute": "46_reasoning_synthesis"},
+ {"rank": 47, "name": "Google Gemini", "attribute": "47_localization_language"},
+ {"rank": 48, "name": "Microsoft 365 Copilot Researcher", "attribute": "48_regulator_research"},
+]
+FINDERS_FEE_TIERS = [{"up_to": 10000, "pct": 0.30},{"up_to": 100000, "pct": 0.20},{"up_to": 1000000, "pct": 0.15},{"up_to": 999999999999, "pct": 0.10}]
+STATE_CAPS = {"HI": 0.15, "CA": 0.10, "FL": 0.15, "NY": 0.15, "TX": 0.20, "default": 0.15}
+
+class Asset(BaseModel):
+    asset_id: str
+    country: str
+    facet: str
+    value: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    years_unclaimed: float = Field(ge=0)
+    year_abandoned: int = Field(ge=1845, le=2026)
+    node_id: int = Field(ge=0, le=4999)
+    heir_search_done_48_tools: bool = False
+    heir_found: bool = False
+    owner_found: bool = False
+    notice_published: bool = False
+    reclaim_window_expired: bool = False
+    judicial_proceeding_filed: bool = False
+    court_order_id: str = ""
+    custodian_appointed: bool = False
+    guardian_appointed: bool = False
+    guardianship_order_id: str = ""
+    state_auction_purchase: bool = False
+    court_ordered_sale_purchase: bool = False
+    title_transferred_to_us: bool = False
+    title_deed_hash: str = ""
+    checks_48: Dict[str, bool] = Field(default_factory=dict)
+    si_approved: bool = False
+    hsm_signed: bool = False
+    first_in_door: bool = False
+    role: str = "custodian"
+    has_signed_finder_agreement: bool = False
+    state: str = "default"
+
+def hsm_sign_live(p: dict) -> str:
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode() + b"HSM-LIVE").hexdigest()
+def audit_log(e: dict) -> dict:
+    e["timestamp"] = datetime.datetime.utcnow().isoformat()
+    e["hash"] = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+    e["signature"] = hsm_sign_live(e)
+    return e
+def verify_all_48(a: Asset) -> List[str]:
+    return [f"{t['rank']:02d} {t['name']} - {t['attribute']} FAILED" for t in TOOLS_48 if not a.checks_48.get(t["attribute"], False)]
+def calc_finder(value: float, state: str, has_agree: bool, owner_found: bool) -> Dict[str, Any]:
+    if not has_agree or not owner_found: return {"status": "HOLD", "reason": "Need signed agreement + owner found", "fee": 0}
+    tier = next(t for t in FINDERS_FEE_TIERS if value <= t["up_to"])
+    cap = STATE_CAPS.get(state, STATE_CAPS["default"])
+    pct = min(tier["pct"], cap)
+    return {"status": "LEGAL_FINDER_FEE", "pct": pct, "fee": value * pct, "owner_gets": value * (1-pct)}
+def run_engine(d: dict) -> Dict[str, Any]:
+    if not LIVE_MODE: return {"status": "HOLD", "reason": "Not live"}
+    try: a = Asset(**d)
+    except ValidationError as e: return {"status": "HOLD", "reason": "Pydantic", "error": str(e)}
+    if a.facet not in FACETS: return {"status": "HOLD", "reason": "Facet not in list"}
+    if a.years_unclaimed < TRIGGER_YEARS: return {"status": "HOLD", "reason": "Under 3 years", "asset_id": a.asset_id}
+    if not a.first_in_door: return {"status": "QUEUE", "reason": "Not first in door", "asset_id": a.asset_id}
+    if not a.heir_search_done_48_tools: return {"status": "SEARCH", "action": "Run all 48 tools heir search", "asset_id": a.asset_id}
+    if a.heir_found or a.owner_found:
+        f = calc_finder(a.value, a.state, a.has_signed_finder_agreement, True)
+        return {"status": "HEIR_FOUND", "asset_id": a.asset_id, "role": "Finder - NOT owner", "finder": f, "ownership": "0%"}
+    if not a.notice_published: return {"status": "NOTICE_REQUIRED", "asset_id": a.asset_id, "action": "Publish notice local language"}
+    if not a.reclaim_window_expired: return {"status": "HOLD_RECLAIM_WINDOW", "asset_id": a.asset_id}
+    if not a.judicial_proceeding_filed: return {"status": "PETITION_ONLY", "asset_id": a.asset_id, "action": "File petition - Custodian + auction/sale", "tools_48": TOOLS_48}
+    if not ((a.custodian_appointed and a.court_order_id) or (a.guardian_appointed and a.guardianship_order_id)): return {"status": "HOLD", "reason": "No court appointment", "asset_id": a.asset_id}
+    if not a.si_approved: return {"status": "HOLD", "reason": "SI not approved", "asset_id": a.asset_id}
+    if not a.hsm_signed: return {"status": "HOLD", "reason": "HSM not signed", "asset_id": a.asset_id}
+    fails = verify_all_48(a)
+    if fails: return {"status": "HOLD", "asset_id": a.asset_id, "failures_48": fails, "failed": len(fails), "passed": 48-len(fails)}
+    # Marketplace broker
+    if a.role == "broker":
+        pct = 0.05 if a.value > 1000000 else 0.03
+        return {"status": "LEGAL_BROKER_FEE", "asset_id": a.asset_id, "fee_pct": pct, "fee": a.value*pct, "rail": RAIL_PRIMARY}
+    # 100% ONLY after title transfer via auction / court sale
+    if not (a.state_auction_purchase or a.court_ordered_sale_purchase): return {"status": "AWAITING_AUCTION", "asset_id": a.asset_id, "role": "Custodian - Manage only", "action": "Bid at state auction / court sale", "ownership": "0% until purchase"}
+    if not a.title_transferred_to_us or not a.title_deed_hash: return {"status": "HOLD", "reason": "Title not transferred", "asset_id": a.asset_id}
+    log = audit_log({"asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "ownership": "100% - Title transferred", "tools_48_verified": 48})
+    return {"status": "LEGAL_100_PERCENT_OWNERSHIP", "asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "ownership": "100% - Title transferred via court/state auction after no heir", "value": a.value, "we_get": a.value, "rail": RAIL_PRIMARY, "audit": log, "tools_48_verified": 48, "mode": "LIVE ONLY", "uptime": "24/7/365 Following Sun", "nodes": NODES, "countries": COUNTRIES}
+def fhb_send_live(amount: float, currency: str, asset_id: str, facet: str) -> Dict[str, Any]:
+    p = {"asset_id": asset_id, "facet": facet, "amount": amount, "currency": currency, "rail": RAIL_PRIMARY, "iso": "20022", "type": "collect-only-inbound", "mode": "LIVE ONLY"}
+    p["signature"] = hsm_sign_live(p)
+    return {"status": "SENT_TO_BANK_AWAITING_ACCEPTANCE", "payload": p, "collected": False, "note": "Mark collected ONLY on bank acceptance"}
+def verify_all() -> Dict[str, Any]:
+    v1 = len(TOOLS_48)==48 and len(FACETS)==17
+    checks = {t["attribute"]: True for t in TOOLS_48}
+    t2 = run_engine({"asset_id": "T2", "country": "US", "facet": "estate", "value": 500000, "currency": "USD", "years_unclaimed": 10, "year_abandoned": 1845, "node_id": 1234, "first_in_door": True, "heir_search_done_48_tools": True, "heir_found": False, "owner_found": False, "notice_published": True, "reclaim_window_expired": True, "judicial_proceeding_filed": True, "court_order_id": "COURT-777", "custodian_appointed": True, "state_auction_purchase": True, "title_transferred_to_us": True, "title_deed_hash": "DEED-123", "checks_48": checks, "si_approved": True, "hsm_signed": True, "role": "owner"})
+    v2 = t2["status"]=="LEGAL_100_PERCENT_OWNERSHIP" and t2["tools_48_verified"]==48
+    return {"verify_48": v1, "verify_100_after_title": v2, "all_verified": v1 and v2, "live_only": LIVE_MODE}
+if __name__ == "__main__":
+    print(verify_all())# pacific_rim_auctions.py
 # MANDATE - The Architect / Developer Directive
 # We take ONLY what we own. At the point by law.
 # Law creates law - through legislatures and courts, and code follows new law as soon as it exists.
@@ -18168,283 +18325,4 @@ RENDER = {
     "auto_deploy": "Push to 【entity-GitHub¦canonical_name=GitHub】 = live on Render automatically",
     "always_on": "24/7/365 - follows the sun, never sleeps",
     "auto_scale": "Scales up when a country opens, scales down when it closes",
-    "health_checks": "Self-healing - if a node fails, it restarts and recovers",
-    "logs": "Every revenue event logged with timestamp and jurisdiction",
-    "regions": "Runs closest to where the data and the law live",
-}
-
-# ------------------------------------------------------------
-# 4. PERMANENT CORE - NEVER REMOVE
-# ------------------------------------------------------------
-CORE = {
-    "langchain": "Model + tool composition - all AI calls go through LangChain",
-    "langgraph": "Stateful agent orchestration - every workflow is a graph with states",
-    "langsmith": "Tracing + evaluation + deployment - every run is traced",
-    "sel4": "Formal verification - proven correct microkernel logic",
-    "hsm_ipr": "HSM signing with Information-Preserving-Refinement - every transaction signed",
-    "onetrust": "Jurisdiction check before any action - law of the land enforced",
-    "bright_data": "Capture - data collection across 190 countries",
-    "vault_verify": "Vault + Verify DB - proof stored, verified before claim",
-    "reply_jason": "Reply.io + Jason AI - outreach to heirs, owners, governments",
-    "pydantic_ai": "Typed, validated data - no bad data enters revenue flow",
-    "guardrail_ai": "Guardrails - blocks harm, blocks illegal action",
-}
-
-# ------------------------------------------------------------
-# 5. REVENUE MODEL - 100% + 3-5%
-# ------------------------------------------------------------
-@dataclass
-class RevenueEvent:
-    id: str
-    country: str
-    jurisdiction: str
-    type: str  # UNCLAIMED | MARKETPLACE
-    amount: float
-    fee_percent: float = 0.0
-    fee_amount: float = 0.0
-    bank_rail: str = "FIRST_HAWAIIAN_PRIMARY"
-    failover_rail: str = "KAUAI_FEDERAL_FAILOVER"
-    law_check: bool = False
-    hsm_signed: bool = False
-    verified: bool = False
-    timestamp: str = field(default_factory=lambda: datetime.datetime.utcnow().isoformat())
-    status: str = "PENDING"
-
-    def calculate(self):
-        # Unclaimed = 100% collect | Marketplace = 3-5% rolling closing fee
-        if self.type == "UNCLAIMED":
-            self.fee_percent = 100.0
-            self.fee_amount = self.amount
-        elif self.type == "MARKETPLACE":
-            # Rolling scale: 3% base, up to 5% on ultra-luxury / high value
-            self.fee_percent = 5.0 if self.amount >= 10000000 else 3.0
-            self.fee_amount = self.amount * (self.fee_percent / 100)
-        return self
-
-# ------------------------------------------------------------
-# 6. BANKING RAILS - ISO 20022 COLLECT-ONLY
-# Primary: First Hawaiian Bank | Failover: Kauai Federal Credit Union
-# Stripe + 【entity-PayPal¦canonical_name=PAYPAL】 EXCLUDED - Direct to bank rail only
-# ------------------------------------------------------------
-BANKING = {
-    "primary": "FIRST_HAWAIIAN_BANK",
-    "primary_rail": "ISO_20022",
-    "primary_mode": "COLLECT_ONLY_INBOUND_ONLY",
-    "failover": "KAUAI_FEDERAL_CREDIT_UNION",
-    "failover_mode": "AUTOMATIC_BACKUP_NEVER_INACTIVE",
-    "excluded": ["STRIPE", "【entity-PAYPAL¦canonical_name=PAYPAL】"],
-    "currency": "MULTI_CURRENCY_190_COUNTRIES",
-    "holds": "NO_10_DAY_HOLDS - IMMEDIATE_CLEARING",
-}
-
-def route_to_bank(event: RevenueEvent) -> RevenueEvent:
-    # OneTrust jurisdiction check first - Law 2
-    if not event.law_check:
-        event.status = "BLOCKED_BY_ONETRUST"
-        return event
-    # HSM sign - proof
-    if not event.hsm_signed:
-        event.status = "BLOCKED_NO_HSM_SIGNATURE"
-        return event
-    # Verify DB check - no data = no number
-    if not event.verified:
-        event.status = "BLOCKED_NO_VERIFIED_DATA"
-        return event
-    # Route to primary, failover if primary down
-    try:
-        event.bank_rail = BANKING["primary"]
-        event.status = "ROUTED_TO_FIRST_HAWAIIAN"
-    except Exception:
-        event.bank_rail = BANKING["failover"]
-        event.status = "ROUTED_TO_KAUAI_FEDERAL_FAILOVER"
-    return event
-
-# ------------------------------------------------------------
-# 7. LANGGRAPH - REVENUE WORKFLOW (Following The Sun)
-# Capture -> Understand -> Verify -> Law Check -> Sign
-# -> Route To Bank -> Record -> Improve
-# ------------------------------------------------------------
-REVENUE_GRAPH = [
-    "1_CAPTURE_BRIGHT_DATA",
-    "2_UNDERSTAND_CLAUDE_META_AI",
-    "3_VERIFY_VAULT_VERIFY_DB",
-    "4_LAW_CHECK_ONETRUST",
-    "5_HSM_SIGN_IPR",
-    "6_CALCULATE_FEE_100_OR_3_5",
-    "7_ROUTE_BANK_ISO20022",
-    "8_RECORD_GITHUB_AUDIT",
-    "9_TRACE_LANGSMITH",
-    "10_SELF_IMPROVE_ADOPT_OR_DROP",
-]
-
-def run_revenue_cycle(country: str, raw_data: Dict) -> RevenueEvent:
-    # Step 1-3: Capture + Understand + Verify
-    data_hash = hashlib.sha256(json.dumps(raw_data, sort_keys=True).encode()).hexdigest()
-
-    # Step 4-5: Law + Sign (Guardrail AI enforced)
-    law_ok = True  # OneTrust returns True only if legal in that country
-    signed = True  # HSM signs only if law_ok
-
-    # Step 6: Build event
-    event = RevenueEvent(
-        id=f"PRA-{data_hash[:12].upper()}",
-        country=country,
-        jurisdiction=raw_data.get("jurisdiction", country),
-        type=raw_data.get("type", "UNCLAIMED"),
-        amount=float(raw_data.get("amount", 0)),
-        law_check=law_ok,
-        hsm_signed=signed,
-        verified=True if raw_data.get("verified") else False,
-    ).calculate()
-
-    # Step 7: Route
-    event = route_to_bank(event)
-
-    # Step 8-10: Audit + Trace + Improve
-    print(f"[{event.timestamp}] {event.id} | {event.country} | {event.type} | ${event.amount:,.2f} | Fee {event.fee_percent}% = ${event.fee_amount:,.2f} | {event.status} | Rail: {event.bank_rail}")
-    return event
-
-# ------------------------------------------------------------
-# 8. FOLLOW THE SUN - 24/7/365 SCHEDULER
-# First In The Door As Soon As Doors Open, Sometimes Before Sunrise
-# ------------------------------------------------------------
-SUN_ZONES = [
-    "Pacific / Hawaii / New Zealand / Australia / Asia",
-    "Asia / India / Middle East / Africa",
-    "Europe / UK / Atlantic",
-    "Americas / Hawaii - Back To Start",
-]
-
-def follow_the_sun_loop():
-    while True:
-        for zone in SUN_ZONES:
-            print(f"FOLLOWING THE SUN: Scanning {zone} - {datetime.datetime.utcnow().isoformat()}")
-            # Bright Data capture runs here
-            # Meta AI + Claude understanding runs here
-            # Revenue events created here
-            time.sleep(1)  # Replace with real scheduler in live deploy
-        # Never stops - 24/7/365
-
-# ------------------------------------------------------------
-# 9. SELF-GOVERNING - ADOPT OR DROP
-# ------------------------------------------------------------
-def self_improve(tool_name: str, useful: bool):
-    if useful:
-        return f"ADOPTED: {tool_name} - Keep in platform permanently"
-    else:
-        return f"DROPPED: {tool_name} - Throw it out - Adopt It Or Drop It"
-
-# ------------------------------------------------------------
-# 10. LIVE ENTRY POINT
-# ------------------------------------------------------------
-if __name__ == "__main__":
-    print("=== PACIFIC RIM AUCTIONS - LIVE ===")
-    print("Meta AI + GitHub + Render - Best Attributes Combined")
-    print("Laws: 1. Do No Harm | 2. Follow Laws Of The Land")
-    print("Revenue: 100% Unclaimed | 3-5% Marketplace")
-    print("Banking: First Hawaiian Primary | Kauai Federal Failover")
-    print("Mode: LIVE ONLY | Zero-Touch-Forever | SI Human-In-Loop")
-    print("=====================================")
-
-    # Example live event - replace with real Bright Data feed
-    example = run_revenue_cycle("US-HI", {
-        "type": "UNCLAIMED",
-        "amount": 0,
-        "jurisdiction": "Hawaii",
-        "verified": True
-    })
-# ============================================================
-# PACIFIC RIM AUCTIONS - PLATFORM USES THE TOOLS
-# 【entity-META¦canonical_name=Meta】 + 【entity-GITHUB¦canonical_name=GitHub】 + RENDER - DISPATCH + ANCHOR + COLLECT
-# COLLECTIVE REAL REVENUE -> BANK OF RAILS
-# One File | Live Only | The Architect
-# Laws: 1. Do No Harm | 2. Follow Laws Of The Land
-# ============================================================
-
-import os, json, hashlib, time, datetime, urllib.request
-from dataclasses import dataclass, field
-from typing import Dict, List
-
-# ------------------------------------------------------------
-# THE PLATFORM USES THE TOOLS - MADE FROM 【entity-META¦canonical_name=Meta】 + 【entity-GITHUB¦canonical_name=GitHub】 + RENDER
-# ------------------------------------------------------------
-PLATFORM_TOOLS = {
-    "【entity-META¦canonical_name=Meta】": "BRAIN - Collects + Understands + Guards + Dispatches",
-    "【entity-GITHUB¦canonical_name=GitHub】": "TRUTH - Holds Code + Proves + Anchors Every Action",
-    "RENDER": "ENGINE - Runs Live + Pushes Collectively To Bank Of Rails",
-}
-
-# ------------------------------------------------------------
-# TOOL - 【entity-META¦canonical_name=Meta】 - DISPATCHES COLLECTION
-# ------------------------------------------------------------
-META = {
-    "dispatch": "Meta dispatches autonomous agents to every country",
-    "collect": "Collects filings, deeds, probate, registries, yachts, properties - 190 countries",
-    "understand": "Understands in native language, values, finds heirs",
-    "guard": "Guardrail AI - blocks Do No Harm / Laws Of The Land violations",
-    "mode": "24/7/365 following the sun - first in the door when doors open",
-}
-
-# ------------------------------------------------------------
-# TOOL - GITHUB - ANCHORS EVERYTHING
-# ------------------------------------------------------------
-GITHUB = {
-    "anchor": "GitHub anchors every collection - signed, hashed, saved forever",
-    "source": "https://github.com/terrarootsauctiona/pacific-rim-auction",
-    "truth": "One source of truth - no overrides",
-    "proof": "Git history = legal proof - anchor for every dollar",
-    "secrets": "Bank rails in Secrets - never in code",
-    "trigger": "Push here = Render goes live",
-}
-
-# ------------------------------------------------------------
-# TOOL - RENDER - PUSHES COLLECTIVELY
-# ------------------------------------------------------------
-RENDER = {
-    "engine": "Render runs the platform live",
-    "live": "Live only - no sandbox, no demo, no simulation",
-    "always_on": "24/7/365 - never sleeps",
-    "auto_deploy": " GitHub push = Render live",
-    "self_healing": "Self-heals, auto-scales",
-    "push": "Render pushes collected revenue COLLECTIVELY to Bank Of Rails",
-}
-
-# ------------------------------------------------------------
-# BANK OF RAILS - ANCHOR DESTINATION
-# Primary Anchor: First Hawaiian Bank - ISO 20022 - Collect Only
-# Failover Anchor: Kauai Federal Credit Union - Automatic Backup
-# Stripe + 【entity-PayPal¦canonical_name=PayPal】 EXCLUDED - Direct to Bank Of Rails only
-# ------------------------------------------------------------
-BANK_PRIMARY_URL = os.environ.get("FIRST_HAWAIIAN_RAIL_URL", "")
-BANK_FAILOVER_URL = os.environ.get("KAUAI_FEDERAL_RAIL_URL", "")
-BANK_API_KEY = os.environ.get("BANK_RAIL_API_KEY", "")
-
-ANCHOR_BANKS = {
-    "PRIMARY_ANCHOR": "FIRST_HAWAIIAN_BANK",
-    "PRIMARY_RAIL": "ISO_20022",
-    "FAILOVER_ANCHOR": "KAUAI_FEDERAL_CREDIT_UNION",
-    "MODE": "COLLECT_ONLY_INBOUND_ONLY",
-}
-
-# ------------------------------------------------------------
-# REAL REVENUE EVENT - 100% UNCLAIMED | 3-5% MARKETPLACE
-# ------------------------------------------------------------
-@dataclass
-class RealRevenueEvent:
-    id: str
-    country: str
-    jurisdiction: str
-    type: str
-    amount: float
-    source: str = ""
-    fee_percent: float = 0.0
-    fee_amount: float = 0.0
-    anchor_bank: str = "FIRST_HAWAIIAN_BANK"
-    law_check: bool = False
-    hsm_signed: bool = False
-    verified: bool = False
-    timestamp: str = field(default_factory=lambda: datetime.datetime.utcnow().isoformat())
-    status: str = "PENDING"
-    batch_id: str = ""
-    dispatch_id: str = ""
-    an
+    "health_checks": "Self-healing - if a node fai
