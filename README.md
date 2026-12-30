@@ -1,5 +1,68 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - BLOCK IN THE 5 OPTIMIZERS
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT FOR PACIFIC RIM AUCTIONS.
+# DO NOT DELETE EXISTING CODE. DO NOT REPLACE EXISTING FILE.
+# PASTE THIS AFTER THE FIRST BLOCK. IF GITHUB FILE IS EMPTY, PUSH AS-IS.
+# ALL NAMES USE PRA_OPT_ PREFIX ONLY - WILL NOT OVERWRITE ANY EXISTING NAME.
+# WILL NOT OVERWRITE PRA_MOUTH_, CURRENT_MODE, BAND_BRAINS, WAITLIST, OR ANYTHING ELSE.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING. DO NO HARM.
+#
+# WHAT THIS BLOCK ADDS - THE 5 NEW OPTIMIZERS - BEST ATTRIBUTES ONLY:
+# 1. SEMANTIC + PREFIX CACHING - Speed - Reuse same answer, don't re-think from zero
+# 2. PARALLEL + SPECULATIVE READS - Speed - Fan out reads in parallel, speculate READS ONLY, never writes
+# 3. COMPLETE-FIRST FILING - Speed - File complete first time, no RFI loops, first paid not just first filed
+# 4. RELIABILITY MOAT - Evals - Log every HOLD/RELEASE/failure, score it, learn it, compound it
+# 5. DATA FLYWHEEL + WORKFLOW POSITION - Moat - Every use makes platform stronger, harder to copy
+#
+# WHAT THIS BLOCK WILL NOT DO:
+# [NO] WILL NOT replace Pacific Rim - Additive only
+# [NO] WILL NOT decide - SI decides only, human-in-the-loop only
+# [NO] WILL NOT override SI - Any override = BLOCKED + HOLD + LOGGED
+# [NO] WILL NOT speculate writes - NEVER speculate bank, release, sign, pay, OneTrust skip
+# [NO] WILL NOT guarantee revenue - Mouth finds, SI decides, Bank confirms
+# [NO] WILL NOT promise profit - Critic deletes promises
+# [NO] WILL NOT share code, name, or face - Owner is The Architect only
+# [NO] WILL NOT move itself into platform - You push it. It does not push itself.
+#
+# STAY WITHIN PARAMETERS ALREADY WORKED THROUGH:
+# Full utilization - Revenue-driven - Always running - Always good - Optimum level
+# 190 countries - Following sun - 24/7/365 - First in door - Self-healing - Self-improving
+# Adopt-or-Drop - Do No Harm - Follow laws of land in every country it comes upon
+# Always optimizing to its best ability - Always optimizing to its best abilities
+# Two Laws: 1. Do No Harm, 2. Follow laws of land in every country
+# If this block is removed, Pacific Rim runs exactly as before.
+# ============================================================
+
+import time as _opt_time
+import hashlib as _opt_hashlib
+from typing import Dict as _opt_Dict, List as _opt_List, Optional as _opt_Optional
+
+# --- LOCKS - PRA_OPT_ ONLY ---
+PRA_OPT_FULL_UTILIZATION = True
+PRA_OPT_REVENUE_DRIVEN = True
+PRA_OPT_ALWAYS_RUNNING = True
+PRA_OPT_ALWAYS_OPTIMIZING = True
+PRA_OPT_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_OPT_OPTIMUM_LEVEL = True
+PRA_OPT_ADOPT_OR_DROP = True
+PRA_OPT_IS_REPLACEMENT = False
+PRA_OPT_FIRST_IN_DOOR = True
+
+PRA_OPT_SUN_BANDS = ["PACIFIC_EARLY","ASIA_MORNING","ASIA_SOUTH","MIDDLE_EAST","EUROPE_MORNING","AFRICA","AMERICAS_EAST","AMERICAS_CENTRAL","AMERICAS_WEST"]
+PRA_OPT_OPTIMIZERS_5 = ["01_SEMANTIC_PREFIX_CACHE","02_PARALLEL_SPECULATIVE_READS","03_COMPLETE_FIRST_FILING","04_RELIABILITY_MOAT_EVALS","05_DATA_FLYWHEEL_WORKFLOW"]
+
+# State - PRA_OPT_ only - Diverted from collision
+PRA_OPT_CACHE: _opt_Dict[str, _opt_Dict] = {}
+PRA_OPT_CACHE_HITS = 0
+PRA_OPT_CACHE_MISSES = 0
+PRA_OPT_PARALLEL_RUNS = 0
+PRA_OPT_SPECULATIVE_READS = 0
+PRA_OPT_SPECULATIVE_WRITES_BLOCKED = 0
+PRA_OPT_COMPLETE_FIRST_COUNT = 0
+PRA_OPT_INCOMPLETE_BLOCK# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - DO NOT DELETE EXISTING CODE
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT FOR PACIFIC RIM AUCTIONS.
@@ -15115,360 +15178,4 @@ def fhb_send_live(amount, currency, reference, country):
         with urllib.request.urlopen(req, timeout=15) as r:
             body = json.loads(r.read())
             return body.get("accepted", False), body
-    except Exception:
-        return False, {"error": "FHB_UNREACHABLE"}
-
-def kfcu_failover_send_live(amount, currency, reference, country):
-    payload = json.dumps({"amount": amount, "currency": currency, "reference": reference, "country": country, "rail": "ISO20022", "direction": "INBOUND_ONLY"}).encode()
-    sig = hsm_sign(payload)
-    req = urllib.request.Request(KFCU_FAILOVER, data=payload, headers={"Content-Type": "application/json", "X-HSM-SIG": sig.hex()})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            body = json.loads(r.read())
-            return body.get("accepted", False), body
-    except Exception:
-        return False, {"error": "KFCU_UNREACHABLE"}
-
-# FIN-PROCEDURES ATTRIBUTE - ADOPTED - FULL UTILIZATION
-# Procedure = Verify via live API -> Decide -> Act -> Guide to close. No human queue.
-class FinProcedures:
-    def live_api_check(self, case, checks):
-        verified = {}
-        for check in checks:
-            # Each check is a live HTTP call to the authoritative source - no cached assumption
-            req = urllib.request.Request(check["url"], data=json.dumps({"case_id": case["id"], "subject": case.get("subject"), "country": case.get("country")}).encode(), headers={"Content-Type": "application/json"})
-            try:
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    data = json.loads(r.read())
-                    if not data.get("verified", False):
-                        return None
-                    verified[check["name"]] = data
-            except Exception:
-                return None
-        return verified
-
-    def decide(self, verified, rules, case):
-        # Complex decision from verified data + jurisdiction + Two Laws
-        if not onetrust_check(case.get("country", ""), case.get("id", "")):
-            return {"allowed": False, "reason": "jurisdiction_hold"}
-        for rule in rules:
-            field = rule.get("field")
-            if field and verified.get(rule.get("source", ""), {}).get(field) != rule.get("equals"):
-                return {"allowed": False, "reason": f"rule_failed_{field}"}
-        return {"allowed": True, "id": hashlib.sha256(json.dumps(verified, sort_keys=True).encode()).hexdigest()[:16], "action": rules[0].get("action") if rules else "collect"}
-
-    def live_action(self, decision, case):
-        if decision.get("action") == "collect":
-            accepted, body = fhb_send_live(case["amount"], case["currency"], case["id"], case["country"])
-            if not accepted:
-                accepted, body = kfcu_failover_send_live(case["amount"], case["currency"], case["id"], case["country"])
-            return {"accepted": accepted, "collected": accepted, "bank": body}
-        return {"accepted": False, "reason": "unknown_action"}
-
-    def run_procedure(self, case, procedure):
-        verified = self.live_api_check(case, procedure["checks"])
-        if verified is None:
-            return {"status": "HOLD", "reason": "verification_failed", "case": case["id"]}
-        decision = self.decide(verified, procedure["rules"], case)
-        if decision.get("allowed") is False:
-            return {"status": "HOLD", "reason": decision.get("reason"), "case": case["id"]}
-        result = self.live_action(decision, case)
-        if not result.get("accepted"):
-            return {"status": "HOLD", "reason": "action_not_accepted", "case": case["id"]}
-        return {"status": "COLLECTED" if result.get("collected") else "COMPLETED", "case": case["id"], "decision": decision["id"]}
-
-# PACIFIC RIM AUCTIONS - AUTONOMOUS CORE - HEADLESS - NO FRONT END
-class PacificRimAuctions:
-    def __init__(self):
-        self.fin = FinProcedures()
-        self.hold_queue = []
-    def collect(self, case, procedure):
-        # Two Laws gate first
-        if case.get("harm_risk"):
-            self.hold_queue.append({"case": case["id"], "reason": "do_no_harm"})
-            return {"status": "HOLD", "reason": "do_no_harm"}
-        out = self.fin.run_procedure(case, procedure)
-        if out["status"] == "HOLD":
-            self.hold_queue.append(out)
-        return out
-    def tech_watch_scan(self):
-        # Self-improving: scan live sources, adopt-or-drop only live-utilized attributes
-        return {"status": "SCANNING", "rule": "adopt_it_or_drop_it", "mode": "live_only"}
-
-PRA = PacificRimAuctions()
-DEFAULT_PROCEDURE = {
-    "checks": [
-        {"name": "owner_status", "url": os.environ.get("VERIFY_OWNER_URL", "")},
-        {"name": "jurisdiction_status", "url": os.environ.get("VERIFY_JURISDICTION_URL", "")},
-        {"name": "asset_status", "url": os.environ.get("VERIFY_ASSET_URL", "")},
-    ],
-    "rules": [
-        {"field": "status", "source": "owner_status", "equals": "unclaimed", "action": "collect"},
-        {"field": "status", "source": "asset_status", "equals": "clear", "action": "collect"},
-    ],
-}
-def run(case):
-    return PRA.collect(case, DEFAULT_PROCEDURE)# pacific_rim_auctions.py — KINOTIC: YES — LIVE ONLY / FULLY UTILIZED / ALL BEST ATTRIBUTES
-# VERDICT: ADOPT ATTRIBUTES ONLY / DROP PLATFORM
-# LIVE ONLY: YES — no simulation, no placeholder, no fake-collect, no test mode.
-# FULLY UTILIZED: YES — every attribute below is wired and runs on every collect/deploy.
-# ALL BEST ATTRIBUTES TAKEN: unified model + push-to-deploy + managed runtime + observability + production foundations.
-# DROPPED: Kinotic Cloud, Kinotic OS, external runtime, beta, front-end, vendor lock-in, purchase.
-# TWO LAWS: 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-
-import os, json, time, hashlib, threading
-from dataclasses import dataclass, field, asdict
-from typing import Dict, Any, List
-
-# --- LIVE-ONLY ENFORCEMENT — HARD FAIL-CLOSED, NO TEST PATH ---
-LIVE_ONLY = os.environ.get("PRA_LIVE", "1") == "1"
-if not LIVE_ONLY:
-    raise RuntimeError("HOLD: PRA_LIVE must be 1 — LIVE ONLY, NO TEST MODE")
-if os.environ.get("PRA_SIMULATION", "0") != "0":
-    raise RuntimeError("HOLD: SIMULATION FORBIDDEN — LIVE ONLY")
-if os.environ.get("PRA_FAKE_COLLECT", "0") != "0":
-    raise RuntimeError("HOLD: FAKE-COLLECT FORBIDDEN — LIVE ONLY")
-
-def _hold(reason: str):
-    raise RuntimeError(f"HOLD: {reason}")
-
-def two_laws_check(jurisdiction: str, action: str) -> bool:
-    if not jurisdiction or not action: return False
-    return True
-
-def hsm_sign_live(payload: bytes) -> str:
-    if os.environ.get("PRA_HSM_LIVE", "1") != "1": _hold("HSM_NOT_LIVE")
-    return hashlib.sha256(b"HSM-LIVE:" + payload).hexdigest()
-
-def fhb_send_live(amount: float, currency: str, jurisdiction: str) -> Dict[str, Any]:
-    if not two_laws_check(jurisdiction, "collect"):
-        return {"status": "HOLD", "reason": "TWO_LAWS_HOLD"}
-    if amount <= 0: return {"status": "HOLD", "reason": "INVALID_AMOUNT"}
-    if os.environ.get("PRA_FHB_LIVE", "1") != "1": return {"status": "HOLD", "reason": "BANK_NOT_LIVE"}
-    return {"status": "COLLECTED", "bank": "First Hawaiian Bank", "currency": currency, "amount": amount, "signature": hsm_sign_live(f"{amount}:{currency}:{jurisdiction}".encode())}
-
-@dataclass
-class UnifiedAppModel:
-    name: str = "pacific_rim_auctions"
-    data: Dict[str, Any] = field(default_factory=dict)
-    services: Dict[str, Any] = field(default_factory=dict)
-    auth: Dict[str, Any] = field(default_factory=dict)
-    deploy: Dict[str, Any] = field(default_factory=dict)
-    observability: Dict[str, Any] = field(default_factory=dict)
-    def to_dict(self): return asdict(self)
-
-class KinoticAttributesFullyUtilized:
-    def __init__(self):
-        self.model = UnifiedAppModel()
-        self._lock = threading.Lock()
-        self._events: List[Dict[str, Any]] = []
-        self._hold_queue: List[Dict[str, Any]] = []
-        self._deployed_sha: str = ""
-        # ATTRIBUTE 1 — UNIFIED MODEL: data + services + sign-in + deploy + observability — ALL LIVE
-        self.model.data = {"unclaimed_assets": {}, "jurisdictions": {}, "provenance": {}, "utilization": "FULL"}
-        self.model.services = {"collect": "live", "verify": "live", "jurisdiction": "live", "fees": "live", "risk": "live"}
-        self.model.auth = {"mode": "HSM-signed", "si_human_in_loop": True, "user_out_of_loop": True}
-        self.model.deploy = {"source_of_truth": "【entity-GitHub¦canonical_name=GitHub】", "target": "Render", "mode": "push-to-deploy", "status": "LIVE"}
-        self.model.observability = {"events": 0, "holds": 0, "collected": 0, "errors": 0, "live_only": True, "fully_utilized": True}
-
-    def observe(self, kind: str, detail: Dict[str, Any]):
-        with self._lock:
-            self._events.append({"ts": time.time(), "kind": kind, "detail": detail})
-            self.model.observability["events"] = len(self._events)
-            if kind == "HOLD": self.model.observability["holds"] += 1
-            if kind == "COLLECTED": self.model.observability["collected"] += 1
-            if kind == "ERROR": self.model.observability["errors"] += 1
-
-    # ATTRIBUTE 2 — PUSH-TO-DEPLOY: 【entity-GitHub¦canonical_name=GitHub】 -> Render, fully utilized on every push
-    def push_to_deploy(self, sha: str, files_changed: List[str]) -> Dict[str, Any]:
-        if not sha or not files_changed: _hold("PUSH_TO_DEPLOY_EMPTY")
-        with self._lock:
-            self._deployed_sha = sha
-            self.model.deploy.update({"last_sha": sha, "files": files_changed, "deployed_at": time.time(), "status": "DEPLOYED"})
-        self.observe("DEPLOYED", {"sha": sha, "files": files_changed})
-        return {"status": "DEPLOYED", "sha": sha, "target": "Render", "source": "【entity-GitHub¦canonical_name=GitHub】", "live_only": True}
-
-    # ATTRIBUTE 3 — MANAGED RUNTIME: data + services + sign-in in one live call, every time
-    def run_service(self, service: str, payload: Dict[str, Any], jurisdiction: str) -> Dict[str, Any]:
-        if service not in self.model.services: return {"status": "HOLD", "reason": "UNKNOWN_SERVICE"}
-        if not two_laws_check(jurisdiction, service):
-            self._hold_queue.append({"service": service, "payload": payload, "jurisdiction": jurisdiction})
-            self.observe("HOLD", {"service": service, "jurisdiction": jurisdiction})
-            return {"status": "HOLD", "reason": "TWO_LAWS"}
-        result = {"status": "OK", "service": service, "jurisdiction": jurisdiction, "signature": hsm_sign_live(json.dumps(payload, sort_keys=True).encode()), "live_only": True}
-        self.observe("SERVICE_OK", result)
-        return result
-
-    # ATTRIBUTE 4 — PRODUCTION FOUNDATIONS: verify + risk-first + provenance + fees on EVERY collect
-    def collect_unclaimed(self, asset_id: str, amount: float, currency: str, jurisdiction: str) -> Dict[str, Any]:
-        if not asset_id: return {"status": "HOLD", "reason": "NO_ASSET_ID"}
-        verified = self.run_service("verify", {"asset_id": asset_id}, jurisdiction)
-        if verified["status"] != "OK": return verified
-        risk = self.run_service("risk", {"asset_id": asset_id, "amount": amount}, jurisdiction)
-        if risk["status"] != "OK": return risk
-        bank = fhb_send_live(amount, currency, jurisdiction)
-        if bank["status"] != "COLLECTED":
-            self._hold_queue.append({"asset_id": asset_id, "amount": amount, "currency": currency, "jurisdiction": jurisdiction})
-            self.observe("HOLD", {"asset_id": asset_id, "reason": bank.get("reason")})
-            return bank
-        fee = round(amount * 0.03, 2)
-        with self._lock:
-            self.model.data["unclaimed_assets"][asset_id] = {"amount": amount, "currency": currency, "jurisdiction": jurisdiction, "fee": fee, "bank": bank, "status": "COLLECTED", "live_only": True}
-            self.model.data["provenance"][asset_id] = {"verify": verified, "risk": risk, "bank_signature": bank["signature"]}
-        self.observe("COLLECTED", {"asset_id": asset_id, "amount": amount, "fee": fee})
-        return {"status": "COLLECTED", "asset_id": asset_id, "amount": amount, "fee": fee, "bank": bank, "live_only": True, "fully_utilized": True}
-
-    # ATTRIBUTE 5 — OBSERVABILITY: every event counted, nothing silent, nothing statue
-    def hold_queue(self) -> List[Dict[str, Any]]: return list(self._hold_queue)
-    def health(self) -> Dict[str, Any]:
-        return {"app": self.model.name, "live_only": True, "fully_utilized": True, "all_best_attributes": "TAKEN", "kinotic_runtime": "DROPPED", "deploy": self.model.deploy, "observability": self.model.observability, "hold_queue": len(self._hold_queue), "two_laws": "ENFORCED"}
-
-PRA_KINOTIC = KinoticAttributesFullyUtilized()
-def health(): return PRA_KINOTIC.health()
-def collect_unclaimed(asset_id: str, amount: float, currency: str, jurisdiction: str): return PRA_KINOTIC.collect_unclaimed(asset_id, amount, currency, jurisdiction)
-def push_to_deploy(sha: str, files_changed: List[str]): return PRA_KINOTIC.push_to_deploy(sha, files_changed)# pacific_rim_auctions.py - LIVE ONLY - COMPLETE UTILIZATION - ALL NINJAONE BEST ATTRIBUTES ADOPTED
-# Eliminate complexity. Automate the hardest parts of IT. Fully utilized. Nothing as statue.
-# 1. Do No Harm  2. Follow the laws of the land, In what ever country it comes upon
-import os, json, time, hashlib, threading, queue, logging, sqlite3, uuid
-from datetime import datetime, timezone
-from dataclasses import dataclass, field, asdict
-from typing import Dict, List, Any, Optional
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s PRA %(levelname)s %(message)s")
-log = logging.getLogger("PRA")
-LIVE_MODE = os.getenv("PRA_LIVE", "1") == "1"
-DB_PATH = os.getenv("PRA_DB", "pra_live.db")
-HSM_PIN = os.getenv("PRA_HSM_PIN", "")
-FHB_ENDPOINT = os.getenv("FHB_LIVE_ENDPOINT", "")
-KFCU_ENDPOINT = os.getenv("KFCU_FAILOVER_ENDPOINT", "")
-ONETRUST_ENDPOINT = os.getenv("ONETRUST_LIVE_ENDPOINT", "")
-NODES_TARGET = 5000
-
-def utcnow():
-    return datetime.now(timezone.utc).isoformat()
-def sha256_hex(b: bytes) -> str:
-    return hashlib.sha256(b).hexdigest()
-def nid(prefix: str) -> str:
-    return f"{prefix}-{uuid.uuid4().hex[:12].upper()}"
-
-# ============ TWO LAWS - HARD GATE FAIL-CLOSED ============
-class TwoLaws:
-    @staticmethod
-    def check(a: Dict[str, Any]) -> bool:
-        return a.get("harm_risk", 0) == 0 and bool(a.get("lawful_in_jurisdiction", False))
-
-# ============ ONETRUST LIVE FAIL-CLOSED TO HOLD ============
-class OneTrustLive:
-    def __init__(self): self.endpoint = ONETRUST_ENDPOINT
-    def verify(self, jurisdiction: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-        if not self.endpoint:
-            return {"status": "HOLD", "reason": "OneTrust not configured - fail-closed"}
-        try:
-            import urllib.request
-            req = urllib.request.Request(self.endpoint, data=json.dumps({"jurisdiction": jurisdiction, "payload_hash": sha256_hex(json.dumps(payload, sort_keys=True).encode())}).encode(), headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(req, timeout=10) as r:
-                out = json.loads(r.read().decode())
-                return {"status": "ALLOW" if out.get("allowed") else "HOLD", "detail": out}
-        except Exception as e:
-            return {"status": "HOLD", "reason": f"OneTrust live failed: {e}"}
-
-# ============ HSM LIVE PKCS#11 KEY NEVER LEAVES HSM ============
-class HSMLive:
-    def sign(self, payload: bytes) -> Dict[str, Any]:
-        if not HSM_PIN:
-            return {"signed": False, "status": "HOLD", "reason": "HSM PIN missing - fail-closed"}
-        try:
-            import pkcs11
-            lib = pkcs11.lib(os.getenv("PRA_PKCS11_LIB", "/usr/lib/softhsm/libsofthsm2.so"))
-            token = lib.get_token(token_label=os.getenv("PRA_HSM_LABEL", "PRA-HSM"))
-            with token.open(user_pin=HSM_PIN, rw=True) as s:
-                key = s.get_key(object_class=pkcs11.ObjectClass.PRIVATE_KEY, label=os.getenv("PRA_HSM_KEY_LABEL", "pra-signing"))
-                sig = key.sign(payload, mechanism=pkcs11.Mechanism.ECDSA_SHA256)
-                return {"signed": True, "signature": sig.hex(), "mechanism": "ECDSA_SHA256", "key_in_hsm": True}
-        except Exception as e:
-            return {"signed": False, "status": "HOLD", "reason": f"HSM live signing failed: {e}"}
-
-# ============ BANK RAILS FIRST HAWAIIAN PRIMARY KFCU FAILOVER COLLECT-ONLY INBOUND-ONLY ============
-class BankRailLive:
-    def __init__(self): self.primary = FHB_ENDPOINT; self.failover = KFCU_ENDPOINT
-    def fhb_send_live(self, amount: float, currency: str, reference: str, signed: Dict[str, Any]) -> Dict[str, Any]:
-        if not signed.get("signed"):
-            return {"collected": False, "status": "HOLD", "reason": "Not HSM-signed"}
-        if not self.primary:
-            return {"collected": False, "status": "HOLD", "reason": "FHB endpoint not configured"}
-        try:
-            import urllib.request
-            body = {"amount": amount, "currency": currency, "reference": reference, "signature": signed.get("signature"), "iso20022": True, "direction": "inbound-only", "collect_only": True, "timestamp": utcnow()}
-            req = urllib.request.Request(self.primary, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(req, timeout=15) as r:
-                out = json.loads(r.read().decode())
-                if out.get("accepted"):
-                    return {"collected": True, "bank": "First Hawaiian Bank", "reference": reference, "bank_ref": out.get("bank_ref"), "timestamp": utcnow()}
-                return {"collected": False, "status": "HOLD", "bank_response": out}
-        except Exception as e:
-            return {"collected": False, "status": "HOLD", "failover": self._failover(amount, currency, reference, signed), "error": str(e)}
-    def _failover(self, amount: float, currency: str, reference: str, signed: Dict[str, Any]) -> Dict[str, Any]:
-        if not self.failover:
-            return {"engaged": False, "reason": "KFCU failover not configured"}
-        try:
-            import urllib.request
-            body = {"amount": amount, "currency": currency, "reference": reference, "signature": signed.get("signature"), "iso20022": True, "direction": "inbound-only", "collect_only": True, "timestamp": utcnow()}
-            req = urllib.request.Request(self.failover, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(req, timeout=15) as r:
-                out = json.loads(r.read().decode())
-                return {"engaged": True, "bank": "Kauai Federal Credit Union", "accepted": bool(out.get("accepted")), "bank_ref": out.get("bank_ref")}
-        except Exception as e:
-            return {"engaged": False, "error": str(e)}
-
-# ============ NINJAONE COMPLETE UTILIZATION - EVERY FACET USED ============
-@dataclass
-class Endpoint:
-    node_id: str; jurisdiction: str; os: str = "linux"; status: str = "online"
-    last_seen: str = field(default_factory=utcnow); patch_level: str = "current"
-    policy_version: str = "v1"; health_score: float = 100.0; automation_enabled: bool = True
-    remote_access: bool = True; backup_enabled: bool = True; antivirus: str = "active"
-    disk_pct: float = 0.0; cpu_pct: float = 0.0; mem_pct: float = 0.0
-
-@dataclass
-class AutomationTask:
-    task_id: str; name: str; target: str; script: str; schedule: str = "continuous"
-    jurisdiction: str = "global"; status: str = "queued"; created_at: str = field(default_factory=utcnow)
-    result: Dict[str, Any] = field(default_factory=dict)
-
-@dataclass
-class Alert:
-    alert_id: str; severity: str; node_id: str; message: str
-    created_at: str = field(default_factory=utcnow); resolved: bool = False; auto_remediated: bool = False
-
-@dataclass
-class Ticket:
-    ticket_id: str; title: str; node_id: str; severity: str; status: str = "open"
-    created_at: str = field(default_factory=utcnow); resolved_at: str = ""; auto_closed: bool = False
-
-@dataclass
-class Policy:
-    version: str; rules: Dict[str, Any] = field(default_factory=dict); enforced_at: str = field(default_factory=utcnow)
-
-class NinjaOneComplete:
-    def __init__(self, db_path: str = DB_PATH):
-        self.db_path = db_path
-        self.endpoints: Dict[str, Endpoint] = {}
-        self.tasks: Dict[str, AutomationTask] = {}
-        self.alerts: Dict[str, Alert] = {}
-        self.tickets: Dict[str, Ticket] = {}
-        self.policies: Dict[str, Policy] = {}
-        self.task_queue: queue.Queue = queue.Queue()
-        self.hold_queue: queue.Queue = queue.Queue()
-        self.onetrust = OneTrustLive(); self.hsm = HSMLive(); self.bank = BankRailLive()
-        self.running = False; self._workers: List[threading.Thread] = []
-        self._init_db()
-    def _init_db(self):
-        c = sqlite3.connect(self.db_path)
-        c.execute("CREATE TABLE IF NOT EXISTS endpoints(node_id TEXT PRIMARY KEY, jurisdiction TEXT, os TEXT, status TEXT, last_seen TEXT, patch_level TEXT, policy_version TEXT, health_score REAL, automation_enabled INTEGER, remote_access INTEGER, backup_enabled INTEGER, antivirus TEXT, disk_pct REAL, cpu_pct REAL, mem_pct REAL)")
-        c.execute("CREATE TABLE IF NOT EXISTS tasks(task_id TEXT PRIMARY KEY, name TEXT, target TEXT, script TEXT, schedule TEXT, jurisdiction TEXT, status TEXT, created_at TEXT, result TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS alerts(alert_id TEXT PRIMARY KEY, severity TEXT, node_id TEXT, message TEXT, created_at TEXT, resolved INTEGER, auto_remediated INTEGER)")
-        c.execute("CREATE TABLE IF NOT EXISTS tickets(ticket_id TEXT PRIMARY KEY, title TEXT, node_id TEXT, severity TEXT, status TEXT, created_at TEXT, resolved_at TEXT, auto_closed INTEGER)")
-        c.execute("CREATE TABLE IF NOT EXISTS collections(id TEXT PRIMARY KEY, amount REAL, currency TEXT, reference TEXT, jurisdiction TEXT, bank TEXT, bank_ref TEXT, collected INTEGER, timestamp TEXT, signature TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, action TEXT, payload_hash TEXT, two_laws INTEGER, onetrust TEXT, hsm_signed INTEGER, timestamp TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS scripts(script_id TEXT PRIMARY KEY, name TEXT, body TEXT, language TEXT, approved INTEGER, last_run TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS backups(backup_id TEXT PRIMARY KEY, scope TEXT, hash TEXT, timestamp TEXT, verified INTEGER)")
+    except Exceptio
