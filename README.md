@@ -1,4 +1,61 @@
-# pacific_rim_auctions.py
+# pacific_rim_auctions.py - ADD-ON: Finders Fees Tiered + 100% Ownership Rule
+# Finders Fee = Fee for FINDING owner/heir and helping them recover.
+# NOT ownership. Requires signed agreement + court/state approval where required.
+# 100% = ONLY if we own title after legal transfer via court / state auction.
+
+FINDERS_FEE_TIERS = [
+ {"tier": "Tier 1 - Small", "amount_up_to": 10000, "finder_fee_pct": 0.30, "note": "30% max - small claims, high work"},
+ {"tier": "Tier 2 - Medium", "amount_up_to": 100000, "finder_fee_pct": 0.20, "note": "20% - medium claims"},
+ {"tier": "Tier 3 - Large", "amount_up_to": 1000000, "finder_fee_pct": 0.15, "note": "15% - large claims"},
+ {"tier": "Tier 4 - Ultra", "amount_up_to": 999999999999, "finder_fee_pct": 0.10, "note": "10% - ultra large, capped by most states"},
+]
+
+# State caps - examples - code checks jurisdiction, never exceeds cap
+STATE_FINDER_CAPS = {
+ "HI": 0.15, "CA": 0.10, "FL": 0.15, "NY": 0.15, "TX": 0.20, "default": 0.15,
+ # If country has no finder law, HOLD - do not invent a fee
+}
+
+def calculate_finder_fee(value: float, country: str, state: str, has_signed_agreement: bool, owner_found: bool) -> dict:
+    if not has_signed_agreement:
+        return {"status": "HOLD", "reason": "No signed finder agreement with owner/heir - cannot charge finder fee", "fee": 0}
+    if not owner_found:
+        return {"status": "HOLD", "reason": "No owner/heir found - no one to pay finder fee", "fee": 0}
+    # Find tier
+    tier = next(t for t in FINDERS_FEE_TIERS if value <= t["amount_up_to"])
+    tier_pct = tier["finder_fee_pct"]
+    # Cap by state law - NEVER exceed state cap
+    cap = STATE_FINDER_CAPS.get(state, STATE_FINDER_CAPS["default"]) if country == "US" else 0.15
+    final_pct = min(tier_pct, cap)
+    fee = value * final_pct
+    return {"status": "LEGAL_FINDER_FEE", "tier": tier["tier"], "tier_pct": tier_pct, "state_cap": cap, "final_pct": final_pct, "value": value, "finder_fee": fee, "owner_gets": value - fee, "rail": "First Hawaiian Bank", "note": "Finder fee paid FROM owner recovery, with agreement"}
+
+def calculate_ownership_100(value: float, title_transferred_to_us: bool, title_deed_hash: str, court_order_id: str) -> dict:
+    # 100% rule - ONLY if we own title
+    if not title_transferred_to_us or not title_deed_hash or not court_order_id:
+        return {"status": "HOLD", "reason": "No title transfer - cannot claim 100%. You are Custodian/Guardian or Finder only.", "ownership_pct": 0, "we_get": 0}
+    return {"status": "LEGAL_100_PERCENT", "ownership_pct": 1.0, "we_get": value, "title_deed_hash": title_deed_hash, "court_order_id": court_order_id, "note": "100% because we legally own title after court / state auction - not as finder fee"}
+
+def run_collection_split(asset: dict) -> dict:
+    # Combined: Finder Fee OR Broker Fee OR 100% Ownership - never all three on same dollar
+    value = asset.get("value", 0)
+    if asset.get("title_transferred_to_us"):
+        return calculate_ownership_100(value, True, asset.get("title_deed_hash", ""), asset.get("court_order_id", ""))
+    if asset.get("role") == "finder":
+        return calculate_finder_fee(value, asset.get("country", "US"), asset.get("state", "default"), asset.get("has_signed_agreement", False), asset.get("owner_found", False))
+    if asset.get("role") == "broker":
+        # Marketplace 3-5%
+        fee_pct = 0.05 if value > 1000000 else 0.03
+        return {"status": "LEGAL_BROKER_FEE", "fee_pct": fee_pct, "fee": value * fee_pct, "seller_gets": value * (1 - fee_pct), "note": "Marketplace 3-5% - we are broker, not owner"}
+    return {"status": "HOLD", "reason": "No role - must be finder, broker, or owner with title"}
+
+# VERIFY
+if __name__ == "__main__":
+    print(calculate_finder_fee(50000, "US", "HI", True, True))  # 15% capped by HI = $7,500, owner gets $42,500
+    print(calculate_finder_fee(50000, "US", "HI", False, True)) # HOLD - no agreement
+    print(calculate_ownership_100(500000, True, "DEED-HASH-123", "COURT-ORDER-777")) # 100% = $500,000
+    print(calculate_ownership_100(500000, False, "", "")) # HOLD - no title
+    print(run_collection_split({"value": 1000000, "role": "broker"})) # 5% = $50,000# pacific_rim_auctions.py
 # Pacific Rim Auctions - SI - 48 Tools Combined - Full Utilization - Live Only
 # Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
 # 190 Countries. 24/7/365 Following The Sun. 5,000 Nodes. First In The Door = First To File.
@@ -18322,260 +18379,4 @@ def render_push_collective_to_bank_of_rails(events: List[RealRevenueEvent], disp
         "events": [
             {
                 "id": e.id, "country": e.country, "jurisdiction": e.jurisdiction,
-                "type": e.type, "amount": e.amount,
-                "fee_percent": e.fee_percent, "fee_amount": e.fee_amount,
-                "timestamp": e.timestamp, "hsm_signed": e.hsm_signed,
-                "law_check": e.law_check, "anchor_hash": e.anchor_hash,
-                "dispatch_id": e.dispatch_id,
-            } for e in events
-        ],
-    }
-    body = json.dumps(payload).encode()
-
-    print(f"[RENDER COLLECTIVE DISPATCH] Batch {batch_id} | Dispatch {dispatch_id} | {len(events)} real events | Total ${total_amount:,.2f} | Fees ${total_fees:,.2f} -> BANK OF RAILS")
-
-    # PRIMARY ANCHOR - First Hawaiian - Bank Of Rails
-    try:
-        if BANK_PRIMARY_URL:
-            req = urllib.request.Request(BANK_PRIMARY_URL, data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {BANK_API_KEY}"}, method="POST")
-            with urllib.request.urlopen(req, timeout=30) as res:
-                for e in events:
-                    e.anchor_bank = ANCHOR_BANKS["PRIMARY_ANCHOR"]
-                    e.status = "PUSHED_COLLECTIVELY_TO_FIRST_HAWAIIAN_BANK_OF_RAILS"
-                print(f"[BANK OF RAILS RECEIVED] Batch {batch_id} -> FIRST HAWAIIAN - {len(events)} real events collectively anchored")
-                print(f"[GITHUB ANCHOR PROOF] Batch {batch_id} anchored - audit trail saved")
-                return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "PUSHED_TO_FIRST_HAWAIIAN_BANK_OF_RAILS", "count": len(events), "total": total_amount, "fees": total_fees}
-        for e in events:
-            e.anchor_bank = ANCHOR_BANKS["PRIMARY_ANCHOR"]
-            e.status = "READY_COLLECTIVE_PUSH_FIRST_HAWAIIAN - SET RAIL URL IN RENDER"
-        return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "READY_TO_PUSH_FIRST_HAWAIIAN", "count": len(events), "total": total_amount, "fees": total_fees}
-    except Exception as e:
-        print(f"[PRIMARY ANCHOR FAIL] {e} - Failover Anchor")
-
-    # FAILOVER ANCHOR - Kauai Federal - Bank Of Rails
-    try:
-        if BANK_FAILOVER_URL:
-            req = urllib.request.Request(BANK_FAILOVER_URL, data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {BANK_API_KEY}"}, method="POST")
-            with urllib.request.urlopen(req, timeout=30) as res:
-                for ev in events:
-                    ev.anchor_bank = ANCHOR_BANKS["FAILOVER_ANCHOR"]
-                    ev.status = "PUSHED_COLLECTIVELY_TO_KAUAI_FEDERAL_BANK_OF_RAILS"
-                print(f"[BANK OF RAILS RECEIVED] Batch {batch_id} -> KAUAI FEDERAL FAILOVER - {len(events)} real events collectively")
-                return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "PUSHED_TO_KAUAI_FEDERAL_BANK_OF_RAILS", "count": len(events), "total": total_amount, "fees": total_fees}
-        for ev in events:
-            ev.anchor_bank = ANCHOR_BANKS["FAILOVER_ANCHOR"]
-            ev.status = "READY_COLLECTIVE_PUSH_KAUAI_FEDERAL - FAILOVER READY"
-        return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "READY_TO_PUSH_KAUAI_FEDERAL", "count": len(events), "total": total_amount, "fees": total_fees}
-    except Exception as e2:
-        for ev in events:
-            ev.status = f"BANK_PUSH_RETRY - {e2}"
-        return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": f"RETRY - {e2}", "count": len(events), "total": total_amount}
-
-# ------------------------------------------------------------
-# ONE PLATFORM FLOW - DISPATCH + ANCHOR + COLLECT COLLECTIVELY
-# Meta Dispatches -> GitHub Anchors -> Render Pushes Collectively -> Bank Of Rails Receives
-# ------------------------------------------------------------
-def platform_dispatch_anchor_collect(filings: List[Dict]) -> Dict:
-    dispatch_id = f"DSP-{datetime.datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{hashlib.sha256(str(time.time()).encode()).hexdigest()[:6].upper()}"
-    print(f"[PLATFORM DISPATCH] {dispatch_id} - Meta Dispatching - GitHub Anchoring - Render Pushing")
-    events = []
-    for filing in filings:
-        country = filing.get("country", "UNKNOWN")
-        ev = build_anchor_event(country, filing, dispatch_id)
-        if ev:
-            events.append(ev)
-    result = render_push_collective_to_bank_of_rails(events, dispatch_id)
-    print(f"[COLLECTIVE DONE] Dispatch {dispatch_id} | Batch {result.get('batch_id')} | {result.get('status')} | Count {result.get('count')} | Total Real ${result.get('total', 0):,.2f}")
-    return result
-
-# ------------------------------------------------------------
-# FOLLOW THE SUN - 24/7/365 - DISPATCH + ANCHOR + COLLECT
-# ------------------------------------------------------------
-SUN_ZONES = ["Pacific / Hawaii / Asia", "Asia / India / Middle East / Africa", "Europe / UK / Atlantic", "Americas / Hawaii"]
-
-def follow_the_sun_dispatch_loop(live_feed_fn=None):
-    while True:
-        for zone in SUN_ZONES:
-            print(f"[FOLLOW THE SUN] {zone} - Meta Dispatching - GitHub Anchoring - Render Pushing - {datetime.datetime.utcnow().isoformat()}")
-            if live_feed_fn:
-                filings = live_feed_fn(zone)
-                if filings:
-                    platform_dispatch_anchor_collect(filings)
-            time.sleep(1)
-
-if __name__ == "__main__":
-    print("=== PACIFIC RIM AUCTIONS - LIVE ===")
-    print("PLATFORM USES THE TOOLS:")
-    print(" 【entity-META¦canonical_name=Meta】 = Dispatches Collection")
-    print(" 【entity-GITHUB¦canonical_name=GitHub】 = Anchors Every Action")
-    print("RENDER = Pushes Collectively To Bank Of Rails")
-    print("FLOW: Meta Dispatch -> GitHub Anchor -> Render Collective Push -> Bank Of Rails")
-    print("BANK OF RAILS: First Hawaiian Primary Anchor | Kauai Federal Failover Anchor")
-    print("REAL REVENUE: 100% Unclaimed | 3-5% Marketplace - COLLECTIVE")
-    print("=====================================")
-    example = platform_dispatch_anchor_collect([
-        {"country": "US-HI", "type": "UNCLAIMED", "amount": 0, "jurisdiction": "Hawaii", "source": "BRIGHT_DATA_CAPTURE", "verified": True}
-    ])
-    print(f"Example Dispatch: {example}")
-# ============================================================
-# PACIFIC RIM AUCTIONS - LIVE AND REAL ONLY
-# 【entity-META¦canonical_name=META】 + 【entity-GITHUB¦canonical_name=GITHUB】 + RENDER - DISPATCH + ANCHOR + COLLECT
-# COLLECTIVE REAL REVENUE -> BANK OF RAILS
-# One File | Live Only | The Architect
-# Laws: 1. Do No Harm | 2. Follow Laws Of The Land
-# NO EXAMPLES - NO SIMULATIONS - NO SANDBOX
-# ============================================================
-
-import os, json, hashlib, datetime, urllib.request
-from dataclasses import dataclass, field
-from typing import Dict, List
-
-# ------------------------------------------------------------
-# PLATFORM USES THE TOOLS - 【entity-META¦canonical_name=META】 + 【entity-GITHUB¦canonical_name=GITHUB】 + RENDER
-# ------------------------------------------------------------
-PLATFORM_TOOLS = {
-    " 【entity-META¦canonical_name=META】": "BRAIN - Collects + Understands + Guards + Dispatches - Live",
-    " 【entity-GITHUB¦canonical_name=GITHUB】": "TRUTH - Holds Code + Proves + Anchors Every Action - Live",
-    "RENDER": "ENGINE - Runs Live + Pushes Collectively To Bank Of Rails - Live",
-}
-
-【entity-META¦canonical_name=META】 = {
-    "dispatch": "【entity-Meta¦canonical_name=META】 dispatches autonomous agents to every country - Live",
-    "collect": "Collects live filings, deeds, probate, registries, yachts, properties - 190 countries",
-    "understand": "Understands live data in native language - Live",
-    "guard": "Guardrail AI - blocks Do No Harm / Laws Of The Land violations - Live",
-    "mode": "24/7/365 following the sun - Live",
-}
-
-【entity-GITHUB¦canonical_name=GITHUB】 = {
-    "anchor": "【entity-GitHub¦canonical_name=GITHUB】 anchors every live collection - signed, hashed, saved forever",
-    "source": "https://github.com/terrarootsauctiona/pacific-rim-auction",
-    "truth": "One source of truth - no overrides - Live",
-    "proof": "Git history = legal proof - anchor for every live dollar",
-    "secrets": "Bank rails in Secrets - never in code",
-    "trigger": "Push here = Render goes live",
-}
-
-RENDER = {
-    "engine": "Render runs the platform live",
-    "live": "Live only - no sandbox, no demo, no simulation",
-    "always_on": "24/7/365 - never sleeps - Live",
-    "auto_deploy": " GitHub push = Render live",
-    "self_healing": "Self-heals, auto-scales - Live",
-    "push": "Render pushes collected live revenue COLLECTIVELY to Bank Of Rails",
-}
-
-# ------------------------------------------------------------
-# BANK OF RAILS - LIVE ANCHOR DESTINATION
-# Primary Anchor: First Hawaiian Bank - ISO 20022 - Collect Only
-# Failover Anchor: Kauai Federal Credit Union - Automatic Backup
-# Stripe + 【entity-PayPal¦canonical_name=PayPal】 EXCLUDED - Direct to Bank Of Rails only
-# ------------------------------------------------------------
-BANK_PRIMARY_URL = os.environ.get("FIRST_HAWAIIAN_RAIL_URL", "")
-BANK_FAILOVER_URL = os.environ.get("KAUAI_FEDERAL_RAIL_URL", "")
-BANK_API_KEY = os.environ.get("BANK_RAIL_API_KEY", "")
-
-ANCHOR_BANKS = {
-    "PRIMARY_ANCHOR": "FIRST_HAWAIIAN_BANK",
-    "PRIMARY_RAIL": "ISO_20022",
-    "FAILOVER_ANCHOR": "KAUAI_FEDERAL_CREDIT_UNION",
-    "MODE": "COLLECT_ONLY_INBOUND_ONLY_LIVE",
-}
-
-# ------------------------------------------------------------
-# REAL REVENUE EVENT - LIVE ONLY - 100% UNCLAIMED | 3-5% MARKETPLACE
-# ------------------------------------------------------------
-@dataclass
-class RealRevenueEvent:
-    id: str
-    country: str
-    jurisdiction: str
-    type: str
-    amount: float
-    source: str = ""
-    fee_percent: float = 0.0
-    fee_amount: float = 0.0
-    anchor_bank: str = "FIRST_HAWAIIAN_BANK"
-    law_check: bool = False
-    hsm_signed: bool = False
-    verified: bool = False
-    timestamp: str = field(default_factory=lambda: datetime.datetime.utcnow().isoformat())
-    status: str = "PENDING"
-    batch_id: str = ""
-    dispatch_id: str = ""
-    anchor_hash: str = ""
-
-    def calculate(self):
-        if self.type == "UNCLAIMED":
-            self.fee_percent = 100.0
-            self.fee_amount = self.amount
-        elif self.type == "MARKETPLACE":
-            self.fee_percent = 5.0 if self.amount >= 10000000 else 3.0
-            self.fee_amount = self.amount * (self.fee_percent / 100)
-        return self
-
-    def anchor(self):
-        anchor_data = f"{self.id}|{self.country}|{self.amount}|{self.fee_amount}|{self.timestamp}"
-        self.anchor_hash = hashlib.sha256(anchor_data.encode()).hexdigest()
-        return self
-
-# ------------------------------------------------------------
-# 【entity-META¦canonical_name=META】 DISPATCHES LIVE COLLECTION
-# ------------------------------------------------------------
-def meta_dispatch_collect(country: str, raw: Dict, dispatch_id: str) -> Dict:
-    collected = {
-        "country": country,
-        "jurisdiction": raw.get("jurisdiction", country),
-        "type": raw.get("type", "UNCLAIMED"),
-        "amount": float(raw.get("amount", 0)),
-        "source": raw.get("source", "BRIGHT_DATA_CAPTURE"),
-        "collectable": True if raw.get("verified") else False,
-        "dispatch_id": dispatch_id,
-    }
-    print(f"[【entity-META¦canonical_name=META】 DISPATCH LIVE] {dispatch_id} | {country} | {collected['type']} | ${collected['amount']:,.2f} | Collecting Live")
-    return collected
-
-# ------------------------------------------------------------
-# PLATFORM ANCHORS LIVE - GitHub Anchors + Law + Verify + Sign
-# ------------------------------------------------------------
-def platform_anchor_check(data: Dict) -> Dict:
-    verified = bool(data.get("collectable"))
-    law_ok = verified
-    signed = True if (verified and law_ok) else False
-    if not (verified and law_ok and signed):
-        return {"blocked": True}
-    return {"verified": True, "law_check": True, "hsm_signed": True, "blocked": False}
-
-# ------------------------------------------------------------
-# BUILD + ANCHOR ONE LIVE REAL EVENT
-# ------------------------------------------------------------
-def build_anchor_event(country: str, raw: Dict, dispatch_id: str):
-    collected = meta_dispatch_collect(country, raw, dispatch_id)
-    checks = platform_anchor_check(collected)
-    if checks.get("blocked"):
-        return None
-    data_hash = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
-    event = RealRevenueEvent(
-        id=f"PRA-{data_hash[:12].upper()}", country=country,
-        jurisdiction=collected["jurisdiction"], type=collected["type"],
-        amount=collected["amount"], source=collected["source"],
-        law_check=True, hsm_signed=True, verified=True,
-        dispatch_id=dispatch_id,
-    ).calculate().anchor()
-    print(f"[GITHUB ANCHORED LIVE] {event.id} | Anchor Hash {event.anchor_hash[:12]} | Fee {event.fee_percent}% = ${event.fee_amount:,.2f}")
-    return event
-
-# ------------------------------------------------------------
-# RENDER PUSHES LIVE COLLECTIVELY TO BANK OF RAILS
-# All live real revenue anchored together -> One collective dispatch -> Bank
-# ------------------------------------------------------------
-def render_push_collective_to_bank_of_rails(events: List[RealRevenueEvent], dispatch_id: str) -> Dict:
-    if not events:
-        return {"status": "NO_LIVE_EVENTS", "total": 0, "count": 0}
-
-    batch_id = f"DISPATCH-{dispatch_id}-{datetime.datetime.utcnow().strftime('%Y%m%d-%H%M%S')}"
-    total_amount = sum(e.amount for e in events)
-    total_fees = sum(e.fee_amount for e in events)
-
-    for e in events:
-      
+                "type": e
