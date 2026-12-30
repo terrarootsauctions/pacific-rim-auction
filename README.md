@@ -1,4 +1,5 @@
-Handling signal: term
+HEAD / 200 0
+GET / 200 13Handling signal: term
 Worker exiting (pid: 25)
 Shutting down: Master==> Running 'gunicorn app:app'
 ==> Your service is live 🎉
@@ -14758,4 +14759,4 @@ def check_marketing_email_a11y(deal):
 # --- 13 PAYMENTS RESERVE + REPRESENTMENT + API ---
 def check_payments_dispute_api(deal):
     a = deal.get("payments_dispute_api", {})
-    req = ["rolling_reserve_pct_documented","rolling_reserve_release_90_
+    
