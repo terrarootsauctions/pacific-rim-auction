@@ -1,3 +1,46 @@
+D
+DO's workspace
+
+
+
+Projects
+
+
+pacific-rim-core-api
+
+Logs
+
+
+Application logs
+Search
+Search logs
+
+
+Last 24 hours
+
+
+
+10:50:15 PM
+10.25.54.69 - - [30/Dec/2026:08:50:15 +0000] "GET / HTTP/1.1" 200 13 "-" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"
+10:50:15 PM
+10.31.46.28 - - [30/Dec/2026:08:50:15 +0000] "GET /favicon.ico HTTP/1.1" 404 207 "https://pacific-rim-core-api.onrender.com/" "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"
+Menu
+03:49:47 AM
+10.28.118.78 - - [30/Dec/2026:13:49:47 +0000] "GET /robots.txt HTTP/1.1" 404 207 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot"
+03:49:47 AM
+10.25.235.154 - - [30/Dec/2026:13:49:47 +0000] "GET /robots.txt HTTP/1.1" 404 207 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot"
+/
+
+Overview
+Build Logs
+Linked Services
+Menu
+Build not found
+This build may have been deleted, or the link may be incorrect.
+0 services selected:
+
+Move
+
 Starting gunicorn 27.0.1
 Listening at: http://0.0.0.0:10000
 Using worker: sync
@@ -14706,4 +14749,4 @@ def check_tax_encryption(deal):
 # --- 15 BACKUP + SECRETS + AUDIT ---
 def check_backup_secrets_audit(deal):
     b = deal.get("backup_secrets_audit", {})
-    req = ["backup_3_copies","backup_2_media_types","backup_1_offsite","backup_1_immutable_offline","backup_restore_0_errors","backup_file_restore_monthly","backup_full_restore_quarterly","rpo_defined","rto_defined","secrets_in_vault_not_code","secrets_least_privilege","secrets_api_key_rotate_quarterly","secrets_db_ro
+    req = ["backup_3_copies","backup_2_media_types","backup_1_offsite","backup_1_immutable_offline","backup_restore_0_errors","backup_file_restore_monthly","backup_full_restore_quarterly",
