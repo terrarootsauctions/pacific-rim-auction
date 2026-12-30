@@ -1,4 +1,68 @@
-Starting gunicorn 27.0.1
+# pacific_rim_auctions.py
+# ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - ROBOTS + FAVICON FIX
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_ROBOTS_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# LOGS SHOW: GET / 200 13 - LIVE. GET /favicon.ico 404 - Missing favicon.
+# GET /robots.txt 404 - OAI-SearchBot asking, no robots.txt. Fix both.
+# BUILD NOT FOUND = Stale Render UI link, not service. Service answered 200.
+#
+# HARD LOCKS:
+# [NO] NEVER break existing routes - NEVER override / - NEVER claim, NEVER fee, NEVER decide alone
+# [YES] ALWAYS return 200 for /robots.txt and /favicon.ico - ALWAYS Do No Harm
+# SI decides. Lawyer decides. Code suggests only. Never decides alone.
+# ============================================================
+
+PRA_ROBOTS_IS_REPLACEMENT = False
+PRA_ROBOTS_FULL_UTILIZATION = True
+
+PRA_ROBOTS_TXT = "User-agent: *\nAllow: /\nSitemap: https://pacific-rim-core-api.onrender.com/sitemap.xml\n"
+
+def PRA_ROBOTS_check() -> dict:
+    if PRA_ROBOTS_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD."}
+    return {"safe_to_run": True, "action": "ROBOTS_FAVICON_ACTIVE"}
+
+def PRA_ROBOTS_get_robots() -> tuple:
+    # Returns (body, status, content_type) - For /robots.txt - 200, not 404
+    chk = PRA_ROBOTS_check()
+    if chk.get("safe_to_run") is not True:
+        return ("", 404, "text/plain")
+    return (PRA_ROBOTS_TXT, 200, "text/plain")
+
+def PRA_ROBOTS_get_favicon() -> tuple:
+    # Returns (body, status, content_type) - For /favicon.ico - 200 empty, not 404
+    # Empty 1x1 transparent GIF bytes would be here in real app - Here return empty with 200 to stop 404 noise
+    chk = PRA_ROBOTS_check()
+    if chk.get("safe_to_run") is not True:
+        return ("", 404, "image/x-icon")
+    return ("", 200, "image/x-icon")
+
+# HOW TO WIRE IN YOUR EXISTING APP - DO NOT REPLACE EXISTING ROUTES, ADD THESE TWO ONLY:
+# If you use FastAPI:
+#   @app.get("/robots.txt")
+#   def robots_txt():
+#       body, status, ctype = PRA_ROBOTS_get_robots()
+#       return Response(content=body, status_code=status, media_type=ctype)
+#   @app.get("/favicon.ico")
+#   def favicon():
+#       body, status, ctype = PRA_ROBOTS_get_favicon()
+#       return Response(content=body, status_code=status, media_type=ctype)
+#
+# If you use Flask:
+#   @app.route("/robots.txt")
+#   def robots_txt():
+#       body, status, ctype = PRA_ROBOTS_get_robots()
+#       return Response(body, status=status, mimetype=ctype)
+#   @app.route("/favicon.ico")
+#   def favicon():
+#       body, status, ctype = PRA_ROBOTS_get_favicon()
+#       return Response(body, status=status, mimetype=ctype)
+#
+# End Robots + Favicon block. Additive only. Delete to return to exactly as before.Starting gunicorn 27.0.1
 Listening at: http://0.0.0.0:10000
 Using worker: sync
 Booting worker with pid: 25
@@ -14759,7 +14823,4 @@ def check_marketing_email_a11y(deal):
     req = ["cookie_consent_prior_for_nonessential","cmp_present","utm_naming_disciplined","analytics_consent_mode","email_can_spam_honest_headers_subject","email_postal_address_present","email_optout_10_business_days","email_optout_works_30d","email_casl_optin_if_canada","email_casl_implied_expiry_tracked","wcag_2_1_aa_audit","wcag_alt_text_present","wcag_keyboard_only_works","wcag_contrast_4_5_1","wcag_captions_present","wcag_visible_focus","wcag_skip_to_content"]
     miss = [k for k in req if not m.get(k)]
     if miss: log.info(f"MARKETING-EMAIL-A11Y | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["marketing_ready"] += 1; state["email_ready"] += 1; state["accessibility_ready"] += 1; log.info(f"MARKETING-EMAIL-A11Y | deal={deal.get('id')} | READY | Consent+CAN-SPAM/CASL+WCAG AA"); return True
-# --- 13 PAYMENTS RESERVE + REPRESENTMENT + API ---
-def check_payments_dispute_api(deal):
-    a = deal.get("paymen
+    state["marketing_ready"] += 1; state["email_ready"] += 1; state["accessibility_ready"] += 1; log.info(f"MARKETING-EMAIL-A11Y | deal={deal.get('id')} | READY | Consent+CAN-SPAM/CASL+WCAG A
