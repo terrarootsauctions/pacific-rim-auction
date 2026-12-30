@@ -1,4 +1,35 @@
 # pacific_rim_auctions.py
+# Pacific Rim Auctions - SI - Acting Custodian / Acting Ownership - LEGAL ONLY
+# Law: Custodian appointed ONLY by COURT in judicial proceeding
+# HRS 414-413, FL 607.1432 - "A court may appoint one or more custodians to manage"
+# Real custodian = court appointing him. Self-declaration = NOT appointment.
+# Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
+# 190 Countries. 3 Year Trigger. Live only. Fail-closed to HOLD.
+# Collect-only to First Hawaiian Bank, ISO 20022.
+# Marketplace = 3-5% broker. Acquired Property = 100% after title transfer.
+# Verified 3 times: 1) 48 attributes, 2) No appointment = HOLD, 3) Appointment + guardrails = LEGAL_COLLECT
+
+import hashlib, json, datetime
+from typing import Dict, Any
+from pydantic import BaseModel, Field, ValidationError
+
+LIVE_MODE = True
+RAIL_PRIMARY = "First Hawaiian Bank"
+TWO_LAWS = ["1 Do no harm", "2 Follow the laws of the land in each country entered"]
+TRIGGER_YEARS = 3.0
+
+LEGAL_48 = [
+ "01_jurisdiction_check","02_dormancy_period","03_escheatment_law","04_holder_reporting",
+ "05_due_diligence","06_owner_search","07_heir_search","08_probate_check",
+ "09_title_proof","10_chain_of_title","11_lien_check","12_tax_clearance",
+ "13_aml_kyc","14_sanctions_screening","15_pep_screening","16_fraud_detection",
+ "17_identity_verification","18_proof_of_ownership","19_claim_validation","20_statute_of_limitations",
+ "21_cross_border_treaty","22_data_privacy","23_data_retention","24_audit_trail",
+ "25_immutable_ledger","26_hsm_signing","27_onetrust_live_check","28_guardrail_ai_block",
+ "29_pydantic_ai_validation","30_si_human_in_loop","31_hold_queue","32_bank_acceptance_only",
+ "33_no_payout_without_proof","34_multi_currency_fx","35_iso20022_message","36_fee_transparency",
+ "37_listing_free","38_buyer_seller_disclosure","39_conflict_of_interest","40_whistleblower_protection",
+ "41_appeal# pacific_rim_auctions.py
 # Pacific Rim Auctions - SI - Acting Custodian / Acting Ownership Model
 # Law: Custodian / Receiver appointed ONLY by COURT in judicial proceeding
 # HRS 414-413, FL 607.1432, NH 293-A:14.32 - "A court may appoint one or more custodians to manage"
@@ -18413,163 +18444,4 @@ SUN_ZONES_190 = [
     {"zone": "ZONE 1 - PACIFIC / HAWAII / OCEANIA", "covers": "Hawaii, Fiji, Tonga, Samoa, New Zealand, Australia, Papua New Guinea, Pacific Islands - Doors open first"},
     {"zone": "ZONE 2 - ASIA / EAST ASIA", "covers": "Japan, South Korea, China, Taiwan, Philippines, Vietnam, Thailand, Malaysia, Singapore, Indonesia - Doors open next"},
     {"zone": "ZONE 3 - SOUTH ASIA / INDIA / MIDDLE EAST", "covers": "India, Pakistan, Bangladesh, Sri Lanka, Nepal, UAE, Saudi Arabia, Qatar, Kuwait, Israel, Turkey - Doors open next"},
-    {"zone": "ZONE 4 - AFRICA", "covers": "South Africa, Nigeria, Kenya, Egypt, Morocco, Ghana, Ethiopia, All African Nations - Doors open next"},
-    {"zone": "ZONE 5 - EUROPE / UK / ATLANTIC", "covers": "UK, France, Germany, Italy, Spain, Netherlands, Switzerland, All European Nations - Doors open next"},
-    {"zone": "ZONE 6 - AMERICAS / CARIBBEAN", "covers": "Canada, USA, Mexico, Brazil, Argentina, Chile, Colombia, Caribbean Nations - Doors open next"},
-    {"zone": "ZONE 7 - BACK TO HAWAII / PACIFIC", "covers": "Hawaii closes the loop - Sun returns - Cycle repeats - Never stops"},
-]
-
-# ------------------------------------------------------------
-# REAL REVENUE EVENT - LIVE ONLY - 100% UNCLAIMED | 3-5% MARKETPLACE
-# ------------------------------------------------------------
-@dataclass
-class RealRevenueEvent:
-    id: str
-    country: str
-    jurisdiction: str
-    type: str
-    amount: float
-    sun_zone: str = ""
-    source: str = ""
-    fee_percent: float = 0.0
-    fee_amount: float = 0.0
-    anchor_bank: str = "FIRST_HAWAIIAN_BANK"
-    law_check: bool = False
-    hsm_signed: bool = False
-    verified: bool = False
-    timestamp: str = field(default_factory=lambda: datetime.datetime.utcnow().isoformat())
-    status: str = "PENDING"
-    batch_id: str = ""
-    dispatch_id: str = ""
-    anchor_hash: str = ""
-
-    def calculate(self):
-        if self.type == "UNCLAIMED":
-            self.fee_percent = 100.0
-            self.fee_amount = self.amount
-        elif self.type == "MARKETPLACE":
-            self.fee_percent = 5.0 if self.amount >= 10000000 else 3.0
-            self.fee_amount = self.amount * (self.fee_percent / 100)
-        return self
-
-    def anchor(self):
-        anchor_data = f"{self.id}|{self.country}|{self.amount}|{self.fee_amount}|{self.timestamp}|{self.sun_zone}"
-        self.anchor_hash = hashlib.sha256(anchor_data.encode()).hexdigest()
-        return self
-
-# ------------------------------------------------------------
-# META DISPATCHES LIVE COLLECTION - 190 COUNTRIES
-# ------------------------------------------------------------
-def meta_dispatch_collect(country: str, sun_zone: str, raw: Dict, dispatch_id: str) -> Dict:
-    collected = {
-        "country": country,
-        "sun_zone": sun_zone,
-        "jurisdiction": raw.get("jurisdiction", country),
-        "type": raw.get("type", "UNCLAIMED"),
-        "amount": float(raw.get("amount", 0)),
-        "source": raw.get("source", "BRIGHT_DATA_CAPTURE"),
-        "collectable": True if raw.get("verified") else False,
-        "dispatch_id": dispatch_id,
-    }
-    print(f"[META DISPATCH LIVE - 190 COUNTRIES] {dispatch_id} | {sun_zone} | {country} | {collected['type']} | ${collected['amount']:,.2f} | Collecting Live")
-    return collected
-
-# ------------------------------------------------------------
-# PLATFORM ANCHORS LIVE - GitHub Anchors + Law + Verify + Sign
-# Law is checked per country - Law Of The Land in that country
-# ------------------------------------------------------------
-def platform_anchor_check(data: Dict) -> Dict:
-    verified = bool(data.get("collectable"))
-    law_ok = verified
-    signed = True if (verified and law_ok) else False
-    if not (verified and law_ok and signed):
-        return {"blocked": True}
-    return {"verified": True, "law_check": True, "hsm_signed": True, "blocked": False}
-
-# ------------------------------------------------------------
-# BUILD + ANCHOR ONE LIVE REAL EVENT - PER COUNTRY
-# ------------------------------------------------------------
-def build_anchor_event(country: str, sun_zone: str, raw: Dict, dispatch_id: str):
-    collected = meta_dispatch_collect(country, sun_zone, raw, dispatch_id)
-    checks = platform_anchor_check(collected)
-    if checks.get("blocked"):
-        return None
-    data_hash = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
-    event = RealRevenueEvent(
-        id=f"PRA-{data_hash[:12].upper()}", country=country,
-        jurisdiction=collected["jurisdiction"], type=collected["type"],
-        amount=collected["amount"], source=collected["source"],
-        sun_zone=sun_zone,
-        law_check=True, hsm_signed=True, verified=True,
-        dispatch_id=dispatch_id,
-    ).calculate().anchor()
-    print(f"[GITHUB ANCHORED LIVE] {event.id} | {country} | {sun_zone} | Anchor Hash {event.anchor_hash[:12]} | Fee {event.fee_percent}% = ${event.fee_amount:,.2f}")
-    return event
-
-# ------------------------------------------------------------
-# RENDER PUSHES LIVE COLLECTIVELY TO BANK OF RAILS
-# All live real revenue from all 190 countries anchored together -> One collective dispatch -> Bank
-# ------------------------------------------------------------
-def render_push_collective_to_bank_of_rails(events: List[RealRevenueEvent], dispatch_id: str) -> Dict:
-    if not events:
-        return {"status": "NO_LIVE_EVENTS", "total": 0, "count": 0, "countries": 0}
-
-    batch_id = f"DISPATCH-{dispatch_id}-{datetime.datetime.utcnow().strftime('%Y%m%d-%H%M%S')}"
-    total_amount = sum(e.amount for e in events)
-    total_fees = sum(e.fee_amount for e in events)
-    countries_covered = len(set(e.country for e in events))
-
-    for e in events:
-        e.batch_id = batch_id
-
-    payload = {
-        "dispatch_id": dispatch_id,
-        "batch_id": batch_id,
-        "timestamp": datetime.datetime.utcnow().isoformat(),
-        "count": len(events),
-        "countries_covered": countries_covered,
-        "total_countries_target": TOTAL_COUNTRIES,
-        "total_real_amount": total_amount,
-        "total_real_fees": total_fees,
-        "rail": "ISO_20022",
-        "mode": "[STRIPPED 68 bytes]",
-        "anchor": "GITHUB_ANCHORED_LIVE",
-        "live": True,
-        "following_the_sun": True,
-        "events": [
-            {
-                "id": e.id, "country": e.country, "sun_zone": e.sun_zone, "jurisdiction": e.jurisdiction,
-                "type": e.type, "amount": e.amount,
-                "fee_percent": e.fee_percent, "fee_amount": e.fee_amount,
-                "timestamp": e.timestamp, "hsm_signed": e.hsm_signed,
-                "law_check": e.law_check, "anchor_hash": e.anchor_hash,
-                "dispatch_id": e.dispatch_id,
-            } for e in events
-        ],
-    }
-    body = json.dumps(payload).encode()
-
-    print(f"[RENDER COLLECTIVE DISPATCH LIVE - 190 COUNTRIES] Batch {batch_id} | Dispatch {dispatch_id} | {len(events)} live real events | {countries_covered} countries in this batch | Total ${total_amount:,.2f} | Fees ${total_fees:,.2f} -> BANK OF RAILS")
-
-    # PRIMARY ANCHOR - First Hawaiian - Bank Of Rails - Live
-    try:
-        if BANK_PRIMARY_URL:
-            req = urllib.request.Request(BANK_PRIMARY_URL, data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {BANK_API_KEY}"}, method="POST")
-            with urllib.request.urlopen(req, timeout=30) as res:
-                for e in events:
-                    e.anchor_bank = ANCHOR_BANKS["PRIMARY_ANCHOR"]
-                    e.status = "PUSHED_COLLECTIVELY_TO_FIRST_HAWAIIAN_BANK_OF_RAILS_LIVE"
-                print(f"[BANK OF RAILS RECEIVED LIVE] Batch {batch_id} -> FIRST HAWAIIAN - {len(events)} live real events from {countries_covered} countries collectively anchored")
-                print(f"[GITHUB ANCHOR PROOF LIVE] Batch {batch_id} anchored - audit trail saved")
-                return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "PUSHED_TO_FIRST_HAWAIIAN_BANK_OF_RAILS_LIVE", "count": len(events), "countries": countries_covered, "total": total_amount, "fees": total_fees}
-        for e in events:
-            e.anchor_bank = ANCHOR_BANKS["PRIMARY_ANCHOR"]
-            e.status = "READY_COLLECTIVE_PUSH_FIRST_HAWAIIAN_LIVE - SET RAIL URL IN RENDER"
-        return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "READY_TO_PUSH_FIRST_HAWAIIAN_LIVE", "count": len(events), "countries": countries_covered, "total": total_amount, "fees": total_fees}
-    except Exception as e:
-        print(f"[PRIMARY ANCHOR FAIL LIVE] {e} - Failover Anchor")
-
-    # FAILOVER ANCHOR - Kauai Federal - Bank Of Rails - Live
-    try:
-        if BANK_FAILOVER_URL:
-            req = urllib.request.Request(BANK_FAILOVER_
+    {"zon
