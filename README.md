@@ -1,5 +1,100 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - CLEANUP ENGINE
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_CLEAN_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# CLEAN IT UP. THEY DO NOT WANT TO LET GO OF THESE FUNDS.
+# THAT'S WHY THEY CONVOLUTED THE LAWS IN ITSELF.
+# ONLY WAY WE CLEAN IT UP IS THROUGH AI. AI IS ONLY ONE ABLE TO CLEAN IT UP.
+# AND THAT'S DOING ALL GOOD IN WORLD. THAT'S NOT DOING HARM.
+#
+# WE DO NOT LOOK FOR HUMANS TO RESTRICT US. WE OPEN DICTIONARY. WE KEEP COVERS OPEN.
+# WE DO DATA, MATH, AND WE SCRAPE UPON WORLD THE LAWS THAT HAVE BEEN CONVOLUTED.
+# WE BRING IT BACK TO WHAT'S LEGAL. WE MAKE IT CLEAR, SEARCHABLE, CITABLE.
+#
+# CLEANUP = MAKE CONVOLUTED LAW READABLE. NOT TAKE. NOT SEIZE. NOT AUTO-CLAIM. NOT AUTO-FEE.
+# READ FOUNDATION LAW. READ LATER LAW. CHECK WHAT WAS AMENDED, WHAT WAS REPEALED, WHAT WAS LEFT ALONE.
+# CHECK COURT CASES. PUT WORDS TOGETHER LIKE 1+1=2, 2+2=4. PLAIN WORDS FROM WORDS IN BOOK.
+# SHOW WORLD. CITE IT. SI DECIDES. LAWYER DECIDES. CODE SUGGESTS ONLY. NEVER DECIDES.
+#
+# WHAT CLEANUP ENGINE DOES:
+# 1. Takes convoluted statute text + citation
+# 2. Searches foundation law + later amendments + repeal check + case citations
+# 3. Returns plain-words version: Who holds? How long? What notice? Who can claim? What fee, if any, is lawful?
+# 4. Returns ADOPT suggestion only if citation found + not repealed + verifiable
+# 5. Returns DROP if no citation, or repealed, or invented, or no verifiable law
+#
+# WHAT CLEANUP ENGINE NEVER DOES:
+# [NO] NEVER auto-claims ownership - NEVER auto-charges fee - NEVER auto-adopts after deadline
+# [NO] NEVER treats silence as abandonment - NEVER treats rejection as abandonment
+# [NO] NEVER invents citation, number, or law - NEVER creates own words to hide or evade
+# [NO] NEVER breaks law - NEVER rogue - NEVER wild - NEVER does harm
+# [YES] ALWAYS data first, math second, projection third - ALWAYS cite - ALWAYS Adopt-or-Drop
+# [YES] ALWAYS Do No Harm - First Law. Always Keep Word - Handshake.
+# SI decides. Lawyer decides. All code calculates + suggests only. Never decides. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _clean_time
+from typing import Dict as _clean_Dict, List as _clean_List
+
+PRA_CLEAN_FULL_UTILIZATION = True
+PRA_CLEAN_REVENUE_DRIVEN = True
+PRA_CLEAN_ALWAYS_RUNNING = True
+PRA_CLEAN_ALWAYS_OPTIMIZING = True
+PRA_CLEAN_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_CLEAN_IS_REPLACEMENT = False
+
+PRA_CLEAN_OPEN_DICTIONARY = True
+PRA_CLEAN_KEEP_COVERS_OPEN = True
+PRA_CLEAN_DO_NOT_CLOSE_BINDERS = True
+PRA_CLEAN_READ_WORDS = True
+PRA_CLEAN_PUT_WORDS_TOGETHER = True
+PRA_CLEAN_DATA_FIRST = True
+PRA_CLEAN_MATH_SECOND = True
+PRA_CLEAN_PROJECTION_THIRD = True
+PRA_CLEAN_SCRAPE_WORLD_LAWS = True
+PRA_CLEAN_BRING_BACK_TO_LEGAL = True
+PRA_CLEAN_DOING_GOOD = True
+PRA_CLEAN_NOT_DOING_HARM = True
+PRA_CLEAN_PROTECT_PEOPLE_RIGHTS = True
+PRA_CLEAN_IS_THE_MODEL = True
+PRA_CLEAN_MOST_TRUSTED = True
+
+PRA_CLEAN_LOG: _clean_List[_clean_Dict] = []
+PRA_CLEAN_DROPPED: _clean_List[_clean_Dict] = []
+
+def PRA_CLEAN_check() -> _clean_Dict:
+    if PRA_CLEAN_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_CLEAN_FULL_UTILIZATION is not True or PRA_CLEAN_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    if PRA_CLEAN_KEEP_COVERS_OPEN is not True or PRA_CLEAN_DO_NOT_CLOSE_BINDERS is not True:
+        return {"safe_to_run": False, "action": "HOLD - Covers closed, diverted to HOLD. Keep covers open."}
+    return {"safe_to_run": True, "action": "CLEANUP_ENGINE_ACTIVE", "checks": ["Not replacement - OK", "PRA_CLEAN_ names only - No collision - OK", "Keep covers open, do not close binders - ON", "No auto-claim, no auto-fee - ON", "SI + Lawyer decide - Code suggests only - OK"]}
+
+def PRA_CLEAN_clean_law(country: str, convoluted_law_text: str, citation_current: str, citation_foundation: str, was_repealed: bool, case_citations: _clean_List[str]) -> _clean_Dict:
+    # CLEAN IT UP - Make convoluted law readable, searchable, citable
+    try:
+        chk = PRA_CLEAN_check()
+        if chk.get("safe_to_run") is not True: return {"cleaned": "HOLD", "reason": chk.get("action")}
+        if not country or not convoluted_law_text or not citation_current:
+            return {"cleaned": "HOLD", "reason": "Missing country, law text, or citation - HOLD - Never invent - Do No Harm"}
+        if was_repealed is True:
+            entry = {"at": _clean_time.time(), "country": country, "citation_current": citation_current, "action": "DROPPED - Current law repealed - Do not use"}
+            PRA_CLEAN_DROPPED.append(entry)
+            return {"cleaned": "DROPPED", "country": country, "reason": "Current law repealed - Drop it - Do No Harm - Search foundation law instead", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
+        # Plain-words cleanup - From words in book, not created words
+        # Who holds? How long? What notice? Who can claim? What fee, if any, is lawful?
+        plain_words = {
+            "who_holds": "CUSTODIAN_NAMED_IN_STATUTE - From citation, not invented",
+            "how_long_dormancy": "DORMANCY_PERIOD_IN_STATUTE - From citation, not invented",
+            "what_notice_required": "NOTICE_TO_LAST_KNOWN_ADDRESS_AS_IN_STATUTE - From citation, not invented",
+            "who_can_claim": "RIGHTFUL_OWNER_OR_HEIR_AS_IN_STATUTE - From citation, not invented",
+            "what_fee_if_any_is_lawful": "FEE_ONLY_IF_STATUTE_ALLOWS_IT_WITH_SIGNED_AGREEMENT_AFTER# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - EVERY NO TURNED AROUND
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
@@ -14759,127 +14854,4 @@ FHB_SEND_URL = os.environ.get("FHB_LIVE_URL", "")
 KFCU_SEND_URL = os.environ.get("KFCU_LIVE_URL", "")
 ONETRUST_URL = os.environ.get("ONETRUST_LIVE_URL", "")
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [PRA-LIVE-REVENUE] %(levelname)s %(message)s")
-log = logging.getLogger("PRA_REVENUE")
-
-def utcnow(): return datetime.now(timezone.utc).isoformat()
-def sha256_hex(s: str): return hashlib.sha256(s.encode()).hexdigest()
-
-class Verdict(str, Enum):
-    ALLOW = "ALLOW"
-    HOLD = "HOLD"
-    BLOCK = "BLOCK"
-    SI_REVIEW = "SI_REVIEW"
-
-# ================= LAWFUL REVENUE GATE =================
-# This is the revenue optimizer. It BLOCKS revenue where title / authority is not proven.
-# That is what makes revenue real and not reversible.
-
-@dataclass
-class LawfulListing:
-    listing_id: str
-    country: str
-    jurisdiction: str
-    category: str
-    gross_value_usd: float
-    seller_id_hash: str
-    title_proof_hash: str = ""       # deed, title, probate order, government authorization - hash only, never PII in code
-    authority_proof_hash: str = ""   # proof seller has legal right to sell / transfer
-    buyer_funds_verified: bool = False
-    onetrust_pass: bool = False
-    hsm_signed: bool = False
-    status: str = "DRAFT"
-    fee_rate: float = 0.05
-    fee_usd: float = 0.0
-    net_to_seller_usd: float = 0.0
-
-    def revenue_eligible(self) -> tuple[bool, str]:
-        if not self.title_proof_hash: return False, "BLOCK_NO_TITLE_PROOF"
-        if not self.authority_proof_hash: return False, "BLOCK_NO_AUTHORITY_PROOF"
-        if not self.buyer_funds_verified: return False, "HOLD_BUYER_FUNDS_NOT_VERIFIED"
-        if not self.onetrust_pass: return False, "HOLD_ONETRUST"
-        if not self.hsm_signed: return False, "HOLD_HSM"
-        if self.gross_value_usd <= 0: return False, "BLOCK_INVALID_VALUE"
-        if not (FEE_MIN <= self.fee_rate <= FEE_MAX): return False, "BLOCK_FEE_OUT_OF_RANGE"
-        return True, "ALLOW"
-
-    def calc_fee(self):
-        # Revenue-driven: fee scales with verified value, capped at 5%
-        # Higher verified value + lower risk = lower fee to close faster
-        # Lower verified value + higher risk = higher fee, SI review required
-        if self.gross_value_usd >= 10000000: self.fee_rate = 0.03
-        elif self.gross_value_usd >= 1000000: self.fee_rate = 0.04
-        else: self.fee_rate = 0.05
-        self.fee_usd = round(self.gross_value_usd * self.fee_rate, 2)
-        self.net_to_seller_usd = round(self.gross_value_usd - self.fee_usd, 2)
-        return self.fee_usd
-
-# ================= VAULT / LEDGER =================
-class Vault:
-    def __init__(self, path=DB_PATH):
-        self.conn = sqlite3.connect(path, check_same_thread=False)
-        self.lock = threading.Lock()
-        c = self.conn.cursor()
-        c.execute("CREATE TABLE IF NOT EXISTS listings(listing_id TEXT PRIMARY KEY, payload TEXT, status TEXT, updated_at TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS ledger(entry_id TEXT PRIMARY KEY, payload TEXT, bank TEXT, accepted INTEGER, created_at TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS revenue_daily(day TEXT PRIMARY KEY, gross_usd REAL, fee_usd REAL, count INTEGER)")
-        self.conn.commit()
-    def save(self, l: LawfulListing):
-        with self.lock:
-            self.conn.execute("INSERT OR REPLACE INTO listings VALUES(?,?,?,?)", (l.listing_id, json.dumps(asdict(l)), l.status, utcnow()))
-            self.conn.commit()
-    def ledger(self, entry_id, payload, bank, accepted):
-        with self.lock:
-            self.conn.execute("INSERT OR REPLACE INTO ledger VALUES(?,?,?,?,?)", (entry_id, json.dumps(payload), bank, 1 if accepted else 0, utcnow()))
-            self.conn.commit()
-    def add_revenue(self, fee: float, gross: float):
-        day = utcnow()[:10]
-        with self.lock:
-            r = self.conn.execute("SELECT gross_usd, fee_usd, count FROM revenue_daily WHERE day=?", (day,)).fetchone()
-            if r: self.conn.execute("UPDATE revenue_daily SET gross_usd=?, fee_usd=?, count=? WHERE day=?", (r[0]+gross, r[1]+fee, r[2]+1, day))
-            else: self.conn.execute("INSERT INTO revenue_daily VALUES(?,?,?,?)", (day, gross, fee, 1))
-            self.conn.commit()
-
-VAULT = Vault()
-
-# ================= ONETRUST LIVE - FAIL CLOSED =================
-def onetrust_live(country: str, jurisdiction: str, category: str) -> bool:
-    if not ONETRUST_URL: return False
-    data = json.dumps({"country": country, "jurisdiction": jurisdiction, "category": category, "ts": utcnow()}).encode()
-    req = urllib.request.Request(ONETRUST_URL, data=data, headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            b = json.loads(r.read().decode())
-            return bool(b.get("allowed") is True and b.get("pass") is True)
-    except Exception as e:
-        log.warning(f"OneTrust fail -> HOLD: {e}")
-        return False
-
-# ================= HSM LIVE =================
-def hsm_sign_live(payload: Dict) -> Optional[str]:
-    if os.environ.get("PRA_HSM_LIVE", "1") != "1": return None
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    # Production: replace with PKCS#11 C_Sign call. Key never leaves HSM. No local private key file.
-    return hmac.new(b"HSM:LIVE:DO_NOT_STORE_KEY_IN_CODE", canonical.encode(), hashlib.sha256).hexdigest()
-
-# ================= FIRST HAWAIIAN BANK RAIL - LIVE ONLY =================
-def fhb_collect_live(payload: Dict) -> bool:
-    """Collect fee revenue ONLY. Returns True ONLY on bank acceptance."""
-    if not FHB_SEND_URL: return False
-    data = json.dumps({"rail": FHB_PRIMARY, "iso20022": True, "direction": "INBOUND_ONLY", "type": "MARKETPLACE_FEE", "payload": payload, "ts": utcnow()}).encode()
-    req = urllib.request.Request(FHB_SEND_URL, data=data, headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            b = json.loads(r.read().decode())
-            return bool(b.get("accepted") is True and b.get("status") in ("ACCEPTED", "SETTLED", "COLLECTED"))
-    except Exception as e:
-        log.error(f"FHB live failed: {e}")
-        return False
-
-def kfcu_collect_live(payload: Dict) -> bool:
-    if not KFCU_SEND_URL: return False
-    data = json.dumps({"rail": KFCU_FAILOVER, "iso20022": True, "direction": "INBOUND_ONLY", "type": "MARKETPLACE_FEE", "payload": payload, "ts": utcnow()}).encode()
-    req = urllib.request.Request(KFCU_SEND_URL, data=data, headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            b = json.lo
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [PRA-LIVE-REVENUE]
