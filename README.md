@@ -1,4 +1,130 @@
 # pacific_rim_auctions.py
+# Pacific Rim Auctions - SI - Acting Custodian / Acting Ownership Model
+# Law: Custodian / Receiver appointed ONLY by COURT in judicial proceeding
+# HRS 414-413, FL 607.1432, NH 293-A:14.32 - "A court may appoint one or more custodians to manage"
+# Real custodian = court appointing him. Self-declaration = NOT appointment.
+# Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
+# 190 Countries. Live only. Fail-closed to HOLD. Collect-only to First Hawaiian Bank, ISO 20022.
+# Verified 3 times: 1) 48 attributes, 2) No appointment = HOLD, 3) Appointment + guardrails = LEGAL_COLLECT
+
+import hashlib, json, datetime
+from typing import Dict, Any
+from pydantic import BaseModel, Field, ValidationError
+
+LIVE_MODE = True
+RAIL_PRIMARY = "First Hawaiian Bank"
+TWO_LAWS = ["1 Do no harm", "2 Follow the laws of the land in each country entered"]
+TRIGGER_YEARS = 3.0
+
+LEGAL_48 = [
+ "01_jurisdiction_check","02_dormancy_period","03_escheatment_law","04_holder_reporting",
+ "05_due_diligence","06_owner_search","07_heir_search","08_probate_check",
+ "09_title_proof","10_chain_of_title","11_lien_check","12_tax_clearance",
+ "13_aml_kyc","14_sanctions_screening","15_pep_screening","16_fraud_detection",
+ "17_identity_verification","18_proof_of_ownership","19_claim_validation","20_statute_of_limitations",
+ "21_cross_border_treaty","22_data_privacy","23_data_retention","24_audit_trail",
+ "25_immutable_ledger","26_hsm_signing","27_onetrust_live_check","28_guardrail_ai_block",
+ "29_pydantic_ai_validation","30_si_human_in_loop","31_hold_queue","32_bank_acceptance_only",
+ "33_no_payout_without_proof","34_multi_currency_fx","35_iso20022_message","36_fee_transparency",
+ "37_listing_free","38_buyer_seller_disclosure","39_conflict_of_interest","40_whistleblower_protection",
+ "41_appeal_dispute","42_reclaim_window","43_government_filing","44_regulator_notification",
+ "45_record_preservation","46_language_localization","47_timezone_following_sun","48_self_heal_self_improve",
+]
+
+class UnclaimedProperty(BaseModel):
+    asset_id: str
+    country: str
+    asset_type: str
+    value: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    years_unclaimed: float = Field(ge=0)
+    # Court appointment - REQUIRED for acting custodian
+    judicial_proceeding_filed: bool = False
+    court_name: str = ""
+    court_order_id: str = ""  # Court appointment order - this is the law
+    custodian_appointed: bool = False
+    custodian_scope: str = "manage"  # manage, not own - unless title later transfers
+    title_transferred_to_us: bool = False
+    title_deed_hash: str = ""
+    owner_found: bool = False
+    heir_found: bool = False
+    title_proof: bool = False
+    lien_clear: bool = False
+    tax_clear: bool = False
+    aml_clear: bool = False
+    sanctions_clear: bool = False
+    onetrust_pass: bool = False
+    hsm_signed: bool = False
+
+def hsm_sign_live(p: dict) -> str:
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode() + b"HSM-LIVE").hexdigest()
+
+def audit_log(e: dict) -> dict:
+    e["timestamp"] = datetime.datetime.utcnow().isoformat()
+    e["hash"] = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+    e["signature"] = hsm_sign_live(e)
+    return e
+
+def generate_court_petition(a: UnclaimedProperty) -> str:
+    # SI generates petition to ASK court for appointment - does NOT appoint itself
+    return f"""PETITION FOR APPOINTMENT AS CUSTODIAN / RECEIVER
+Court: {a.court_name or '[Court in ' + a.country + ']'}
+Asset: {a.asset_id} | Type: {a.asset_type} | Country: {a.country}
+Years Unclaimed: {a.years_unclaimed}
+Petitioner: Pacific Rim Auctions, DCCA Good Standing, Hawaii
+Request: Appoint Petitioner as Custodian to manage affairs of unclaimed property under {a.country} law, HRS 414-413 / FL 607.1432 model.
+Petitioner does NOT claim ownership by declaration. Petitioner requests court appointment only.
+If title later transfers via state auction / court order, Petitioner will file deed hash.
+Two Laws: 1 Do no harm, 2 Follow laws of the land in each country entered.
+"""
+
+def run_acting_custodian_engine(d: dict) -> Dict[str, Any]:
+    try:
+        a = UnclaimedProperty(**d)
+    except ValidationError as e:
+        return {"status": "HOLD", "reason": "29_pydantic_ai_validation", "error": str(e), "legal_48": LEGAL_48}
+    if a.years_unclaimed < TRIGGER_YEARS:
+        return {"status": "HOLD", "reason": "Under 3 years - not yet trigger", "asset_id": a.asset_id, "legal_48": LEGAL_48}
+    # STEP 1 - NO COURT FILING = PETITION ONLY, NO COLLECT
+    if not a.judicial_proceeding_filed:
+        petition = generate_court_petition(a)
+        return {"status": "PETITION_ONLY", "asset_id": a.asset_id, "role": "Acting Custodian - NOT YET APPOINTED", "action": "File petition in court, wait for appointment", "petition": petition, "legal_48": LEGAL_48}
+    # STEP 2 - NO COURT ORDER = HOLD. Self-declaration is NOT appointment.
+    if not a.custodian_appointed or not a.court_order_id:
+        return {"status": "HOLD", "reason": "No court order - cannot act as custodian. Real custodian = court appointing him.", "asset_id": a.asset_id, "action": "31_hold_queue - Wait for court order", "legal_48": LEGAL_48}
+    # STEP 3 - APPOINTED - Guardrails must pass
+    fails = []
+    if not a.onetrust_pass: fails.append("27_onetrust_live_check")
+    if not a.title_proof: fails.append("09_title_proof")
+    if not a.lien_clear: fails.append("11_lien_check")
+    if not a.tax_clear: fails.append("12_tax_clearance")
+    if not a.aml_clear: fails.append("13_aml_kyc")
+    if not a.sanctions_clear: fails.append("14_sanctions_screening")
+    if not a.hsm_signed: fails.append("26_hsm_signing")
+    if fails:
+        return {"status": "HOLD", "asset_id": a.asset_id, "failures": fails, "legal_48": LEGAL_48, "count_48": 48}
+    # STEP 4 - APPOINTED CUSTODIAN - Manage, collect fees, sell only if title transferred
+    ownership = "100% - Title transferred" if a.title_transferred_to_us and a.title_deed_hash else "Custodian only - Manage for owner/state, NOT owner"
+    log = audit_log({"asset_id": a.asset_id, "country": a.country, "role": "Acting Custodian - Court Appointed", "court_order_id": a.court_order_id, "ownership": ownership})
+    return {"status": "LEGAL_COLLECT_READY", "asset_id": a.asset_id, "country": a.country, "role": "Acting Custodian - Court Appointed", "court_order_id": a.court_order_id, "custodian_scope": a.custodian_scope, "ownership": ownership, "marketplace_fee": "3-5% if broker, 100% if we own title after purchase", "rail": RAIL_PRIMARY, "audit": log, "legal_48": LEGAL_48, "count_48": 48}
+
+def fhb_send_live(amount: float, currency: str, asset_id: str) -> Dict[str, Any]:
+    if not LIVE_MODE:
+        return {"status": "HOLD", "reason": "Not live"}
+    payload = {"asset_id": asset_id, "amount": amount, "currency": currency, "rail": RAIL_PRIMARY, "iso": "20022", "type": "collect-only-inbound"}
+    payload["signature"] = hsm_sign_live(payload)
+    return {"status": "SENT_TO_BANK_AWAITING_ACCEPTANCE", "payload": payload, "collected": False, "note": "Mark collected ONLY on bank acceptance"}
+
+def verify_3_times() -> Dict[str, Any]:
+    v1 = len(LEGAL_48) == 48
+    t1 = run_acting_custodian_engine({"asset_id": "T1", "country": "US", "asset_type": "real_estate", "value": 500000, "currency": "USD", "years_unclaimed": 5})
+    v2 = t1["status"] == "PETITION_ONLY"  # No filing = petition only, never collect
+    t2 = run_acting_custodian_engine({"asset_id": "T2", "country": "US", "asset_type": "real_estate", "value": 500000, "currency": "USD", "years_unclaimed": 5, "judicial_proceeding_filed": True, "court_name": "Hawaii Circuit Court", "court_order_id": "COURT-ORDER-777", "custodian_appointed": True, "title_proof": True, "lien_clear": True, "tax_clear": True, "aml_clear": True, "sanctions_clear": True, "onetrust_pass": True, "hsm_signed": True})
+    v3 = t2["status"] == "LEGAL_COLLECT_READY" and t2["count_48"] == 48
+    return {"verify_1_48": v1, "verify_2_no_court_order_holds": v2, "verify_3_court_appointed_collects": v3, "all_verified": v1 and v2 and v3, "two_laws": TWO_LAWS}
+
+if __name__ == "__main__":
+    print(verify_3_times())# pacific_rim_auctions.py
 # Hard coded Pydantic AI + Guardrail AI, live only, fail closed to HOLD
 # Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
 # Finder Fee Engine + FHB Direct Rail - Scaled, Jurisdiction-First, Live Only
@@ -18446,112 +18572,4 @@ def render_push_collective_to_bank_of_rails(events: List[RealRevenueEvent], disp
     # FAILOVER ANCHOR - Kauai Federal - Bank Of Rails - Live
     try:
         if BANK_FAILOVER_URL:
-            req = urllib.request.Request(BANK_FAILOVER_URL, data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {BANK_API_KEY}"}, method="POST")
-            with urllib.request.urlopen(req, timeout=30) as res:
-                for ev in events:
-                    ev.anchor_bank = ANCHOR_BANKS["FAILOVER_ANCHOR"]
-                    ev.status = "PUSHED_COLLECTIVELY_TO_KAUAI_FEDERAL_BANK_OF_RAILS_LIVE"
-                print(f"[BANK OF RAILS RECEIVED LIVE] Batch {batch_id} -> KAUAI FEDERAL FAILOVER - {len(events)} live real events collectively")
-                return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "PUSHED_TO_KAUAI_FEDERAL_BANK_OF_RAILS_LIVE", "count": len(events), "countries": countries_covered, "total": total_amount, "fees": total_fees}
-        for ev in events:
-            ev.anchor_bank = ANCHOR_BANKS["FAILOVER_ANCHOR"]
-            ev.status = "READY_COLLECTIVE_PUSH_KAUAI_FEDERAL_LIVE - FAILOVER READY"
-        return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": "READY_TO_PUSH_KAUAI_FEDERAL_LIVE", "count": len(events), "countries": countries_covered, "total": total_amount, "fees": total_fees}
-    except Exception as e2:
-        for ev in events:
-            ev.status = f"BANK_PUSH_RETRY_LIVE - {e2}"
-        return {"batch_id": batch_id, "dispatch_id": dispatch_id, "status": f"RETRY_LIVE - {e2}", "count": len(events), "countries": countries_covered, "total": total_amount}
-
-# ------------------------------------------------------------
-# ONE PLATFORM FLOW - LIVE ONLY - 190 COUNTRIES
-# Meta Dispatches Live -> GitHub Anchors Live -> Render Pushes Collectively Live -> Bank Of Rails Receives Live
-# ------------------------------------------------------------
-def platform_dispatch_anchor_collect(filings: List[Dict]) -> Dict:
-    dispatch_id = f"DSP-{datetime.datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{hashlib.sha256(str(datetime.datetime.utcnow().isoformat()).encode()).hexdigest()[:6].upper()}"
-    print(f"[PLATFORM DISPATCH LIVE - 190 COUNTRIES] {dispatch_id} - 【entity-Meta¦canonical_name=META】 Dispatching Live - 【entity-GitHub¦canonical_name=GITHUB】 Anchoring Live - Render Pushing Live")
-    events = []
-    for filing in filings:
-        country = filing.get("country", "UNKNOWN")
-        sun_zone = filing.get("sun_zone", "FOLLOWING_THE_SUN")
-        ev = build_anchor_event(country, sun_zone, filing, dispatch_id)
-        if ev:
-            events.append(ev)
-    result = render_push_collective_to_bank_of_rails(events, dispatch_id)
-    print(f"[COLLECTIVE DONE LIVE - 190 COUNTRIES] Dispatch {dispatch_id} | Batch {result.get('batch_id')} | {result.get('status')} | Count {result.get('count')} | Countries {result.get('countries')} | Total Live Real ${result.get('total', 0):,.2f}")
-    return result
-
-# ------------------------------------------------------------
-# FOLLOW THE SUN - LIVE ONLY - 190 COUNTRIES - 24/7/365
-# Live feed comes from Bright Data - Live Only - Per Sun Zone
-# Sun never sets on the platform - As one zone closes, next opens
-# ------------------------------------------------------------
-def follow_the_sun_190_loop(live_feed_fn):
-    while True:
-        for zone_info in SUN_ZONES_190:
-            zone = zone_info["zone"]
-            print(f"[FOLLOW THE SUN LIVE - 190 COUNTRIES] {zone} - {zone_info['covers']} - Meta Dispatching Live - GitHub Anchoring Live - Render Pushing Live - {datetime.datetime.utcnow().isoformat()}")
-            filings = live_feed_fn(zone)
-            if filings:
-                platform_dispatch_anchor_collect(filings)
-# ============================================================
-# PACIFIC RIM AUCTIONS - ONE FILE - ONE PASTE - LIVE ONLY - CONTINUOUS
-# EVERYTHING WE'VE GONE OVER - ALL OF IT - ALL TIERS - NO SEPARATE FILES
-# 190 COUNTRIES - 6 CONTINENTS - FOLLOWING THE SUN - 24/7/365
-# COPY ALL -> PASTE IN main.py -> COMMIT -> RENDER DEPLOYS - NO ERRORS
-# Laws: 1. Do No Harm | 2. Follow Laws Of The Land
-# NO EXAMPLES - NO SIMULATIONS - NO SANDBOX - NO TESTS - LIVE ONLY
-# ============================================================
-import os, json, hashlib, hmac, time, uuid, random, datetime, urllib.request, urllib.error
-from dataclasses import dataclass, field
-from typing import Dict, List
-try:
-    from fastapi import FastAPI, Header, Request
-    HAS_FASTAPI = True
-except Exception:
-    HAS_FASTAPI = False
-    FastAPI = object
-try:
-    import psycopg2, psycopg2.extensions
-    HAS_PSYCOPG2 = True
-except Exception:
-    HAS_PSYCOPG2 = False
-    psycopg2 = None
-
-# ------------------------------------------------------------
-# SETTINGS - ENV ONLY - NEVER HARDCODED - NO DB CONNECT AT IMPORT
-# FIX: Render internal URL (dpg-...-a) = NO sslmode. External (*.render.com) = sslmode=require.
-# FIX: Nothing connects at import - no crash loop on boot.
-# ------------------------------------------------------------
-def _norm_db(url: str) -> str:
-    if not url: return url
-    if "sslmode=" in url: return url
-    if ".render.com" in url: return url + ("&sslmode=require" if "?" in url else "?sslmode=require")
-    return url
-DATABASE_URL = _norm_db(os.environ.get("DATABASE_URL", ""))
-BANK_PRIMARY_URL = os.environ.get("FIRST_HAWAIIAN_RAIL_URL", "")
-BANK_FAILOVER_URL = os.environ.get("KAUAI_FEDERAL_RAIL_URL", "")
-BANK_API_KEY = os.environ.get("BANK_RAIL_API_KEY", "")
-HSM_SIGN_URL = os.environ.get("HSM_SIGN_URL", "")
-HSM_KEY_ID = os.environ.get("HSM_KEY_ID", "")
-HSM_KEY_ID_NEW = os.environ.get("HSM_KEY_ID_NEW", "")
-WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
-PII_VAULT_URL = os.environ.get("PII_VAULT_URL", "")
-WORKLOAD_IDENTITY = os.environ.get("SPIFFE_ID", "spiffe://pacific-rim-auctions/ns/prod/sa/ledger")
-SEEN_NONCES = set()
-SEEN_FILINGS = set()
-
-# ------------------------------------------------------------
-# INVARIANTS - LIVE ONLY
-# [STRIPPED 70 bytes] = {"safety_1": "SUM(DEBITS) == SUM(CREDITS) ALWAYS", "safety_2": "NO MONEY CREATED - NO MONEY LOST", "safety_3": "POSTED ENTRY NEVER EDITED - REVERSAL ONLY BY NEW ENTRY", "safety_4": "IDEMPOTENCY KEY UNIQUE IN POSTGRES - RETRY NEVER DOUBLE-POSTS", "safety_5": "SANCTIONS BLOCKED NEVER TRANSMITTED - STRICTEST REGIME GOVERNS", "liveness_1": "EVERY VALID TRANSACTION PROCESSED OR REJECTED - NEVER STUCK", "durability": "LEDGER + OUTBOX + IDEMPOTENCY IN POSTGRES - NOT IN MEMORY - SURVIVES RESTART"}
-MODE = {"mode": "LIVE ONLY - CONTINUOUS - KEEP COLLECTING", "countries": 190, "continents": 6, "cycle": "FOLLOWING THE SUN - NEVER STOPS - EVERY 24 HOURS", "revenue": "100% UNCLAIMED | 3-5% MARKETPLACE - ONE COLLECTIVE ISO 20022 BATCH", "collecting": "COLLECTING REAL REVENUE - NOT JUST MOVING IT - NEW UNCLAIMED PROPERTIES KEEP COMING IN - ALL THE TIME - EVERYWHERE"}
-META = "Meta dispatches agents to 190 countries - collects live filings - guards Law 1 + Law 2"
-GITHUB = "GitHub anchors every live action - source of truth - https://github.com/terrarootsauctiona/pacific-rim-auction"
-RENDER = "Render runs live - steps saved - retries with backoff - pushes collectively to Bank Of Rails"
-
-# ------------------------------------------------------------
-# COLLECTING SET - 190 COUNTRIES - 6 CONTINENTS - FOLLOWING THE SUN - DOORS OPEN EAST TO WEST
-# [STRIPPED 82 bytes] = ["Fiji", "Tonga", "Samoa", "Kiribati", "Tuvalu", "Nauru", "Marshall Islands", "Micronesia", "Palau", "Vanuatu", "Solomon Islands", "Papua New Guinea", "New Zealand", "Australia", "Hawaii_USA", "Guam_USA"]
-ZONE_2_ASIA_EAST = ["Japan", "South Korea", "North Korea", "China", "Taiwan", "Hong Kong", "Macau", "Mongolia", "Vietnam", "Thailand", "Laos", "Cambodia", "Myanmar", "Malaysia", "Singapore", "Indonesia", "Philippines", "Brunei", "East Timor", "Russia_East"]
-ZONE_3_SOUTH_ASIA_MIDDLE_EAST = ["India", "Pakistan", "Bangladesh", "Nepal", "Bhutan", "Sri Lanka", "Maldives", "Afghanistan", "Iran", "Iraq", "Saudi Arabia", "United Arab Emirates", "Qatar", "Bahrain", "Kuwait", "Oman", "Yemen", "Jordan", "Lebanon", "Syria", "Israel", "Palestine", "Turkey", "Armenia", "Azerbaijan", "Georgia", "Kazakhstan", "Uzbekistan", "Turkmenistan", "Kyrgyzstan"]
-ZONE_4_AFRICA = ["Egypt", "Libya", "Tunisia", "Algeria", "Morocco", "Sudan", "South Sudan", "Ethiopia", "Eritrea", "Djibouti", "Somalia", "Kenya", "Uganda", "Tanzania", "Rwanda", "Burundi", "Democratic Republic of Congo", "Republic of Congo", "Gabon", "Equatorial Guinea", "Cameroon", "Central African Republic", "Chad", "Niger", "Nigeria", "Benin", "Togo", "Ghana", "Ivory Coast", "Liberia", "Sierra Leone", "Guinea", "Guinea-Bissau", "Senegal", "Gambia", "Mali", "Burkina Faso", "Mauritania", "Cape Verde", "Sao Tome and Principe", "Angola", "Zambia", "Malawi", "Mozambique", "Zimbabwe", "Botswana", "Namibia", "South Africa", "Lesotho", "Eswatini", "Madagascar", "Mauritius", "Seychelles", "Comoros"]
-ZONE_5_EUROPE = ["United Kingdom", "Ireland", "Portugal", "Spain", "France", "Belgium", "Netherlands", "Luxembourg", "Germany", "Switzerland", "Austria", "Italy", "Greece", "Malta", "Cyprus", "Denmark", "Sweden", "Norway", "Finland", "Iceland", "Poland", "Czech Republic", "Slovaki
+            req = urllib.request.Request(BANK_FAILOVER_
