@@ -1,4 +1,15 @@
-@app.get("/robots.txt", include_in_schema=False)
+from fastapi.responses import PlainTextResponse
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots_txt():
+    return """User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /internal/
+
+Sitemap: https://pacific-rim-auction.onrender.com/sitemap.xml
+"""@app.get("/robots.txt", include_in_schema=False)
 def robots_txt():
     return PlainTextResponse(
         "User-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nSitemap: https://pacific-rim-auction.onrender.com/sitemap.xml\n",
@@ -14655,14 +14666,4 @@ def get_deals():
     if not raw: return []
     try:
         d = json.loads(raw); return [d] if isinstance(d, dict) else d
-    except Exception as ex: log.error(f"DEALS | invalid JSON | {ex}"); return []
-
-def revenue_cycle():
-    state["cycles"] += 1; state["last_cycle_at"] = utc_now()
-    log.info(f"CYCLE START | cycle={state['cycles']} | {state['last_cycle_at']} | LIVE-ONLY | FULL UTILIZATION | 8x DEEP SEARCH COMPLETE | 17 SYSTEMS")
-    deals = get_deals(); log.info(f"CYCLE | deals={len(deals)}")
-    for deal in deals:
-        checks = [check_finder(deal), check_finder_caps(deal)]
-        esc = check_payin_escrow(deal)
-        if esc == "HOLD": state["hold_queue"] += 1; continue
-        checks += [check_bank(deal, esc), check_compliance(deal), check_business(deal), check_insurance
+    except Exception as ex: log.error(f"DEALS | invalid JSON | {ex}");
