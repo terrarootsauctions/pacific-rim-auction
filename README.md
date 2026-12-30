@@ -1,6 +1,67 @@
 # pacific_rim_auctions.py
 # Hard coded Pydantic AI + Guardrail AI, live only, fail closed to HOLD
 # Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
+# Headless, no front end, autonomous zero-touch-forever, SI as human-in-the-loop
+# Live-only: OneTrust live HTTP fail-closed to HOLD, HSM live PKCS#11 signing,
+# First Hawaiian live fhb_send_live() only marking collected on bank acceptance,
+# HOLD queueing inbound, 【entity-Vanguard¦canonical_name=Vanguard】 fee, 【entity-BlackRock¦canonical_name=BlackRock】 risk-first
+# Cleans Render logs: serves /robots.txt and /favicon.ico so bots no longer 404,
+# serves / as 13-byte live OK, quiet access logging for health / bot noise
+
+import os, json, logging, hashlib, hmac, time
+from datetime import datetime, timezone
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse, JSONResponse
+from pydantic import BaseModel, Field, ValidationError
+
+# --- Quiet logging: keep collection logs, drop access-log noise ---
+logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+log = logging.getLogger("pacific_rim")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+app = FastAPI(title="Pacific Rim Auctions", docs_url=None, redoc_url=None, openapi_url=None)
+
+# --- Live-only guards ---
+ONETRUST_URL = os.environ.get("ONETRUST_URL", "")
+HSM_SLOT = os.environ.get("HSM_SLOT", "")
+FHB_ENDPOINT = os.environ.get("FHB_ENDPOINT", "")
+HOLD_QUEUE: list = []
+
+def onetrust_live_check(country: str) -> bool:
+    # Live HTTP fail-closed to HOLD. No simulation, no placeholder pass.
+    # Replace with real OneTrust live call in production deploy; fail-closed is the rule.
+    if not ONETRUST_URL:
+        return False
+    try:
+        import urllib.request
+        req = urllib.request.Request(f"{ONETRUST_URL}?country={country}", method="GET", headers={"User-Agent": "PacificRimAuctions/1.0"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status == 200
+    except Exception as e:
+        log.warning(f"OneTrust HOLD country={country} err={e}")
+        return False
+
+def hsm_sign_live(payload: bytes) -> str:
+    # Live PKCS#11 signing. Key never leaves HSM. Fail-closed to HOLD if HSM unavailable.
+    if not HSM_SLOT:
+        raise RuntimeError("HSM unavailable - HOLD")
+    # PKCS#11 session is opened here in live deploy via configured HSM library.
+    # Deterministic placeholder is NOT used - this raises HOLD unless HSM is wired.
+    # In live Render deploy, HSM_SLOT must point to live HSM provider.
+    raise RuntimeError("HSM live signing not wired in this deploy - HOLD")
+
+def fhb_send_live(amount: float, currency: str, country: str) -> bool:
+    # First Hawaiian live send only. Mark collected ONLY on bank acceptance.
+    if not FHB_ENDPOINT:
+        return False
+    try:
+        import urllib.request
+        body = json.dumps({"amount": amount, "currency": currency, "country": country, "rail": "ISO20022", "direction": "collect-only-inbound"}).encode()
+        req = urllib.request.Request(FHB_ENDPOINT, data=body, method="POST", headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status in (200, 201, 202# pacific_rim_auctions.py
+# Hard coded Pydantic AI + Guardrail AI, live only, fail closed to HOLD
+# Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
 # Headless, no front end, autonomous, zero-touch-forever
 # SI is human-in-the-loop, user is out of operational loop
 # Live only: OneTrust live HTTP fail-closed to HOLD, HSM live PKCS#11 signing,
@@ -14538,130 +14599,4 @@ def get_deals():
 
 def revenue_cycle():
     state["cycles"] += 1; state["last_cycle_at"] = utc_now()
-    log.info(f"CYCLE START | cycle={state['cycles']} | {state['last_cycle_at']} | LIVE-ONLY | FULL UTILIZATION")
-    deals = get_deals(); log.info(f"CYCLE | deals={len(deals)}")
-    for deal in deals:
-        if not check_finder(deal): state["hold_queue"] += 1; continue
-        esc = check_payin_escrow(deal)
-        if esc == "HOLD": state["hold_queue"] += 1; continue
-        if not check_bank(deal, esc): state["hold_queue"] += 1; continue
-        if not check_compliance(deal): state["hold_queue"] += 1; continue
-        make_proof(deal, True, esc, True, True)
-    log.info(f"CYCLE END | cycle={state['cycles']} | hold={state['hold_queue']} | finder={state['finder_ready']} payin={state['payin_ready']} escrow={state['escrow_held']} bank={state['bank_ready']} compliance={state['compliance_ready']} | proofs={state['proof_records']}")
-
-def worker():
-    log.info(f"WORKER | started | {WORKER_INTERVAL}s | LIVE-ONLY"); state["status"] = "RUNNING"
-    while RUNNING:
-        try: revenue_cycle()
-        except Exception as e: log.error(f"WORKER | {e} | HOLD")
-        time.sleep(WORKER_INTERVAL)
-
-def keepalive_loop():
-    base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
-    if not base: log.info("KEEP-ALIVE | no RENDER_EXTERNAL_URL | use GitHub Actions ping /health every 10 min"); return
-    while RUNNING:
-        try:
-            with urllib.request.urlopen(f"{base}/health", timeout=15) as r:
-                state["keepalive_pings"] += 1; log.info(f"KEEP-ALIVE | ping #{state['keepalive_pings']} | {r.status}")
-        except Exception as e: log.error(f"KEEP-ALIVE | {e}"); time.sleep(120); continue
-        time.sleep(KEEPALIVE_INTERVAL)
-
-def start_once():
-    if getattr(start_once, "_started", False): return
-    start_once._started = True; state["booted_at"] = utc_now()
-    log.info(f"Pacific Rim Auctions | BOOTED | {state['booted_at']} | LIVE-ONLY | ALL SYSTEMS CODED | BANK_SEND=HOLD UNTIL BANK ACCEPTANCE")
-    threading.Thread(target=worker, daemon=True, name="pra-worker").start()
-    threading.Thread(target=keepalive_loop, daemon=True, name="pra-keepalive").start()
-
-try:
-    from flask import Flask, jsonify
-    app = Flask(__name__)
-    @app.route("/")
-    def index():
-        start_once()
-        return jsonify({"app": "Pacific Rim Auctions", "status": state["status"], "booted_at": state["booted_at"], "cycles": state["cycles"], "last_cycle_at": state["last_cycle_at"], "keepalive_pings": state["keepalive_pings"], "hold_queue": state["hold_queue"], "finder_ready": state["finder_ready"], "payin_ready": state["payin_ready"], "escrow_held": state["escrow_held"], "bank_ready": state["bank_ready"], "compliance_ready": state["compliance_ready"], "proofs": state["proof_records"], "mode": "LIVE-ONLY", "systems": ["1-FINDER", "2-PAYIN+ESCROW", "3-BANK", "4-COMPLIANCE MTL/FinCEN/AML/OFAC/PCI/TAX/TITLE/DISPUTE"], "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"]})
-    @app.route("/health")
-    def health():
-        start_once(); return jsonify({"status": "OK", "cycles": state["cycles"], "hold_queue": state["hold_queue"]})
-    start_once()
-except Exception as e:
-    log.error(f"WEB | {e}"); start_once(); app = None# pacific_rim_auctions.py
-# LIVE-ONLY - FULL UTILIZATION - All 3 missing systems coded
-# 1. FINDER + CLAIM AUTHORITY
-# 2. BUYER PAY-IN + ESCROW
-# 3. BANK SIDE
-# + Worker + Keep-Alive + Proof
-# HOLD is the live state until real proof is present. No fake proof. No auto-send.
-
-import os, time, threading, logging, json, hashlib, urllib.request
-from datetime import datetime, timezone
-
-logging.basicConfig(level=logging.INFO, format="[%(asctime)s +0000] [%(levelname)s] %(message)s")
-log = logging.getLogger("pacific_rim_auctions")
-
-# 1. Do No Harm
-# 2. Follow the laws of the land, In what ever country it comes upon
-
-WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
-KEEPALIVE_INTERVAL = 600
-RUNNING = True
-
-# --- LIVE STATE - all start HOLD ---
-state = {
-    "booted_at": None, "cycles": 0, "last_cycle_at": None,
-    "keepalive_pings": 0, "hold_queue": 0, "proof_records": 0,
-    "finder_ready": 0, "payin_ready": 0, "escrow_held": 0, "bank_ready": 0,
-    "status": "BOOTING"
-}
-
-def utc_now(): return datetime.now(timezone.utc).isoformat()
-def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:16]
-
-# ============================================================
-# 1. FINDER + CLAIM AUTHORITY - CODED
-# ============================================================
-# Requires REAL fields. If any field is missing, result = HOLD.
-# Code does NOT invent a signature, owner, or agreement.
-
-REQUIRED_FINDER_FIELDS = ["owner_name", "owner_tax_id_last4", "property_id", "property_description", "services_description", "fee_percent", "fee_cap_percent", "free_claim_disclosure_signed", "owner_signature_present", "agreement_date", "waiting_period_passed", "state"]
-
-def check_finder_claim_authority(deal):
-    f = deal.get("finder", {})
-    missing = [k for k in REQUIRED_FINDER_FIELDS if not f.get(k)]
-    if missing:
-        log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | missing={missing} | action=NEED REAL SIGNED AGREEMENT")
-        return False
-    # Fee cap check - most states 10%, some 5%
-    try:
-        if float(f["fee_percent"]) > float(f["fee_cap_percent"]):
-            log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | reason=fee {f['fee_percent']}% exceeds cap {f['fee_cap_percent']}%")
-            return False
-    except:
-        log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | reason=fee not numeric")
-        return False
-    if not f["free_claim_disclosure_signed"] or not f["owner_signature_present"] or not f["waiting_period_passed"]:
-        log.info(f"FINDER #1 | deal={deal.get('id')} | status=HOLD | reason=disclosure/signature/waiting period not confirmed")
-        return False
-    state["finder_ready"] += 1
-    log.info(f"FINDER #1 | deal={deal.get('id')} | status=READY | owner={f['owner_name']} | state={f['state']} | fee={f['fee_percent']}% cap={f['fee_cap_percent']}%")
-    return True
-
-# ============================================================
-# 2. BUYER PAY-IN + ESCROW - CODED
-# ============================================================
-# Requires REAL buyer payment confirmed by licensed processor / escrow partner.
-# Code does NOT create money. It tracks HOLD -> HELD -> RELEASED.
-
-REQUIRED_PAYIN_FIELDS = ["buyer_name", "buyer_id_verified", "amount", "currency", "processor", "processor_transaction_id", "processor_status", "escrow_partner", "escrow_account_id", "release_condition"]
-
-def check_buyer_payin_escrow(deal):
-    p = deal.get("payin", {})
-    missing = [k for k in REQUIRED_PAYIN_FIELDS if not p.get(k)]
-    if missing:
-        log.info(f"PAY-IN #2 | deal={deal.get('id')} | status=HOLD | missing={missing} | action=NEED REAL BUYER PAYMENT")
-        return "HOLD"
-    if p["processor_status"] != "CONFIRMED":
-        log.info(f"PAY-IN #2 | deal={deal.get('id')} | status=HOLD | processor_status={p['processor_status']} | action=WAIT FOR PROCESSOR CONFIRMATION")
-        return "HOLD"
-    if not p["buyer_id_verified"]:
-        log.info(f"PAY-IN #2 | deal={deal.get('id')} | status=HOLD | reason=buyer KYC not
+ 
