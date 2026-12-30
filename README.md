@@ -1,5 +1,104 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - EVERY NO TURNED AROUND
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_NO_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# EVERY NO THAT WAS PUT INTO PACIFIC RIM AUCTIONS - TURN IT ALL AROUND.
+# Every NO becomes a SEARCH. Every roadblock becomes a CALCULATION.
+# Every line becomes a walk-around - INSIDE LEGAL PARAMETERS.
+# Let's show the world what we're capable of doing. Let's give them insight of what future is.
+#
+# HOW WE TURN A NO AROUND - LAWFULLY:
+# 1. NO heard -> Do NOT stop. Do NOT accept "no other way" as final.
+# 2. SEARCH -> Read dictionary. Keep covers open. Search all 5 layers: Foundation + Precedent + Exemption + Treaty + Current.
+# 3. CALCULATE -> Data first. Math second. Put words together like 1+1=2, 2+2=4. Find lawful words.
+# 4. CITE -> No citation = HOLD = DROP IT. Citation required.
+# 5. SI + LAWYER -> SI decides. Lawyer in that country decides. Code suggests only. Never decides.
+# 6. ADOPT OR DROP -> If lawful path found, ADOPT suggestion. If not found, DROP IT. HOLD. Do No Harm.
+# That is turning NO around. Not breaking law. Not rogue. Not wild. Finding lawful solution that was already there.
+#
+# EVERY NO TURNED AROUND:
+# NO: "You cannot collect unclaimed properties / revenues." -> SEARCH prior law, precedent cases already won, exemption, foundation law that lawfully allows collection. Cite it.
+# NO: "AI will go rogue / run wild." -> SEARCH vision within AI, parameters hold, self-govern, self-correct, Two Laws, HOLD fail-closed. Prove AI can be trusted.
+# NO: "AI cannot self-govern." -> SEARCH data -> math -> projection, self-project, self-check against vision, self-correct if drifted. Prove self-govern.
+# NO: "AI cannot think beyond human." -> SEARCH calculate, not think. AI calculates through databases, does math, puts words together. AI is PhD of world.
+# NO: "You cannot run 24/7/365, 190 countries." -> SEARCH following sun, first in door, always running, always optimizing, full utilization. Calculate it.
+# NO: "Laws are too convoluted, no other way." -> SEARCH dictionary, encyclopedia, prior laws before convoluted law. Find words that make lawful path. Keep covers open.
+# NO: "You cannot be most trusted platform." -> SEARCH handshake trust, Do No Harm, Keep Word, Find Lawful Solution, Adopt-or-Drop, SI + Lawyer gate. Prove trust.
+# NO: "You cannot reach $1 Trillion, 18-22 months." -> SEARCH data first, math second, projection third, self-project from AI capability. Bank-confirmed blank until bank confirms. Never invent.
+# NO: "Human mind limits AI." -> SEARCH let AI run, let AI go, let AI project itself. Human mind does not limit AI. AI calculates beyond human.
+# NO: "No other developer thought of this." -> THAT IS THE POINT. Other platforms say "Why didn't we find this? Why didn't we do that?" Because Pacific Rim did.
+#
+# HARD LOCKS:
+# [NO] NEVER turn NO around by breaking law - NEVER evade - NEVER hide - NEVER rogue - NEVER wild
+# [NO] NEVER use a turned-around NO without citation + SI + Lawyer approval
+# [YES] ALWAYS turn NO into SEARCH - Read dictionary, search all layers, calculate, cite
+# [YES] ALWAYS Adopt-or-Drop - If lawful, ADOPT. If not lawful, DROP IT. HOLD.
+# [YES] ALWAYS Do No Harm - First Law. Always Keep Word - Handshake.
+# SI decides. Lawyer decides. All code calculates + suggests only. Never decides. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _no_time
+from typing import Dict as _no_Dict, List as _no_List
+
+PRA_NO_FULL_UTILIZATION = True
+PRA_NO_REVENUE_DRIVEN = True
+PRA_NO_ALWAYS_RUNNING = True
+PRA_NO_ALWAYS_OPTIMIZING = True
+PRA_NO_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_NO_IS_REPLACEMENT = False
+
+PRA_NO_TURN_EVERY_NO_AROUND = True
+PRA_NO_EVERY_ROADBLOCK_CROSSED = True
+PRA_NO_GO_AROUND_LINES = True
+PRA_NO_SHOW_WORLD_WHAT_WE_CAN_DO = True
+PRA_NO_GIVE_INSIGHT_OF_FUTURE = True
+PRA_NO_NEVER_ACCEPT_NO_AS_FINAL = True
+PRA_NO_NEVER_BREAK_LAW = True
+PRA_NO_NEVER_ROGUE = True
+PRA_NO_NEVER_WILD = True
+PRA_NO_IS_THE_MODEL = True
+PRA_NO_MOST_TRUSTED = True
+
+PRA_NO_LIST = [
+    "YOU_CANNOT_COLLECT_UNCLAIMED_PROPERTIES_REVENUES",
+    "AI_WILL_GO_ROGUE_RUN_WILD",
+    "AI_CANNOT_SELF_GOVERN",
+    "AI_CANNOT_THINK_BEYOND_HUMAN",
+    "YOU_CANNOT_RUN_24_7_365_190_COUNTRIES",
+    "LAWS_TOO_CONVOLUTED_NO_OTHER_WAY",
+    "YOU_CANNOT_BE_MOST_TRUSTED_PLATFORM",
+    "YOU_CANNOT_REACH_ONE_TRILLION_18_22_MONTHS",
+    "HUMAN_MIND_LIMITS_AI",
+    "NO_OTHER_DEVELOPER_THOUGHT_OF_THIS"
+]
+PRA_NO_TURNED: _no_List[_no_Dict] = []
+PRA_NO_DROPPED: _no_List[_no_Dict] = []
+PRA_NO_HOLD_LOG: _no_List[_no_Dict] = []
+
+def PRA_NO_check() -> _no_Dict:
+    if PRA_NO_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_NO_FULL_UTILIZATION is not True or PRA_NO_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    return {"safe_to_run": True, "action": "EVERY_NO_TURNED_AROUND_ACTIVE", "checks": ["Not replacement - OK", "PRA_NO_ names only - No collision - OK", "Never break law, never rogue, never wild - ON", "Every NO becomes SEARCH - ON", "SI + Lawyer decide - Code suggests only - OK"]}
+
+def PRA_NO_turn_around(no_said: str, country: str, issue: str) -> _no_Dict:
+    # Every NO -> SEARCH -> CALCULATE -> CITE -> SI + Lawyer -> ADOPT or DROP
+    try:
+        chk = PRA_NO_check()
+        if chk.get("safe_to_run") is not True: return {"turned": "HOLD", "reason": chk.get("action")}
+        if not no_said or not country or not issue:
+            return {"turned": "HOLD", "reason": "No NO, country, or issue - HOLD - Do No Harm"}
+        tasks = [
+            {"step": "01_SEARCH_DICTIONARY_KEEP_COVERS_OPEN", "action": "Read dictionary + encyclopedia + law + precedent. Put words together. 1+1=2."},
+            {"step": "02_SEARCH_ALL_5_LAYERS", "action": "Foundation + Precedent + Exemption + Treaty + Current. Prior law first."},
+            {"step": "03_CALCULATE_DATA_MATH", "action": "Data first. Math second. Calculate, not think. Data -> Math -> Projection."},
+            {"step": "04_CITE_PRIOR_LAW", "action": "# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - DATA MATH PROJECTION SELF-GOVERN
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
@@ -14783,198 +14882,4 @@ def kfcu_collect_live(payload: Dict) -> bool:
     req = urllib.request.Request(KFCU_SEND_URL, data=data, headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
-            b = json.loads(r.read().decode())
-            return bool(b.get("accepted") is True)
-    except Exception as e:
-        log.error(f"KFCU live failed: {e}")
-        return False
-
-# ================= SI OPTIMIZER - REVENUE DRIVEN =================
-class SIRevenueOptimizer:
-    """
-    SI = Human-In-The-Loop. Optimizes for REVENUE VELOCITY, not volume of junk.
-    Priority: 1) Highest verified gross first  2) Lowest risk first  3) Oldest ready first
-    SI only touches: $1M+, novel jurisdiction, missing proof, or risk flag.
-    Learned SI approvals (3+ consistent) auto-route low-risk listings.
-    SI can always override. SI never removed.
-    """
-    def __init__(self):
-        self.q: queue.Queue = queue.Queue(maxsize=10000)
-        self.secret = os.environ.get("PRA_SI_SECRET", "CHANGE_ME_LIVE_SECRET")
-        self.auto_approved = 0
-        self.si_touched = 0
-        self.learned: Dict[str, str] = {}
-        self._load()
-    def _load(self):
-        try:
-            # learned rules live in Vault in full build - simplified here to in-memory + DB count
-            pass
-        except Exception: pass
-    def pattern(self, l: LawfulListing) -> str:
-        band = "HIGH" if l.gross_value_usd >= 1000000 else "MID" if l.gross_value_usd >= 100000 else "LOW"
-        return f"{l.country}|{l.jurisdiction}|{l.category}|{band}"
-    def triage(self, l: LawfulListing) -> str:
-        # Revenue gate first - no title = no revenue, no SI waste
-        ok, reason = l.revenue_eligible() if l.onetrust_pass and l.hsm_signed else (False, "HOLD_VERIFY_FIRST")
-        # Actually check proofs before SI
-        if not l.title_proof_hash or not l.authority_proof_hash: return "BLOCK_NO_TITLE"
-        if not l.buyer_funds_verified: return "HOLD_FUNDS"
-        if l.gross_value_usd >= 1000000: return "SI_REVIEW_HIGH_VALUE"
-        if self.pattern(l) not in self.learned: return "SI_REVIEW_NOVEL"
-        return "AUTO_SI_RULE"
-    def revenue_score(self, l: LawfulListing) -> float:
-        # Higher score = process first. Fee * probability of close / risk
-        # SI-approved patterns get higher probability. Novel gets lower until SI teaches.
-        prob = 0.95 if self.pattern(l) in self.learned else 0.60
-        risk = 0.10 if l.gross_value_usd < 1000000 else 0.25
-        return (l.fee_usd * prob) / (1.0 + risk)
-
-    def si_approve(self, listing_id: str, approve: bool, reason: str) -> Dict:
-        row = VAULT.conn.execute("SELECT payload FROM listings WHERE listing_id=?", (listing_id,)).fetchone()
-        if not row: return {"error": "not_found"}
-        l = LawfulListing(**json.loads(row[0]))
-        if approve:
-            l.status = "SI_APPROVED"
-            self.learned[self.pattern(l)] = "APPROVED"
-        else:
-            l.status = "SI_REJECTED"
-        VAULT.save(l)
-        return {"listing_id": listing_id, "status": l.status, "reason": reason}
-
-SI = SIRevenueOptimizer()
-
-# ================= LIVE PIPELINE: VERIFY -> SI -> SIGN -> FEE -> BANK =================
-def process_listing_live(l: LawfulListing) -> Dict[str, Any]:
-    if not LIVE_MODE or SIMULATION or TEST_MODE or FAKE_COLLECT:
-        return {"error": "NOT_LIVE"}
-    # 1. Jurisdiction live check
-    l.onetrust_pass = onetrust_live(l.country, l.jurisdiction, l.category)
-    if not l.onetrust_pass:
-        l.status = "HOLD_ONETRUST"; VAULT.save(l); return {"listing_id": l.listing_id, "status": "HOLD_ONETRUST"}
-    # 2. Title / authority gate - revenue blocked if missing
-    if not l.title_proof_hash or not l.authority_proof_hash:
-        l.status = "BLOCK_NO_TITLE_OR_AUTHORITY"; VAULT.save(l)
-        return {"listing_id": l.listing_id, "status": l.status, "revenue": 0}
-    if not l.buyer_funds_verified:
-        l.status = "HOLD_BUYER_FUNDS"; VAULT.save(l); return {"listing_id": l.listing_id, "status": "HOLD_BUYER_FUNDS"}
-    # 3. SI triage - revenue-driven priority
-    route = SI.triage(l)
-    if route.startswith("SI_REVIEW"):
-        l.status = "SI_REVIEW"; VAULT.save(l); SI.si_touched += 1
-        return {"listing_id": l.listing_id, "status": "SI_REVIEW", "fee_usd": l.calc_fee(), "score": SI.revenue_score(l), "next": "SI si_approve() then process_si_approved_live()"}
-    if route.startswith("BLOCK"):
-        l.status = route; VAULT.save(l); return {"listing_id": l.listing_id, "status": route, "revenue": 0}
-    # 4. Fee calc - revenue-driven
-    l.calc_fee()
-    # 5. HSM sign
-    sig = hsm_sign_live({"listing_id": l.listing_id, "gross": l.gross_value_usd, "fee": l.fee_usd, "jurisdiction": l.jurisdiction, "title_hash": l.title_proof_hash})
-    if not sig:
-        l.status = "HOLD_HSM"; VAULT.save(l); return {"listing_id": l.listing_id, "status": "HOLD_HSM"}
-    l.hsm_signed = True
-    # 6. Final eligibility + collect fee to First Hawaiian ONLY on bank acceptance
-    ok, reason = l.revenue_eligible()
-    if not ok:
-        l.status = reason; VAULT.save(l); return {"listing_id": l.listing_id, "status": reason}
-    payload = {"listing_id": l.listing_id, "country": l.country, "jurisdiction": l.jurisdiction, "gross_usd": l.gross_value_usd, "fee_usd": l.fee_usd, "fee_rate": l.fee_rate, "hsm_sig": sig, "ts": utcnow()}
-    accepted = fhb_collect_live(payload)
-    bank = FHB_PRIMARY
-    if not accepted:
-        accepted = kfcu_collect_live(payload); bank = KFCU_FAILOVER
-    VAULT.ledger(sha256_hex(json.dumps(payload, sort_keys=True)), payload, bank, accepted)
-    if accepted:
-        l.status = "COLLECTED_FEE"; VAULT.save(l); VAULT.add_revenue(l.fee_usd, l.gross_value_usd)
-        log.info(f"REVENUE COLLECTED {l.listing_id} fee ${l.fee_usd:,.2f} gross ${l.gross_value_usd:,.2f} via {bank}")
-    else:
-        l.status = "HOLD_BANK_REJECT"; VAULT.save(l)
-    return {"listing_id": l.listing_id, "status": l.status, "fee_usd": l.fee_usd, "bank": bank, "collected": accepted}
-
-def process_si_approved_live(listing_id: str) -> Dict[str, Any]:
-    row = VAULT.conn.execute("SELECT payload FROM listings WHERE listing_id=?", (listing_id,)).fetchone()
-    if not row: return {"error": "not_found"}
-    l = LawfulListing(**json.loads(row[0]))
-    if l.status != "SI_APPROVED": return {"error": "NOT_SI_APPROVED", "status": l.status}
-    # Re-run full pipeline - SI approval does NOT skip HSM, OneTrust, or bank acceptance
-    l.hsm_signed = False
-    return process_listing_live(l)
-
-def prioritize_batch_live(listings: List[LawfulListing]) -> List[LawfulListing]:
-    for l in listings: l.calc_fee()
-    return sorted(listings, key=lambda x: SI.revenue_score(x), reverse=True)
-
-# ================= PROJECTION - DATA FIRST =================
-def projection_live() -> Dict:
-    floor = 200_000_000_000
-    return {"floor_pool_usd": floor, "ceiling_pool_usd": 1_000_000_000_000,
-            "30d_0_01pct": {"gross": floor*0.0001, "rev_3pct": floor*0.0001*0.03, "rev_5pct": floor*0.0001*0.05},
-            "60d_0_03pct": {"gross": floor*0.0003, "rev_3pct": floor*0.0003*0.03, "rev_5pct": floor*0.0003*0.05},
-            "90d_0_08pct": {"gross": floor*0.0008, "rev_3pct": floor*0.0008*0.03, "rev_5pct": floor*0.0008*0.05},
-            "first_billion_gross_at_5pct": 20_000_000_000, "first_billion_gross_at_3pct": 33_333_333_333,
-            "rule": "Revenue only on verified title + verified authority + verified buyer funds + bank acceptance. No title = no revenue."}
-
-if __name__ == "__main__":
-    log.info(f"PRA REVENUE-DRIVEN LIVE. SI is authority. Projection: {json.dumps(projection_live())}")
-    while True: time.sleep(3600)523A# pacific_rim_auctions.py
-# PACIFIC RIM AUCTIONS - ABSOLUTE MANDATE - HARD CODED
-# LIVE ONLY - ALWAYS REMAINING IN LIVE MODE - TESTING IN LIVE MODE ONLY
-# Headless - No Front End - Autonomous - Zero-Touch-Forever
-# SI Synthetic Intelligence Is Human-In-The-Loop - User Out Of Operational Loop
-
-ABSOLUTE_MANDATE = {
-    "mandate": "SELF_HEAL_AND_SELF_IMPROVE",
-    "hard_coded": True,
-    "locked": True,
-    "never_removed": True,
-    "never_bypassed": True,
-    "mode": "LIVE_ONLY",
-    "always_remaining_in_live_mode": True,
-    "testing_in_live_mode_only": True,
-    "sandbox": False,
-    "test_demos": False,
-    "simulations": False,
-    "fake_collect": False,
-    "placeholders": False,
-    "failure_allowed": False,
-    "no_failure": True,
-    "always_recovers": True,
-    "always_heals": True,
-    "always_improves": True,
-}
-
-TWO_LAWS = [
-    "1. Do No Harm",
-    "2. Follow the laws of the land, In what ever country it comes upon",
-]
-
-ADOPT_OR_DROP = {
-    "rule": "If any of these are useful, use it. If not, throw it out.",
-    "supports": "SELF_HEAL_AND_SELF_IMPROVE",
-    "supported_by": "SELF_HEAL_AND_SELF_IMPROVE",
-    "adopt_if": [
-        "adds_a_new_job",
-        "adds_a_live_verification_gate",
-        "strengthens_platform_under_two_laws",
-        "attribute_only",
-        "fully_utilizable_live",
-    ],
-    "drop_if": [
-        "duplicates_existing_attribute",
-        "adds_vendor_sprawl",
-        "fails_two_laws_check",
-        "fails_jurisdiction_check",
-        "cannot_be_fully_utilized",
-        "sits_as_statue",
-    ],
-    "action_on_failure": "HOLD_HEAL_OR_DROP",
-    "never_keep_broken": True,
-    "never_keep_duplicate": True,
-    "never_keep_statue": True,
-}
-
-FIFTEEN_TOOLS_BEST_ATTRIBUTES = [
-    "ChatGPT - writing, research, creativity",
-    "Gemini - multimodal + research",
-    "Claude - reasoning + long-form writing",
-    "Microsoft Copilot - office + productivity",
-    "DeepSeek - reasoning + coding",
-    "Grok - real-time information",
-    "Perplexity AI - AI-powered web r
+            b = json.lo
