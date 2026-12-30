@@ -1,4 +1,8 @@
-# pacific_rim_auctions.py
+Starting gunicorn 27.0.1
+Listening at: http://0.0.0.0:10000
+Using worker: sync
+Booting worker with pid: 25
+Control socket listening# pacific_rim_auctions.py
 # ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - ROBOTS + FAVICON FIX
 # ============================================================
@@ -14702,25 +14706,4 @@ def check_tax_encryption(deal):
 # --- 15 BACKUP + SECRETS + AUDIT ---
 def check_backup_secrets_audit(deal):
     b = deal.get("backup_secrets_audit", {})
-    req = ["backup_3_copies","backup_2_media_types","backup_1_offsite","backup_1_immutable_offline","backup_restore_0_errors","backup_file_restore_monthly","backup_full_restore_quarterly","rpo_defined","rto_defined","secrets_in_vault_not_code","secrets_least_privilege","secrets_api_key_rotate_quarterly","secrets_db_rotate_monthly","secrets_audit_every_access","secrets_leak_response_rehearsed","secrets_scan_repo_logs","audit_policies_reviewed_12mo","audit_risk_register_current","audit_org_chart_owners_current","audit_evidence_present","audit_gaps_fixed","audit_renewals_on_time"]
-    miss = [k for k in req if not b.get(k)]
-    if miss: log.info(f"BACKUP-SECRETS-AUDIT | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["backup_ready"] += 1; state["secrets_ready"] += 1; state["audit_ready"] += 1; log.info(f"BACKUP-SECRETS-AUDIT | deal={deal.get('id')} | READY | 3-2-1-1-0+Vault+AnnualAudit"); return True
-# --- 16 KYC + ESCROW LIC + SANCTIONS ---
-def check_kyc_escrowlic_sanctions(deal):
-    k = deal.get("kyc_escrowlic_sanctions", {})
-    req = ["cip_name_dob_address_id_collected","cip_verified_before_account","cip_government_lists_checked","cip_records_kept","cdd_beneficial_owners_25pct_verified","cdd_control_person_verified","cdd_nature_purpose_understood","cdd_ongoing_monitoring","edd_for_pep","sanctions_ofac_sdn_screened","sanctions_ofsi_screened","sanctions_eu_screened","sanctions_un_screened","sanctions_50pct_rule_checked","sanctions_hit_block_report_10d","pep_screened","adverse_media_screened","adverse_media_reasoning_recorded","escrow_licensing_checked_per_state","escrow_exemption_or_license_present","escrow_bond_present_if_required"]
-    miss = [k for k in req if not k.get(k)]
-    if miss: log.info(f"KYC-ESCROWLIC-SANCTIONS | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["kyc_ready"] += 1; state["escrowlic_ready"] += 1; state["sanctions_ready"] += 1; log.info(f"KYC-ESCROWLIC-SANCTIONS | deal={deal.get('id')} | READY | CIP/CDD/EDD+EscrowLic+OFAC/OFSI/EU/UN+PEP"); return True
-# --- 17 TITLE + TRID + CONTINUITY ---
-def check_title_trid_continuity(deal):
-    t = deal.get("title_trid_continuity", {})
-    req = ["title_search_completed","title_insurance_owner_and_lender_if_required","deed_clear","loan_estimate_3_business_days_if_loan","closing_disclosure_3_business_days_before_closing","redisclosure_restarts_clock_if_apr_product_changes","respa_escrow_cushion_max_2mo","respa_annual_escrow_analysis","respa_annual_statement_30d","succession_plan_written","backup_for_every_critical_role","buy_sell_agreement_present","continuity_plan_written","recovery_instructions_sealed_with_counsel","key_holder_review_annual"]
-    miss = [k for k in req if not t.get(k)]
-    if miss: log.info(f"TITLE-TRID-CONTINUITY | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["title_ready"] += 1; state["continuity_ready"] += 1; log.info(f"TITLE-TRID-CONTINUITY | deal={deal.get('id')} | READY | Title+TRID+RESPA+Succession"); return True
-
-def make_proof(deal, all_pass):
-    p = {"time": utc_now(), "deal_id": deal.get("id"), "all_gates": all_pass, "passes": 8}
-    p["hash"] = proof_hash(p); state["proof_records"] += 1; log.info(f"PROOF | deal={deal.get('id')} | hash={p['hash']} | ALL 17
+    req = ["backup_3_copies","backup_2_media_types","backup_1_offsite","backup_1_immutable_offline","backup_restore_0_errors","backup_file_restore_monthly","backup_full_restore_quarterly","rpo_defined","rto_defined","secrets_in_vault_not_code","secrets_least_privilege","secrets_api_key_rotate_quarterly","secrets_db_ro
