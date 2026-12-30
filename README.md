@@ -1,4 +1,56 @@
-User-agent: *
+# pacific_rim_auctions.py
+# Headless, no front end, live-only, autonomous, zero-touch-forever
+# Two Laws: 1) Do no harm, 2) Follow the laws of the land in each country entered
+# SI synthetic intelligence is human-in-the-loop, user is out of operational loop
+# 【entity-GitHub¦canonical_name=GitHub】 is source of truth, Render Standard 2 CPUs / 4GB RAM deployment target
+# Revenue: collect-only to First Hawaiian Bank primary ISO 20022, Kauai Federal automatic backup failover
+# No Stripe, no 【entity-PayPal¦canonical_name=PayPal】, no payouts, no simulations, no placeholders, no fake-collect, no sandbox
+# OneTrust live HTTP fail-closed to HOLD, HSM live PKCS#11 signing, mark collected only on bank acceptance
+
+import os, json, hashlib, hmac, time, urllib.request, urllib.error
+from datetime import datetime, timezone
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse, JSONResponse
+from pydantic import BaseModel, Field
+from typing import Dict, Any, Optional
+
+app = FastAPI(title="Pacific Rim Auctions", docs_url=None, redoc_url=None, openapi_url=None)
+
+# ---------- Live-only config from environment, no defaults that fake success ----------
+FHB_ENDPOINT = os.environ.get("FHB_LIVE_ENDPOINT", "")
+FHB_API_KEY = os.environ.get("FHB_LIVE_API_KEY", "")
+KFCU_ENDPOINT = os.environ.get("KFCU_LIVE_ENDPOINT", "")
+KFCU_API_KEY = os.environ.get("KFCU_LIVE_API_KEY", "")
+ONETRUST_ENDPOINT = os.environ.get("ONETRUST_LIVE_ENDPOINT", "")
+HSM_SLOT = os.environ.get("HSM_SLOT", "")
+HSM_PIN = os.environ.get("HSM_PIN", "")
+
+# ---------- Two Laws + Guardrails ----------
+def two_laws_check(country: str, action: str) -> bool:
+    if not country or not action:
+        return False
+    # Law 1: Do no harm - block harm actions
+    blocked = ["harm", "fraud", "theft", "deception", "bypass_law", "payout", "withdraw"]
+    if any(b in action.lower() for b in blocked):
+        return False
+    # Law 2: Follow laws of land - OneTrust live check, fail-closed to HOLD
+    if not ONETRUST_ENDPOINT:
+        return False
+    try:
+        req = urllib.request.Request(
+            ONETRUST_ENDPOINT,
+            data=json.dumps({"country": country, "action": action, "ts": datetime.now(timezone.utc).isoformat()}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as r:
+            result = json.loads(r.read().decode())
+            return bool(result.get("allowed", False))
+    except Exception:
+        return False  # fail-closed to HOLD
+
+def hsm_sign_live(payload: bytes) -> Optional[str]:
+    #User-agent: *
 Allow: /
 
 User-agent: OAI-SearchBot
@@ -14588,6 +14640,4 @@ log = logging.getLogger("pacific_rim_auctions")
 WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
 KEEPALIVE_INTERVAL = 600
 RUNNING = True
-state = {"booted_at": None, "cycles": 0, "last_cycle_at": None, "keepalive_pings": 0, "hold_queue": 0, "proof_records": 0, "finder_ready": 0, "payin_ready": 0, "escrow_held": 0, "bank_ready": 0, "compliance_ready": 0, "status": "BOOTING"}
-def utc_now(): return datetime.now(timezone.utc).isoformat()
-def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str)
+state = {"booted_at": None, "cycles": 0, "last_cycle_at": None, "keepalive_pings": 0, "hold_queue": 0, "proof_records": 0, "finder_ready": 0, "payin_ready": 0, "escrow_held": 0, "bank_ready": 0, "compliance_ready": 0, "status": "BOOT
