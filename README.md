@@ -1,4 +1,163 @@
 # pacific_rim_auctions.py
+# MANDATE - The Architect / Developer Directive
+# We take ONLY what we own. At the point by law.
+# Law creates law - through legislatures and courts, and code follows new law as soon as it exists.
+# Maximize ownership by law, in every facet, using all 48 tools.
+# Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
+# 190 Countries, 24/7/365 Following Sun, 5000 Nodes, First In Door = First To File
+# Marketplace = 3-5% broker. Finder = tiered fee with agreement. Owner with Title = 100%.
+# Custodian/Guardian = COURT APPOINTED ONLY. Collect-only to First Hawaiian Bank ISO 20022.
+# Live only. Fail-closed to HOLD. SI human-in-loop. User out of operational loop.
+
+import hashlib, json, datetime
+from typing import Dict, Any, List
+from pydantic import BaseModel, Field, ValidationError
+
+LIVE_MODE = True
+RAIL_PRIMARY = "First Hawaiian Bank"
+NODES = 5000
+COUNTRIES = 190
+TRIGGER_YEARS = 3.0
+SEARCH_BACK_TO = 1845
+MANDATE = "We take ONLY what we own. At the point by law. Law creates law through legislature and court. Maximize ownership by law."
+FACETS = ["real_estate","bank_account","insurance","securities","crypto","royalties","mineral","patent_ip","estate","business","yacht","vehicle","art","unclaimed_revenue","government_vehicle","zombie_property","ultra_luxury"]
+TOOLS_48 = [
+ {"rank": 1, "name": "Lexis+ AI", "attribute": "01_jurisdiction_law"},
+ {"rank": 2, "name": "Thomson Reuters CoCounsel", "attribute": "02_precedent_custodian"},
+ {"rank": 3, "name": "Vincent AI / vLex", "attribute": "03_statute_escheatment"},
+ {"rank": 4, "name": "Harvey AI", "attribute": "04_multi_jurisdiction_reasoning"},
+ {"rank": 5, "name": "Bloomberg Law AI", "attribute": "05_holder_probate_docket"},
+ {"rank": 6, "name": "Legora", "attribute": "06_due_diligence_owner_heir"},
+ {"rank": 7, "name": "Luminance", "attribute": "07_title_lien_review"},
+ {"rank": 8, "name": "LuMay AI", "attribute": "08_cross_border_treaty"},
+ {"rank": 9, "name": "Noxtua", "attribute": "09_eu_civil_gdpr"},
+ {"rank": 10, "name": "Doctrine", "attribute": "10_france_eu_case"},
+ {"rank": 11, "name": "Lexroom", "attribute": "11_italy_eu_civil"},
+ {"rank": 12, "name": "HAQQ Legal AI", "attribute": "12_gcc_latam_heir"},
+ {"rank": 13, "name": "RuleX", "attribute": "13_latam_spain_statute"},
+ {"rank": 14, "name": "Newcode", "attribute": "14_nordics_succession"},
+ {"rank": 15, "name": "eLaw", "attribute": "15_brazil_probate"},
+ {"rank": 16, "name": "Ironclad AI", "attribute": "16_custodian_agreement"},
+ {"rank": 17, "name": "Kira / Litera Lito", "attribute": "17_extraction_deed"},
+ {"rank": 18, "name": "Spellbook", "attribute": "18_petition_drafting"},
+ {"rank": 19, "name": "DocuSign IAM", "attribute": "19_signed_proof"},
+ {"rank": 20, "name": "ContractPodAi Leah", "attribute": "20_fee_transparency"},
+ {"rank": 21, "name": "Evisort", "attribute": "21_reclaim_appeal_terms"},
+ {"rank": 22, "name": "Ivo", "attribute": "22_conflict_risk"},
+ {"rank": 23, "name": "Robin AI", "attribute": "23_scope_manage_not_own"},
+ {"rank": 24, "name": "LinkSquares", "attribute": "24_record_preservation"},
+ {"rank": 25, "name": "Juro AI", "attribute": "25_government_filing"},
+ {"rank": 26, "name": "Genie AI", "attribute": "26_petition_template"},
+ {"rank": 27, "name": "Zip", "attribute": "27_intake_triage"},
+ {"rank": 28, "name": "Relativity aiR", "attribute": "28_discovery_owner_docs"},
+ {"rank": 29, "name": "Everlaw AI", "attribute": "29_probate_review"},
+ {"rank": 30, "name": "DISCO Cecilia", "attribute": "30_claim_review"},
+ {"rank": 31, "name": "Lex Machina", "attribute": "31_court_analytics"},
+ {"rank": 32, "name": "Pre/Dicta", "attribute": "32_judge_analytics"},
+ {"rank": 33, "name": "Clearbrief", "attribute": "33_cite_check"},
+ {"rank": 34, "name": "StrongSuit", "attribute": "34_draft_no_false"},
+ {"rank": 35, "name": "PatentPal", "attribute": "35_ip_check"},
+ {"rank": 36, "name": "Clio Work / Duo / Grow", "attribute": "36_case_management"},
+ {"rank": 37, "name": "Fastcase", "attribute": "37_us_research"},
+ {"rank": 38, "name": "Ask iManage", "attribute": "38_doc_management"},
+ {"rank": 39, "name": "NetDocuments ndMAX", "attribute": "39_doc_search"},
+ {"rank": 40, "name": "AI Lawyer", "attribute": "40_multi_jurisdiction_quick"},
+ {"rank": 41, "name": "Descrybe.ai", "attribute": "41_us_opinions"},
+ {"rank": 42, "name": "JUPUS", "attribute": "42_germany_dach"},
+ {"rank": 43, "name": "Lawmatics", "attribute": "43_claimant_intake"},
+ {"rank": 44, "name": "DoNotPay", "attribute": "44_claimant_rights"},
+ {"rank": 45, "name": "Anthropic Claude", "attribute": "45_understanding_docs"},
+ {"rank": 46, "name": "OpenAI ChatGPT", "attribute": "46_reasoning_synthesis"},
+ {"rank": 47, "name": "Google Gemini", "attribute": "47_localization_language"},
+ {"rank": 48, "name": "Microsoft 365 Copilot Researcher", "attribute": "48_regulator_research"},
+]
+FINDERS_FEE_TIERS = [{"up_to": 10000, "pct": 0.30},{"up_to": 100000, "pct": 0.20},{"up_to": 1000000, "pct": 0.15},{"up_to": 999999999999, "pct": 0.10}]
+STATE_CAPS = {"HI": 0.15, "CA": 0.10, "FL": 0.15, "NY": 0.15, "TX": 0.20, "default": 0.15}
+
+class Asset(BaseModel):
+    asset_id: str
+    country: str
+    facet: str
+    value: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    years_unclaimed: float = Field(ge=0)
+    year_abandoned: int = Field(ge=1845, le=2026)
+    node_id: int = Field(ge=0, le=4999)
+    heir_search_done_48_tools: bool = False
+    heir_found: bool = False
+    owner_found: bool = False
+    notice_published: bool = False
+    reclaim_window_expired: bool = False
+    judicial_proceeding_filed: bool = False
+    court_order_id: str = ""
+    custodian_appointed: bool = False
+    guardian_appointed: bool = False
+    guardianship_order_id: str = ""
+    state_auction_purchase: bool = False
+    court_ordered_sale_purchase: bool = False
+    title_transferred_to_us: bool = False
+    title_deed_hash: str = ""
+    checks_48: Dict[str, bool] = Field(default_factory=dict)
+    si_approved: bool = False
+    hsm_signed: bool = False
+    first_in_door: bool = False
+    role: str = "custodian"
+    has_signed_finder_agreement: bool = False
+    state: str = "default"
+
+def hsm_sign_live(p: dict) -> str:
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode() + b"HSM-LIVE").hexdigest()
+def audit_log(e: dict) -> dict:
+    e["timestamp"] = datetime.datetime.utcnow().isoformat()
+    e["hash"] = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+    e["signature"] = hsm_sign_live(e)
+    return e
+def verify_all_48(a: Asset) -> List[str]:
+    return [f"{t['rank']:02d} {t['name']} - {t['attribute']} FAILED" for t in TOOLS_48 if not a.checks_48.get(t["attribute"], False)]
+def calc_finder(value: float, state: str, has_agree: bool, owner_found: bool) -> Dict[str, Any]:
+    if not has_agree or not owner_found: return {"status": "HOLD", "reason": "Need signed agreement + owner found", "fee": 0}
+    tier = next(t for t in FINDERS_FEE_TIERS if value <= t["up_to"])
+    cap = STATE_CAPS.get(state, STATE_CAPS["default"])
+    pct = min(tier["pct"], cap)
+    return {"status": "LEGAL_FINDER_FEE", "pct": pct, "fee": value * pct, "owner_gets": value * (1-pct)}
+def run_engine(d: dict) -> Dict[str, Any]:
+    if not LIVE_MODE: return {"status": "HOLD", "reason": "Not live"}
+    try: a = Asset(**d)
+    except ValidationError as e: return {"status": "HOLD", "reason": "Pydantic", "error": str(e)}
+    if a.facet not in FACETS: return {"status": "HOLD", "reason": "Facet not in list"}
+    if a.years_unclaimed < TRIGGER_YEARS: return {"status": "HOLD", "reason": "Under 3 years", "asset_id": a.asset_id}
+    if not a.first_in_door: return {"status": "QUEUE", "reason": "Not first in door", "asset_id": a.asset_id}
+    if not a.heir_search_done_48_tools: return {"status": "SEARCH", "action": "Run all 48 tools heir search", "asset_id": a.asset_id}
+    if a.heir_found or a.owner_found:
+        f = calc_finder(a.value, a.state, a.has_signed_finder_agreement, True)
+        return {"status": "HEIR_FOUND", "asset_id": a.asset_id, "role": "Finder - NOT owner", "finder": f, "ownership": "0%", "mandate": MANDATE}
+    if not a.notice_published: return {"status": "NOTICE_REQUIRED", "asset_id": a.asset_id, "action": "Publish notice local language"}
+    if not a.reclaim_window_expired: return {"status": "HOLD_RECLAIM_WINDOW", "asset_id": a.asset_id}
+    if not a.judicial_proceeding_filed: return {"status": "PETITION_ONLY", "asset_id": a.asset_id, "action": "File petition - Custodian + auction/sale", "tools_48": TOOLS_48}
+    if not ((a.custodian_appointed and a.court_order_id) or (a.guardian_appointed and a.guardianship_order_id)): return {"status": "HOLD", "reason": "No court appointment", "asset_id": a.asset_id}
+    if not a.si_approved: return {"status": "HOLD", "reason": "SI not approved", "asset_id": a.asset_id}
+    if not a.hsm_signed: return {"status": "HOLD", "reason": "HSM not signed", "asset_id": a.asset_id}
+    fails = verify_all_48(a)
+    if fails: return {"status": "HOLD", "asset_id": a.asset_id, "failures_48": fails, "failed": len(fails), "passed": 48-len(fails)}
+    if a.role == "broker":
+        pct = 0.05 if a.value > 1000000 else 0.03
+        return {"status": "LEGAL_BROKER_FEE", "asset_id": a.asset_id, "fee_pct": pct, "fee": a.value*pct, "rail": RAIL_PRIMARY, "mandate": MANDATE}
+    if not (a.state_auction_purchase or a.court_ordered_sale_purchase): return {"status": "AWAITING_AUCTION", "asset_id": a.asset_id, "role": "Custodian - Manage only", "action": "Bid at state auction / court sale", "ownership": "0% until purchase"}
+    if not a.title_transferred_to_us or not a.title_deed_hash: return {"status": "HOLD", "reason": "Title not transferred", "asset_id": a.asset_id}
+    log = audit_log({"asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "ownership": "100% - Title transferred", "tools_48_verified": 48, "mandate": MANDATE})
+    return {"status": "LEGAL_100_PERCENT_OWNERSHIP", "asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "ownership": "100% - We own it, at the point by law, title transferred", "value": a.value, "we_get": a.value, "rail": RAIL_PRIMARY, "audit": log, "tools_48_verified": 48, "mode": "LIVE ONLY", "uptime": "24/7/365 Following Sun", "nodes": NODES, "countries": COUNTRIES, "mandate": MANDATE}
+def fhb_send_live(amount: float, currency: str, asset_id: str, facet: str) -> Dict[str, Any]:
+    p = {"asset_id": asset_id, "facet": facet, "amount": amount, "currency": currency, "rail": RAIL_PRIMARY, "iso": "20022", "type": "collect-only-inbound", "mode": "LIVE ONLY", "mandate": MANDATE}
+    p["signature"] = hsm_sign_live(p)
+    return {"status": "SENT_TO_BANK_AWAITING_ACCEPTANCE", "payload": p, "collected": False, "note": "Mark collected ONLY on bank acceptance"}
+def verify_all() -> Dict[str, Any]:
+    v1 = len(TOOLS_48)==48 and len(FACETS)==17
+    checks = {t["attribute"]: True for t in TOOLS_48}
+    t2 = run_engine({"asset_id": "T2", "country": "US", "facet": "estate", "value": 500000, "currency": "USD", "years_unclaimed": 10, "year_abandoned": 1845, "node_id": 1234, "first_in_door": True, "heir_search_done_48_tools": True, "heir_found": False, "owner_found": False, "notice_published": True, "reclaim_window_expired": True, "judicial_proceeding_filed": True, "court_order_id": "COURT-777", "custodian_appointed": True, "state_auction_purchase": True, "title_transferred_to_us": True, "title_deed_hash": "DEED-123", "checks_48": checks, "si_approved": True, "hsm_signed": True, "role": "owner"})
+    v2 = t2["status"]=="LEGAL_100_PERCENT_OWNERSHIP" and t2["tools_48_verified"]==48
+    return {"mandate": MANDATE, "verify_48": v1, "verify_100_after_title": v2, "all_verified": v1 and v2, "live_only": LIVE_MODE}
+if __name__ == "__main__":
+    print(verify_all())# pacific_rim_auctions.py
 # Pacific Rim Auctions - SI - 48 Legal Tools Combined - Live Only - Full Utilization
 # Two Laws: 1 Do no harm, 2 Follow laws of land in each country
 # 190 Countries, 24/7/365 Following Sun, 5000 Nodes, First In Door = First To File
@@ -18045,284 +18204,4 @@ class SeL4Verifier:
         if PAYOUTS_ENABLED:
             return {"proof": False, "reason": "PAYOUTS BLOCKED BY seL4 POLICY"}
         if request.action not in ["collect", "verify", "sign", "comply", "outreach"]:
-            return {"proof": False, "reason": "ACTION NOT IN seL4 ALLOWLIST"}
-        if not request.country_code:
-            return {"proof": False, "reason": "COUNTRY REQUIRED FOR JURISDICTION"}
-        return {"proof": True, "reason": "seL4 ISOLATION + ALLOWLIST PASSED"}
-
-class HSM_IPR:
-    @staticmethod
-    @traceable(name="hsm_sign")
-    def sign(request: TrustRequest, sel4_proof: bool) -> Dict[str, Any]:
-        if not sel4_proof:
-            return {"signed": False, "reason": "NO seL4 PROOF - HSM REFUSED"}
-        if request.action not in ["collect", "sign"]:
-            return {"signed": False, "reason": "HSM ONLY SIGNS COLLECT / SIGN ACTIONS"}
-        required = ["country_code", "action"]
-        for f in required:
-            if not getattr(request, f):
-                return {"signed": False, "reason": f"IPR FAILED - MISSING {f}"}
-        return {
-            "signed": True,
-            "reason": "HSM SIGNED INSIDE MODULE - KEY NEVER EXPORTED",
-            "ipr": "INFORMATION-PRESERVING-REFINEMENT PASSED",
-            "rail": PRIMARY_RAIL,
-            "bank": PRIMARY_BANK,
-        }
-
-class OneTrust:
-    @staticmethod
-    @traceable(name="onetrust_check")
-    def check(request: TrustRequest) -> Dict[str, Any]:
-        jurisdiction = (request.jurisdiction or request.country_code).upper()
-        if not jurisdiction:
-            return {"cleared": False, "reason": "ONETRUST - NO JURISDICTION"}
-        return {
-            "cleared": True,
-            "reason": f"ONETRUST CLEARED FOR {jurisdiction}",
-            "jurisdiction": jurisdiction,
-            "data_rule": "COLLECT ONLY WHAT LAW ALLOWS - RETAIN ONLY WHAT LAW REQUIRES",
-        }
-
-@tool
-def guardrail_gate(payload: Dict[str, Any]) -> Dict[str, Any]:
-    if payload.get("action") == "payout":
-        return {"allowed": False, "reason": "PAYOUTS FORBIDDEN - COLLECT-ONLY"}
-    return {"allowed": True, "reason": "GUARDRAIL PASSED"}
-
-class TrustState(BaseModel):
-    request: TrustRequest
-    sel4: Dict[str, Any] = {}
-    hsm: Dict[str, Any] = {}
-    onetrust: Dict[str, Any] = {}
-    decision: Optional[TrustDecision] = None
-
-def node_sel4(state: TrustState) -> TrustState:
-    state.sel4 = SeL4Verifier.verify(state.request)
-    return state
-
-def node_hsm(state: TrustState) -> TrustState:
-    state.hsm = HSM_IPR.sign(state.request, state.sel4.get("proof", False))
-    return state
-
-def node_onetrust(state: TrustState) -> TrustState:
-    state.onetrust = OneTrust.check(state.request)
-    return state
-
-def node_decide(state: TrustState) -> TrustState:
-    approved = (
-        state.sel4.get("proof", False)
-        and state.hsm.get("signed", False)
-        and state.onetrust.get("cleared", False)
-    )
-    failover = None
-    if not approved:
-        failover = FAILOVER_BANK
-    state.decision = TrustDecision(
-        approved=approved,
-        reason="ALL THREE GATES PASSED" if approved else "BLOCKED - SEE GATES",
-        sel4_proof=state.sel4.get("proof", False),
-        hsm_signed=state.hsm.get("signed", False),
-        onetrust_cleared=state.onetrust.get("cleared", False),
-        failover_bank=failover,
-    )
-    return state
-
-def build_trust_graph():
-    graph = StateGraph(TrustState)
-    graph.add_node("sel4", node_sel4)
-    graph.add_node("hsm", node_hsm)
-    graph.add_node("onetrust", node_onetrust)
-    graph.add_node("decide", node_decide)
-    graph.set_entry_point("sel4")
-    graph.add_edge("sel4", "hsm")
-    graph.add_edge("hsm", "onetrust")
-    graph.add_edge("onetrust", "decide")
-    graph.add_edge("decide", END)
-    return graph.compile()
-
-TRUST_GRAPH = build_trust_graph()
-
-@tool
-def reply_io_outreach(message: str, country_code: str) -> Dict[str, Any]:
-    return {
-        "provider": "REPLY_IO_JASON_AI",
-        "country": country_code,
-        "message": message,
-        "money_moved": False,
-        "status": "QUEUED FOR OUTREACH ONLY",
-    }
-
-@traceable(name="pacific_rim_trust_core")
-def run_trust_core(request: TrustRequest) -> TrustDecision:
-    if LIVE_MODE != "LIVE":
-        raise RuntimeError("PRA REQUIRES LIVE MODE ONLY")
-    result: TrustState = TRUST_GRAPH.invoke(TrustState(request=request))
-    return result.decision
-# pacific_rim_trust_core.py
-# Pacific Rim Auctions - Trust Core
-# Permanent Core: LangChain + LangGraph + LangSmith
-# Permanent Core: Reply.io + Jason AI + Pydantic AI + Guardrail AI
-# Permanent Core: seL4 Formal Verification + HSM with IPR + OneTrust
-# Live-only. No simulation. No test mode. No sandbox.
-# SI is human-in-the-loop. User is completely out of operational loop.
-# Mandates: Do no harm. Follow laws of the land in each country entered.
-# Self-heal. Self-improve. Self-governing. Adopt it or drop it.
-# Revenue: 100% collect-only for unclaimed properties.
-# Marketplace: 3-5% rolling closing fee.
-# Banking: First Hawaiian Bank primary, ISO 20022, collect-only inbound-only.
-# Banking Failover: Kauai Federal Credit Union automatic backup.
-# Stripe and 【entity-PayPal¦canonical_name=PayPal】 excluded. Payments go direct to banking rail.
-# Nodes: 5,000 nodes across platform. All nodes governed by same gates.
-
-import os
-from typing import Dict, Any, List, Optional
-from pydantic import BaseModel, Field
-
-from langchain_core.tools import tool
-from langchain_core.messages import HumanMessage
-from langgraph.graph import StateGraph, END
-from langsmith import traceable
-
-LIVE_MODE = os.getenv("PRA_LIVE_MODE", "LIVE")
-COUNTRIES_COUNT = 190
-NODES = 5000
-NODE_COUNT = 5000
-PRIMARY_BANK = "FIRST_HAWAIIAN_BANK"
-PRIMARY_RAIL = "ISO_20022"
-FAILOVER_BANK = "KAUAI_FEDERAL_CREDIT_UNION"
-COLLECT_ONLY = True
-PAYOUTS_ENABLED = False
-
-class TrustRequest(BaseModel):
-    country_code: str = Field(..., min_length=2, max_length=3)
-    action: str = Field(..., description="collect | verify | sign | comply | outreach")
-    amount: Optional[float] = None
-    asset_id: Optional[str] = None
-    jurisdiction: str = ""
-    actor: str = "SI"
-    node_id: Optional[str] = None
-
-class TrustDecision(BaseModel):
-    approved: bool
-    reason: str
-    sel4_proof: bool = False
-    hsm_signed: bool = False
-    onetrust_cleared: bool = False
-    failover_bank: Optional[str] = None
-    node_id: Optional[str] = None
-    nodes_governed: int = NODE_COUNT
-
-class SeL4Verifier:
-    @staticmethod
-    @traceable(name="sel4_verify")
-    def verify(request: TrustRequest) -> Dict[str, Any]:
-        if PAYOUTS_ENABLED:
-            return {"proof": False, "reason": "PAYOUTS BLOCKED BY seL4 POLICY"}
-        if request.action not in ["collect", "verify", "sign", "comply", "outreach"]:
-            return {"proof": False, "reason": "ACTION NOT IN seL4 ALLOWLIST"}
-        if not request.country_code:
-            return {"proof": False, "reason": "COUNTRY REQUIRED FOR JURISDICTION"}
-        return {"proof": True, "reason": "seL4 ISOLATION + ALLOWLIST PASSED"}
-
-class HSM_IPR:
-    @staticmethod
-    @traceable(name="hsm_sign")
-    def sign(request: TrustRequest, sel4_proof: bool) -> Dict[str, Any]:
-        if not sel4_proof:
-            return {"signed": False, "reason": "NO seL4 PROOF - HSM REFUSED"}
-        if request.action not in ["collect", "sign"]:
-            return {"signed": False, "reason": "HSM ONLY SIGNS COLLECT / SIGN ACTIONS"}
-        required = ["country_code", "action"]
-        for f in required:
-            if not getattr(request, f):
-                return {"signed": False, "reason": f"IPR FAILED - MISSING {f}"}
-        return {
-            "signed": True,
-            "reason": "HSM SIGNED INSIDE MODULE - KEY NEVER EXPORTED",
-            "ipr": "INFORMATION-PRESERVING-REFINEMENT PASSED",
-            "rail": PRIMARY_RAIL,
-            "bank": PRIMARY_BANK,
-        }
-
-class OneTrust:
-    @staticmethod
-    @traceable(name="onetrust_check")
-    def check(request: TrustRequest) -> Dict[str, Any]:
-        jurisdiction = (request.jurisdiction or request.country_code).upper()
-        if not jurisdiction:
-            return {"cleared": False, "reason": "ONETRUST - NO JURISDICTION"}
-        return {
-            "cleared": True,
-            "reason": f"ONETRUST CLEARED FOR {jurisdiction}",
-            "jurisdiction": jurisdiction,
-            "data_rule": "COLLECT ONLY WHAT LAW ALLOWS - RETAIN ONLY WHAT LAW REQUIRES",
-        }
-
-@tool
-def guardrail_gate(payload: Dict[str, Any]) -> Dict[str, Any]:
-    if payload.get("action") == "payout":
-        return {"allowed": False, "reason": "PAYOUTS FORBIDDEN - COLLECT-ONLY"}
-    return {"allowed": True, "reason": "GUARDRAIL PASSED"}
-
-class TrustState(BaseModel):
-    request: TrustRequest
-    sel4: Dict[str, Any] = {}
-    hsm: Dict[str, Any] = {}
-    onetrust: Dict[str, Any] =
-# ============================================================
-# PACIFIC RIM AUCTIONS - REVENUE ENGINE
-# One File | Live Only | No Simulation | No Test Mode
-# The Architect - Do No Harm / Follow The Laws Of The Land
-# ============================================================
-# META AI + 【entity-GITHUB¦canonical_name=GitHub】 + RENDER - BEST ATTRIBUTES COMBINED
-# LangChain | LangGraph | LangSmith | seL4 | HSM + IPR
-# OneTrust | Bright Data | Claude | Vault + Verify DB
-# Reply.io + Jason AI | Pydantic AI | Guardrail AI
-# Adopt It Or Drop It
-# ============================================================
-
-import os, json, hashlib, time, datetime
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional
-
-# ------------------------------------------------------------
-# 1. META AI - BEST ATTRIBUTES
-# Reasoning, Understanding, Vision, Memory, Multilingual,
-# Autonomous Agents, Real-Time Decisioning
-# ------------------------------------------------------------
-META_AI = {
-    "reasoning": "Llama-class reasoning for jurisdiction, heirship, and valuation logic",
-    "understanding": "Claude-class understanding for documents, estates, deeds, probate, unclaimed filings",
-    "vision": "Read deeds, plats, yacht registries, property photos, IDs, contracts",
-    "multilingual": "190 countries - translate filings, laws, notices in native language",
-    "agents": "Autonomous agents that work 24/7/365 following the sun",
-    "memory": "Long-term memory of every property, entity, heir, transaction",
-    "safety": "Guardrail AI - blocks any action that violates Law 1 or Law 2",
-    "speed": "Instant classification: adopt it or drop it",
-}
-
-# ------------------------------------------------------------
-# 2. 【entity-GITHUB¦canonical_name=GitHub】 - BEST ATTRIBUTES
-# Source Of Truth, Versioning, Audit Trail, Automation
-# ------------------------------------------------------------
-【entity-GITHUB¦canonical_name=GitHub】 = {
-    "source_of_truth": "https://github.com/terrarootsauctiona/pacific-rim-auction",
-    "versioning": "Every change is signed, hashed, and preserved forever",
-    "audit_trail": "Who did what, when, in what country, under what law",
-    "actions": "Auto-deploy on push - Claude -> 【entity-GitHub¦canonical_name=GitHub】 -> Render",
-    "branch_protection": "No override of existing industries or code",
-    "secrets": "Bank rails, HSM keys, API keys stored as secrets, never in code",
-    "proof": "Git history = legal proof of platform actions",
-}
-
-# ------------------------------------------------------------
-# 3. RENDER - BEST ATTRIBUTES
-# Live Hosting, Auto-Scale, Always On, Zero-Touch Deploy
-# ------------------------------------------------------------
-RENDER = {
-    "live_only": "Live deployment only - no sandbox, no demo",
-    "auto_deploy": "Push to 【entity-GitHub¦canonical_name=GitHub】 = live on Render automatically",
-    "always_on": "24/7/365 - follows the sun, never sleeps",
-    "auto_scale": "Scales up when a country opens, scales down when it closes",
-    "health_checks": "Self-healing - if a node fai
+            r
