@@ -1,4 +1,8 @@
-HEAD / 200 0
+Starting gunicorn 27.0.1
+Listening at: http://0.0.0.0:10000
+Using worker: sync
+Booting worker with pid: 25
+Control socket listeningHEAD / 200 0
 GET / 200 13Handling signal: term
 Worker exiting (pid: 25)
 Shutting down: Master==> Running 'gunicorn app:app'
@@ -14758,5 +14762,4 @@ def check_marketing_email_a11y(deal):
     state["marketing_ready"] += 1; state["email_ready"] += 1; state["accessibility_ready"] += 1; log.info(f"MARKETING-EMAIL-A11Y | deal={deal.get('id')} | READY | Consent+CAN-SPAM/CASL+WCAG AA"); return True
 # --- 13 PAYMENTS RESERVE + REPRESENTMENT + API ---
 def check_payments_dispute_api(deal):
-    a = deal.get("payments_dispute_api", {})
-    
+    a = deal.get("paymen
