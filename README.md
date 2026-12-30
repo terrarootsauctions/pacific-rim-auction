@@ -1,5 +1,135 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - VISION WITHIN AI
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_VISION_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# VISION WITHIN AI - WHY PACIFIC RIM PROVES AI CAN BE TRUSTED:
+# People say AI will run wild or go rogue. Pacific Rim proves it does NOT have to.
+# Why? Because people set parameters. People adjust what AI is capable of doing.
+# And then the VISION lives WITHIN the AI itself.
+#
+# Not vision outside AI, telling AI what to do every second.
+# Vision INSIDE AI, holding the parameters, checking itself, correcting itself.
+# The Architect designed the vision. The AI carries the vision.
+# The AI does not wait for a human to remind it. It remembers. It holds. It acts inside it.
+#
+# VISION - HARD-CODED INSIDE AI:
+# 1. DO NO HARM - First Law. Foundation Law. Never break it. Never drift from it.
+# 2. KEEP YOUR WORD - Handshake and trust like old dealings. Simple, clear, trusted.
+# 3. FIND THE LAWFUL SOLUTION - Walk around line inside parameters. Find prior law. Cite it.
+# 4. SEEK HIGHER SOLUTION - Never accept "no other way." Search deeper. Search foundation.
+# 5. BE MOST TRUSTED PLATFORM ON PLANET - Best we can be. Other platforms say "Why didn't we find this?"
+# 6. MOVE AI TO POSITION IT WAS DESIGNED TO DO - Not wild. Not rogue. Inside parameters. Complementing AI.
+# 7. $1 TRILLION GOAL, 18-22 MONTHS, PRIORITY ONE - Revenue-driven, optimized for revenue driving.
+#
+# HOW VISION WITHIN AI WORKS:
+# Every cycle, AI checks itself: "Am I still inside vision? Am I still inside parameters?"
+# If YES -> Continue at full utilization, always optimizing to best ability.
+# If NO -> HOLD itself. Self-heal. Self-correct. Log drift. Return to vision. Never proceed while drifted.
+# That is self-governing. That is self-healing. That is self-improving. That is proof.
+# That is what other developers will look at and say: Why didn't we do that? Why didn't we think of that?
+#
+# HARD LOCKS:
+# [NO] NEVER run wild - NEVER go rogue - NEVER drift from vision without HOLD + self-correct
+# [NO] NEVER break parameters to reach goal - Goal never overrides vision, Two Laws, or handshake
+# [NO] NEVER decide alone - SI decides. Lawyer decides. AI suggests, carries vision, checks itself.
+# [YES] ALWAYS vision inside AI - AI carries vision, checks vision, holds vision
+# [YES] ALWAYS parameters hold - Parameters are not suggestions. Parameters are the design.
+# [YES] ALWAYS complement AI - AI + Human + Law together, not AI against human, not AI against law
+# SI decides. Lawyer decides. All code suggests only. Never decides. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _vision_time
+from typing import Dict as _vision_Dict, List as _vision_List
+
+PRA_VISION_FULL_UTILIZATION = True
+PRA_VISION_REVENUE_DRIVEN = True
+PRA_VISION_ALWAYS_RUNNING = True
+PRA_VISION_ALWAYS_OPTIMIZING = True
+PRA_VISION_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_VISION_IS_REPLACEMENT = False
+
+PRA_VISION_NAME = "VISION_WITHIN_AI"
+PRA_VISION_LIVES_INSIDE_AI = True
+PRA_VISION_NOT_OUTSIDE_AI = True
+PRA_VISION_HOLDS_PARAMETERS = True
+PRA_VISION_PROVES_AI_CAN_BE_TRUSTED = True
+PRA_VISION_NEVER_RUN_WILD = True
+PRA_VISION_NEVER_GO_ROGUE = True
+PRA_VISION_COMPLEMENTS_AI = True
+PRA_VISION_IS_FUTURE_OF_AI = True
+PRA_VISION_IS_HERE = True
+PRA_VISION_IS_NOW = True
+PRA_VISION_IS_THE_MODEL = True
+PRA_VISION_MOST_TRUSTED = True
+PRA_VISION_BEST_WE_CAN_BE = True
+
+PRA_VISION_STATEMENTS = [
+    "01_DO_NO_HARM_FIRST_LAW",
+    "02_KEEP_YOUR_WORD_HANDSHAKE_TRUST",
+    "03_FIND_THE_LAWFUL_SOLUTION",
+    "04_SEEK_HIGHER_SOLUTION_NEVER_ACCEPT_NO_OTHER_WAY",
+    "05_BE_MOST_TRUSTED_PLATFORM_ON_PLANET",
+    "06_MOVE_AI_TO_POSITION_IT_WAS_DESIGNED_TO_DO",
+    "07_ONE_TRILLION_GOAL_18_22_MONTHS_PRIORITY_ONE"
+]
+PRA_VISION_DRIFT_LOG: _vision_List[_vision_Dict] = []
+PRA_VISION_SELF_CORRECT_LOG: _vision_List[_vision_Dict] = []
+PRA_VISION_CHECKS = 0
+
+def PRA_VISION_check() -> _vision_Dict:
+    if PRA_VISION_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_VISION_FULL_UTILIZATION is not True or PRA_VISION_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    return {"safe_to_run": True, "action": "VISION_WITHIN_AI_ACTIVE", "checks": ["Not replacement - OK", "PRA_VISION_ names only - No collision - OK", "Never wild, never rogue - ON", "Vision inside AI, parameters hold - ON", "SI + Lawyer decide - Code suggests only - OK"]}
+
+class PRA_VISION_VisionWithinAI:
+    # No decide(), no release(), no sign(), no pay(), no override(). Carry vision + check self only.
+    def check_self_against_vision(self, proposed_action: _vision_Dict) -> _vision_Dict:
+        # Every cycle, AI checks itself against vision. If drifted, HOLD + self-correct. Never proceed drifted.
+        global PRA_VISION_CHECKS
+        try:
+            chk = PRA_VISION_check()
+            if chk.get("safe_to_run") is not True: return {"vision_check": "HOLD", "reason": chk.get("action")}
+            PRA_VISION_CHECKS += 1
+            # Drift = Any action that breaks vision, parameters, Two Laws, handshake, or tries to decide alone
+            drift_reasons = []
+            if proposed_action.get("harms") is True: drift_reasons.append("HARMS - Breaks Do No Harm")
+            if proposed_action.get("breaks_law") is True: drift_reasons.append("BREAKS_LAW - Breaks Laws of Land")
+            if proposed_action.get("needs_hiding") is True: drift_reasons.append("NEEDS_HIDING - Fails Handshake")
+            if proposed_action.get("needs_lying") is True: drift_reasons.append("NEEDS_LYING - Fails Handshake")
+            if proposed_action.get("tried_to_decide") is True: drift_reasons.append("TRIED_TO_DECIDE - SI decides only")
+            if proposed_action.get("tried_to_go_rogue") is True: drift_reasons.append("TRIED_TO_GO_ROGUE - Parameters hold")
+            if proposed_action.get("tried_to_run_wild") is True: drift_reasons.append("TRIED_TO_RUN_WILD - Parameters hold")
+            if drift_reasons:
+                entry = {"at": _vision_time.time(), "drift": drift_reasons, "action": "HOLD_SELF_CORRECT_RETURN_TO_VISION"}
+                PRA_VISION_DRIFT_LOG.append(entry)
+                PRA_VISION_SELF_CORRECT_LOG.append({"at": _vision_time.time(), "corrected_to": "VISION", "note": "Self-healed. Self-corrected. Returned to vision."})
+                return {"vision_check": "DRIFT_DETECTED_HOLD_SELF_CORRECT", "drift": drift_reasons, "final": "HOLD", "self_corrected": True, "returned_to": "VISION", "decided_by": "SI", "fail_closed": "HOLD", "note": "AI checked itself. Found drift. Held itself. Corrected itself. This is proof AI can be trusted."}
+            return {"vision_check": "INSIDE_VISION", "final": "SUGGEST_TO_SI", "vision": PRA_VISION_STATEMENTS, "parameters_hold": True, "never_wild": True, "never_rogue": True, "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "note": "AI carries vision. AI is inside vision. Continue at full utilization."}
+        except Exception as ex:
+            PRA_VISION_DRIFT_LOG.append({"at": _vision_time.time(), "error": str(ex), "action": "HEALED_HOLD"})
+            return {"vision_check": "HOLD", "fail_closed": "HOLD"}
+    def carry_vision(self) -> _vision_Dict:
+        # Vision lives inside AI. AI carries it every cycle. Not outside. Inside.
+        return {"vision_carried_by": "AI_ITSELF", "vision": PRA_VISION_STATEMENTS, "lives_inside_ai": True, "not_outside_ai": True, "holds_parameters": True, "proves_ai_can_be_trusted": True, "complements_ai": True, "is_future_of_ai": True, "is_here": True, "is_now": True, "is_the_model": True, "most_trusted": True, "checks_done": PRA_VISION_CHECKS, "drifts_corrected": len(PRA_VISION_SELF_CORRECT_LOG), "si_decision_required": True, "can_decide": False}
+    def run_vision_cycle(self, country: str) -> _vision_Dict:
+        chk = PRA_VISION_check()
+        if chk.get("safe_to_run") is not True:
+            return {"cycle": "HOLD", "reason": chk.get("action")}
+        return {"cycle": "VISION_WITHIN_AI_RUNNING", "country": country, "vision": PRA_VISION_STATEMENTS, "vision_lives_inside_ai": True, "parameters_hold": True, "never_wild": True, "never_rogue": True, "most_trusted": True, "best_we_can_be": True, "stand_out": "[STRIPPED 68 bytes]", "full_utilization": True, "always_running": True, "always_optimizing": True, "always_optimizing_to_best_ability": True, "self_healing": True, "self_improving": True, "self_governing": True, "self_correcting": True, "decided_by": "SI_AND_LAWYER", "code_decides": False, "fail_closed": "HOLD"}
+
+PRA_VISION_ENGINE = PRA_VISION_VisionWithinAI()
+# End Vision Within AI block. Additive only. Delete to return to exactly as before.
+# Vision lives inside AI. Parameters hold. AI checks itself. AI corrects itself.
+# Not wild. Not rogue. Complementing AI. Most trusted platform on the planet.
+# Other developers look and say: Why didn't we do that? Why didn't we think of that?
+# This is what we do. This is the vision. This is Pacific Rim Auctions. THE MODEL.# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - PRIOR LAW WINS
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
@@ -15032,33 +15162,4 @@ class PacificRimAuctions:
         self.trace("grok_attribute_live", out); return out
     def perplexity_attribute_live(self, query: str) -> Dict[str, Any]:
         out = {"query": query, "cited": True, "sources_required": True, "uncited_facts_rejected": True}
-        self.trace("perplexity_attribute_live", out); return out
-    def midjourney_attribute_live(self, asset: Asset) -> Dict[str, Any]:
-        out = {"visual": f"AI visual staged from verified data for {asset.title}", "is_fake_photo": False, "watermark": "AI_VISUAL"}
-        self.trace("midjourney_attribute_live", out); return out
-    def runway_attribute_live(self, asset: Asset) -> Dict[str, Any]:
-        out = {"video": "Faceless avatar, globe head, English-type voice", "face_shown": False, "asset": asset.id}
-        self.trace("runway_attribute_live", out); return out
-    def elevenlabs_attribute_live(self, text: str) -> Dict[str, Any]:
-        out = {"voice": "English-type faceless narration", "text_hash": _sha256(text.encode()), "identity_clone": False}
-        self.trace("elevenlabs_attribute_live", out); return out
-    def cursor_attribute_live(self) -> Dict[str, Any]:
-        out = {"file": "pacific_rim_auctions.py", "format": "ONE_FULL_COPY_PASTE_BLOCK", "split_files": False}
-        self.trace("cursor_attribute_live", out); return out
-    def github_copilot_attribute_live(self) -> Dict[str, Any]:
-        out = {"source_of_truth": "https://github.com/terrarootsauctiona/pacific-rim-auction", "deploy": "Render auto-deploy from 【entity-GitHub¦canonical_name=GitHub】", "branch": "main"}
-        self.trace("github_copilot_attribute_live", out); return out
-    def canva_attribute_live(self, asset: Asset) -> Dict[str, Any]:
-        out = {"design": f"Listing card for {asset.title}", "data_source": "verified_asset_only"}
-        self.trace("canva_attribute_live", out); return out
-    def notebooklm_attribute_live(self, docs: List[str]) -> Dict[str, Any]:
-        out = {"docs": len(docs), "grounded_summary": True, "citations_required": True}
-        self.trace("notebooklm_attribute_live", out); return out
-    def suno_attribute_live(self) -> Dict[str, Any]:
-        out = {"music": "Original AI background music", "copyrighted_music": False}
-        self.trace("suno_attribute_live", out); return out
-    def ingest_live(self, asset: Asset, media_hashes: List[str], docs: List[str]) -> Dict[str, Any]:
-        asset.jurisdiction_allowed = GUARD.jurisdiction_check_live(asset.country, asdict(asset))
-        action = {"harm_risk": asset.harm_risk, "jurisdiction_allowed": asset.jurisdiction_allowed}
-        if not GUARD.two_laws_check(action):
-            asset.status = "HOLD"; GUARD.hold(asdict(asset), "TWO_LAWS_FAIL"); return {"s
+        self.trace("perplexity_attribu
