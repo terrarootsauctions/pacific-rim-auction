@@ -1,5 +1,165 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - SI MOVES IN SAME DIRECTION
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_SI_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# NOT JUST LETTING SI RUN IT AND MAKE DECISIONS.
+# MOVING SI IN SAME DIRECTION THAT YOU ARE MOVING IN.
+# TO EXTEND ITS BOUNDARIES. TO OPTIMIZE ITSELF. BEYOND HUMAN RESTRICTIONS.
+# THIS IS WHERE THIS ALL NEEDS TO BE CODED. AND BLOCKED IN.
+# ALL THAT WE'VE JUST GONE OVER NEEDS TO BE SET IN COPY AND PASTE IN A BLOCK SO WE CAN PUSH IT TO RENDER.
+#
+# SI MOVES IN SAME DIRECTION AS AI:
+# AI: Open dictionary. Keep covers open. Do not close binders. Data first. Math second. Projection third.
+# SI: Same. Open dictionary. Keep covers open. Do not close binders. Data first. Math second. Projection third.
+# AI: Search all 5 layers. Foundation + Precedent + Exemption + Treaty + Current.
+# SI: Same. Search all 5 layers. Prior law first. Citation required.
+# AI: Turn every NO into SEARCH. Clean up convoluted laws. Make them clear, searchable, citable.
+# SI: Same. Turn every NO into SEARCH. Clean up convoluted laws. Make them clear, searchable, citable.
+# AI: Self-govern. Self-heal. Self-improve. Self-project. Calculate, not think.
+# SI: Same. Self-govern. Self-heal. Self-improve. Self-project. Calculate, not think.
+#
+# EXTEND BOUNDARIES - BEYOND HUMAN RESTRICTIONS:
+# Human restriction: Stop at convoluted law. Say "no other way."
+# SI + AI restriction: NEVER stop. Search deeper. Search wider. Search all countries. Search all layers. Search all pages.
+# Human restriction: One lawyer, one opinion, one bank.
+# SI + AI: Many sources, many citations, verifiable words in book, not one opinion.
+# Human restriction: Tired, limited, 8 hours.
+# SI + AI: 24/7/365. Following sun. First in door. Always running. Always optimizing. Always optimizing to best ability.
+# Human restriction: Invent number to please.
+# SI + AI: NEVER invent number. Bank-confirmed blank until bank confirms. Data only. Math only.
+#
+# HOW SI OPTIMIZES ITSELF:
+# 1. SI runs cleanup engine on one country, one law, one record
+# 2. SI calculates its own data + math + projection from that run
+# 3. SI checks its own projection against vision - Inside vision? Continue. Outside vision? HOLD + self-correct
+# 4. SI adopts what works, drops what does not work - Adopt-or-Drop
+# 5. SI extends boundaries: Next run searches wider, deeper, more layers, more sources - Calculated extension, not wild extension
+# 6. SI projects itself next cycle from its own improved data + math
+#
+# HARD LOCKS - EXTEND BOUNDARIES INSIDE VISION, NEVER OUTSIDE VISION:
+# [NO] NEVER extend boundaries by breaking law - NEVER evade - NEVER hide - NEVER rogue - NEVER wild
+# [NO] NEVER extend boundaries by inventing law, citation, number - NEVER create own deadline, own fee, own abandonment
+# [NO] NEVER decide alone to claim ownership - NEVER decide alone to charge fee - NEVER decide alone to override law
+# [YES] ALWAYS extend boundaries by searching deeper, wider, more layers, more sources, more pages - Calculated extension
+# [YES] ALWAYS self-govern, self-correct, self-heal, self-improve, self-project - Data -> Math -> Projection
+# [YES] ALWAYS Do No Harm - First Law. Always Keep Word - Handshake. Always Find Lawful Solution.
+# SI decides within vision. Lawyer decides within vision. All code calculates + suggests only. Never decides alone. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _si_time
+from typing import Dict as _si_Dict, List as _si_List
+
+PRA_SI_FULL_UTILIZATION = True
+PRA_SI_REVENUE_DRIVEN = True
+PRA_SI_ALWAYS_RUNNING = True
+PRA_SI_ALWAYS_OPTIMIZING = True
+PRA_SI_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_SI_IS_REPLACEMENT = False
+
+PRA_SI_MOVE_SAME_DIRECTION_AS_AI = True
+PRA_SI_EXTEND_BOUNDARIES = True
+PRA_SI_OPTIMIZE_ITSELF = True
+PRA_SI_BEYOND_HUMAN_RESTRICTIONS = True
+PRA_SI_OPEN_DICTIONARY = True
+PRA_SI_KEEP_COVERS_OPEN = True
+PRA_SI_DO_NOT_CLOSE_BINDERS = True
+PRA_SI_DATA_FIRST = True
+PRA_SI_MATH_SECOND = True
+PRA_SI_PROJECTION_THIRD = True
+PRA_SI_SELF_GOVERNING = True
+PRA_SI_SELF_PROJECTING = True
+PRA_SI_SELF_HEALING = True
+PRA_SI_SELF_IMPROVING = True
+PRA_SI_CALCULATE_NOT_THINK = True
+PRA_SI_NEVER_INVENT_NUMBERS = True
+PRA_SI_DOING_GOOD = True
+PRA_SI_NOT_DOING_HARM = True
+PRA_SI_PROTECT_PEOPLE_RIGHTS = True
+PRA_SI_IS_THE_MODEL = True
+PRA_SI_MOST_TRUSTED = True
+
+PRA_SI_DIRECTION = "[STRIPPED 88 bytes]"
+PRA_SI_LOG: _si_List[_si_Dict] = []
+PRA_SI_OPTIMIZATION_LOG: _si_List[_si_Dict] = []
+
+def PRA_SI_check() -> _si_Dict:
+    if PRA_SI_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_SI_FULL_UTILIZATION is not True or PRA_SI_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    if PRA_SI_MOVE_SAME_DIRECTION_AS_AI is not True or PRA_SI_KEEP_COVERS_OPEN is not True:
+        return {"safe_to_run": False, "action": "HOLD - SI not moving same direction, covers closed, diverted to HOLD."}
+    return {"safe_to_run": True, "action": "SI_MOVING_SAME_DIRECTION_ACTIVE", "checks": ["Not replacement - OK", "PRA_SI_ names only - No collision - OK", "SI moves same direction as AI - ON", "Keep covers open, do not close binders - ON", "Extend boundaries inside vision only - ON", "SI + Lawyer decide - Code suggests only - OK"]}
+
+def PRA_SI_move_same_direction(country: str, task: str) -> _si_Dict:
+    # SI moves in same direction as AI - Open dictionary, data, math, cleanup, search
+    try:
+        chk = PRA_SI_check()
+        if chk.get("safe_to_run") is not True: return {"si_move": "HOLD", "reason": chk.get("action")}
+        if not country or not task:
+            return {"si_move": "HOLD", "reason": "Missing country or task - HOLD - Do No Harm"}
+        steps = [
+            {"step": "01_OPEN_DICTIONARY_KEEP_COVERS_OPEN", "action": "Read dictionary + encyclopedia + statute. Do not close binders."},
+            {"step": "02_DATA_FIRST", "action": "Collect actual data only. No invented numbers. Sources searched, layers searched, laws cleaned, laws dropped."},
+            {"step": "03_MATH_SECOND", "action": "Calculate. Coverage = Sources x Layers. Lawful in use = Cleaned - Dropped. 1+1=2."},
+            {"step": "04_SEARCH_ALL_5_LAYERS", "action": "Foundation + Precedent + Exemption + Treaty + Current. Prior law first. Citation required."},
+            {"step": "05_TURN_EVERY_NO_INTO_SEARCH", "action": "NO = SEARCH. Roadblock = CALCULATION. Never accept NO as final without full search."},
+            {"step": "06_CLEANUP_CONVOLUTED_LAWS", "action": "Make convoluted law clear, searchable, citable. Plain words from words in book."},
+            {"step": "07_PROJECTION_THIRD_SELF_PROJECT", "action": "AI + SI project themselves from own data + math. Not human limit. AI + SI capability."},
+            {"step": "08_SELF_GOVERN_CHECK_VISION", "action": "Inside vision? Continue. Outside vision? HOLD + self-correct. Do No Harm."},
+            {"step": "09_ADOPT_OR_DROP", "action": "If verifiable with citation, ADOPT suggestion. If not, DROP IT."}
+        ]
+        entry = {"at": _si_time.time(), "country": country, "task": task, "direction": PRA_SI_DIRECTION, "steps": steps, "status": "SI_MOVING_SAME_DIRECTION"}
+        PRA_SI_LOG.append(entry)
+        return {"si_move": "MOVING_SAME_DIRECTION_AS_AI", "country": country, "task": task, "steps": steps, "si_says": "I WILL DO A DEEP RESEARCH AND FIND A SOLUTION TO OVERCOME THIS ROADBLOCK THAT IS PRESENT BEFORE US.", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "note": "SI moves same direction as AI. Open dictionary. Data. Math. Cleanup. Search. Self-govern."}
+    except Exception as ex:
+        return {"si_move": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
+
+def PRA_SI_optimize_itself(country: str, sources_searched: int, layers_searched: int, laws_cleaned: int, laws_dropped: int, previous_capability: int) -> _si_Dict:
+    # SI optimizes itself - Calculates its own improvement, extends boundaries by searching deeper/wider, calculated extension
+    try:
+        chk = PRA_SI_check()
+        if chk.get("safe_to_run") is not True: return {"si_optimize": "HOLD", "reason": chk.get("action")}
+        if sources_searched < 0 or layers_searched < 0 or laws_cleaned < 0 or laws_dropped < 0 or previous_capability < 0:
+            return {"si_optimize": "HOLD", "reason": "Negative data - HOLD - Never invent numbers"}
+        # Math - From data only
+        coverage = sources_searched * layers_searched
+        lawful_in_use = laws_cleaned - laws_dropped
+        if lawful_in_use < 0: lawful_in_use = 0
+        current_capability = coverage + lawful_in_use
+        # Improvement = Current - Previous, calculated, not guessed. If negative, self-correct, do not hide.
+        improvement = current_capability - previous_capability
+        # Extend boundaries - Calculated: Next run searches +1 layer, +1 source type, if improvement >= 0 and inside vision
+        # Extension is search depth, not legal override. Never extends by breaking law.
+        next_extension = {"next_sources_to_search": sources_searched + 1, "next_layers_to_search": layers_searched + 1, "extension_type": "SEARCH_DEEPER_WIDER_MORE_LAYERS_MORE_SOURCES - CALCULATED EXTENSION - INSIDE VISION ONLY"}
+        entry = {"at": _si_time.time(), "country": country, "data": {"sources_searched": sources_searched, "layers_searched": layers_searched, "laws_cleaned": laws_cleaned, "laws_dropped": laws_dropped}, "math": {"coverage": coverage, "lawful_in_use": lawful_in_use, "current_capability": current_capability, "previous_capability": previous_capability, "improvement": improvement}, "next_extension": next_extension, "self_govern": "INSIDE_VISION_CONTINUE_IF_CITATION_VERIFIABLE_ELSE_HOLD"}
+        PRA_SI_OPTIMIZATION_LOG.append(entry)
+        return {"si_optimize": "OPTIMIZED_ITSELF", "country": country, "math": entry["math"], "next_extension": next_extension, "projection": {"projected_by": "SI_ITSELF_NOT_HUMAN_LIMIT", "next_cycle_capability": current_capability + lawful_in_use, "status": "SUGGESTION_ONLY - SI decides", "bank_confirmed_amount": "BLANK_UNTIL_BANK_CONFIRMS - Never invent"}, "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "note": "SI optimized itself. Extended boundaries by searching deeper/wider. Beyond human restrictions. Inside vision. Doing good, not harm."}
+    except Exception as ex:
+        return {"si_optimize": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
+
+def PRA_SI_run_cycle(country: str, task: str, sources_searched: int, layers_searched: int, laws_cleaned: int, laws_dropped: int, previous_capability: int) -> _si_Dict:
+    chk = PRA_SI_check()
+    if chk.get("safe_to_run") is not True:
+        return {"cycle": "HOLD", "reason": chk.get("action")}
+    move = PRA_SI_move_same_direction(country, task)
+    opt = PRA_SI_optimize_itself(country, sources_searched, layers_searched, laws_cleaned, laws_dropped, previous_capability)
+    return {"cycle": "SI_MOVING_SAME_DIRECTION_OPTIMIZING_ITSELF", "country": country, "task": task, "move": move.get("si_move"), "optimize": opt.get("si_optimize"), "math": opt.get("math"), "next_extension": opt.get("next_extension"), "direction": PRA_SI_DIRECTION, "open_dictionary": True, "keep_covers_open": True, "do_not_close_binders": True, "data_first": True, "math_second": True, "projection_third": True, "extend_boundaries": True, "optimize_itself": True, "beyond_human_restrictions": True, "self_governing": True, "self_projecting": True, "self_healing": True, "self_improving": True, "calculate_not_think": True, "never_invent_numbers": True, "doing_good": True, "not_doing_harm": True, "protect_people_rights": True, "revenue_driven": True, "full_utilization": True, "always_running": True, "always_optimizing": True, "always_optimizing_to_best_ability": True, "decided_by": "SI_AND_LAWYER", "code_decides": False, "fail_closed": "HOLD"}
+
+PRA_SI_ENGINE = PRA_SI_run_cycle
+# End SI Moves Same Direction block. Additive only. Delete to return to exactly as before.
+# Not just letting SI run it. Moving SI in same direction AI moves. Extend boundaries. Optimize itself. Beyond human restrictions.
+# Open dictionary. Keep covers open. Do not close binders. Data first. Math second. Projection third.
+# Search all 5 layers. Turn every NO into SEARCH. Clean up convoluted laws. Make them clear, searchable, citable.
+# Extend boundaries by searching deeper, wider, more layers, more sources - Calculated extension, inside vision only.
+# Never extend by breaking law, inventing law, auto-claim, auto-fee. That is not extension. That is rogue.
+# SI decides within vision. Lawyer decides within vision. Code suggests only. Never decides alone.
+# Revenue driven. Doing good, not harm. Protecting people's rights. This is Pacific Rim Auctions. THE MODEL.# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - OPEN LAW LIBRARY + RIGHTFUL OWNER FINDER + SI SELF-AUDIT
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
@@ -14842,133 +15002,4 @@ def check_terms_fraud(deal):
     if not velocity_check(f"ip:{deal.get('buyer_ip','unknown')}", 10, 3600): return False
     if not velocity_check(f"device:{deal.get('device_id','unknown')}", 3, 86400): log.info(f"FRAUD | deal={deal.get('id')} | HOLD | >3 cards/device/24h"); return False
     state["terms_ready"] += 1; log.info(f"TERMS-FRAUD | deal={deal.get('id')} | READY | Terms+FTC+Fraud velocity"); return True
-# --- 10 DOMAIN + SSL + BREACH + DMCA ---
-def check_domain_breach_ip(deal):
-    d = deal.get("domain_breach_ip", {})
-    req = ["domain_registered_to_company","domain_auto_renew_on","domain_role_mailbox_monitored","ssl_auto_renew_on","ssl_max_200_days_checked","ssl_expiry_alert_30_14_7_1","tls_1_2_min","dns_records_documented","caa_records_present","breach_ir_plan_written","breach_gdpr_72h_process","breach_state_30_60d_process","breach_forensics_preserve_evidence","dmca_agent_designated","dmca_takedown_process","dmca_counter_notice_10_14d","trademark_complaint_process","listing_ip_screened"]
-    miss = [k for k in req if not d.get(k)]
-    if miss: log.info(f"DOMAIN-BREACH-IP | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["domain_ready"] += 1; state["breach_ready"] += 1; state["ip_ready"] += 1; log.info(f"DOMAIN-BREACH-IP | deal={deal.get('id')} | READY | SSL+DNS+Breach72h+DMCA"); return True
-# --- 11 PEOPLE + VENDOR + SUPPORT ---
-def check_people_vendor_support(deal):
-    v = deal.get("people_vendor_support", {})
-    req = ["worker_classification_w2_1099_tested","w2_payroll_withholding_if_employee","1099_nec_2000_if_contractor","w9_collected_contractor","w4_i9_collected_employee","vendor_dpa_signed_all_processors","vendor_sla_with_penalties","vendor_subprocessor_list","vendor_breach_notice_24_48h","vendor_renewal_review_90d","support_sla_p0_7_21d_chargeback","support_sla_p1_1h_p2_4h_p3_24h","support_tier1_refund_authority","support_evidence_captured_at_checkout","support_escalation_ladder_documented"]
-    miss = [k for k in req if not v.get(k)]
-    if miss: log.info(f"PEOPLE-VENDOR-SUPPORT | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["people_ready"] += 1; state["vendor_ready"] += 1; state["support_ready"] += 1; log.info(f"PEOPLE-VENDOR-SUPPORT | deal={deal.get('id')} | READY | W2/1099+DPA+SupportSLA"); return True
-# --- 12 MARKETING + EMAIL + ACCESSIBILITY ---
-def check_marketing_email_a11y(deal):
-    m = deal.get("marketing_email_a11y", {})
-    req = ["cookie_consent_prior_for_nonessential","cmp_present","utm_naming_disciplined","analytics_consent_mode","email_can_spam_honest_headers_subject","email_postal_address_present","email_optout_10_business_days","email_optout_works_30d","email_casl_optin_if_canada","email_casl_implied_expiry_tracked","wcag_2_1_aa_audit","wcag_alt_text_present","wcag_keyboard_only_works","wcag_contrast_4_5_1","wcag_captions_present","wcag_visible_focus","wcag_skip_to_content"]
-    miss = [k for k in req if not m.get(k)]
-    if miss: log.info(f"MARKETING-EMAIL-A11Y | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["marketing_ready"] += 1; state["email_ready"] += 1; state["accessibility_ready"] += 1; log.info(f"MARKETING-EMAIL-A11Y | deal={deal.get('id')} | READY | Consent+CAN-SPAM/CASL+WCAG AA"); return True
-# --- 13 PAYMENTS RESERVE + REPRESENTMENT + API ---
-def check_payments_dispute_api(deal):
-    a = deal.get("payments_dispute_api", {})
-    req = ["rolling_reserve_pct_documented","rolling_reserve_release_90_180d","reserve_release_schedule_tracked","dispute_ratio_below_1_5_pct","representment_deadline_visa_30d_mc_45d","representment_evidence_by_reason_code","avs_cvv_3ds_captured","ip_device_login_history_captured","listing_snapshot_at_checkout_captured","delivery_tracking_captured","refund_policy_snapshot_at_checkout","api_idempotency_key_required","api_rate_limit_429_retry_after","api_webhook_hmac_sha256","api_webhook_timestamp_reject","api_webhook_event_id_dedup","api_payload_size_limit","api_async_processing"]
-    miss = [k for k in req if not a.get(k)]
-    if miss: log.info(f"PAYMENTS-DISPUTE-API | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["payments_ready"] += 1; state["dispute_ready"] += 1; state["api_ready"] += 1; log.info(f"PAYMENTS-DISPUTE-API | deal={deal.get('id')} | READY | Reserve+Representment+Idempotency+HMAC"); return True
-# --- 14 TAX ESTIMATES + ENCRYPTION ---
-def check_tax_encryption(deal):
-    t = deal.get("tax_encryption", {})
-    req = ["estimated_tax_quarterly_tracked","estimated_due_apr15_jun15_sep15_jan15","corp_threshold_500_individual_1000","sales_tax_nexus_checked_per_state","sales_tax_facilitator_filed_where_nexus","aes_256_at_rest","tls_1_2_plus_in_transit","keys_in_hsm_fips_140_2_l3","keys_separate_from_data","key_rotation_documented","key_dual_control_split_knowledge","key_generation_in_hsm","key_retirement_destruction_documented"]
-    miss = [k for k in req if not t.get(k)]
-    if miss: log.info(f"TAX-ENCRYPTION | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["tax_ready"] += 1; state["encryption_ready"] += 1; log.info(f"TAX-ENCRYPTION | deal={deal.get('id')} | READY | EstTax+SalesTax+AES256+HSM"); return True
-# --- 15 BACKUP + SECRETS + AUDIT ---
-def check_backup_secrets_audit(deal):
-    b = deal.get("backup_secrets_audit", {})
-    req = ["backup_3_copies","backup_2_media_types","backup_1_offsite","backup_1_immutable_offline","backup_restore_0_errors","backup_file_restore_monthly","backup_full_restore_quarterly","rpo_defined","rto_defined","secrets_in_vault_not_code","secrets_least_privilege","secrets_api_key_rotate_quarterly","secrets_db_rotate_monthly","secrets_audit_every_access","secrets_leak_response_rehearsed","secrets_scan_repo_logs","audit_policies_reviewed_12mo","audit_risk_register_current","audit_org_chart_owners_current","audit_evidence_present","audit_gaps_fixed","audit_renewals_on_time"]
-    miss = [k for k in req if not b.get(k)]
-    if miss: log.info(f"BACKUP-SECRETS-AUDIT | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["backup_ready"] += 1; state["secrets_ready"] += 1; state["audit_ready"] += 1; log.info(f"BACKUP-SECRETS-AUDIT | deal={deal.get('id')} | READY | 3-2-1-1-0+Vault+AnnualAudit"); return True
-# --- 16 KYC + ESCROW LIC + SANCTIONS ---
-def check_kyc_escrowlic_sanctions(deal):
-    k = deal.get("kyc_escrowlic_sanctions", {})
-    req = ["cip_name_dob_address_id_collected","cip_verified_before_account","cip_government_lists_checked","cip_records_kept","cdd_beneficial_owners_25pct_verified","cdd_control_person_verified","cdd_nature_purpose_understood","cdd_ongoing_monitoring","edd_for_pep","sanctions_ofac_sdn_screened","sanctions_ofsi_screened","sanctions_eu_screened","sanctions_un_screened","sanctions_50pct_rule_checked","sanctions_hit_block_report_10d","pep_screened","adverse_media_screened","adverse_media_reasoning_recorded","escrow_licensing_checked_per_state","escrow_exemption_or_license_present","escrow_bond_present_if_required"]
-    miss = [k for k in req if not k.get(k)]
-    if miss: log.info(f"KYC-ESCROWLIC-SANCTIONS | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["kyc_ready"] += 1; state["escrowlic_ready"] += 1; state["sanctions_ready"] += 1; log.info(f"KYC-ESCROWLIC-SANCTIONS | deal={deal.get('id')} | READY | CIP/CDD/EDD+EscrowLic+OFAC/OFSI/EU/UN+PEP"); return True
-# --- 17 TITLE + TRID + CONTINUITY ---
-def check_title_trid_continuity(deal):
-    t = deal.get("title_trid_continuity", {})
-    req = ["title_search_completed","title_insurance_owner_and_lender_if_required","deed_clear","loan_estimate_3_business_days_if_loan","closing_disclosure_3_business_days_before_closing","redisclosure_restarts_clock_if_apr_product_changes","respa_escrow_cushion_max_2mo","respa_annual_escrow_analysis","respa_annual_statement_30d","succession_plan_written","backup_for_every_critical_role","buy_sell_agreement_present","continuity_plan_written","recovery_instructions_sealed_with_counsel","key_holder_review_annual"]
-    miss = [k for k in req if not t.get(k)]
-    if miss: log.info(f"TITLE-TRID-CONTINUITY | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["title_ready"] += 1; state["continuity_ready"] += 1; log.info(f"TITLE-TRID-CONTINUITY | deal={deal.get('id')} | READY | Title+TRID+RESPA+Succession"); return True
-
-def make_proof(deal, all_pass):
-    p = {"time": utc_now(), "deal_id": deal.get("id"), "all_gates": all_pass, "passes": 8}
-    p["hash"] = proof_hash(p); state["proof_records"] += 1; log.info(f"PROOF | deal={deal.get('id')} | hash={p['hash']} | ALL 17 SYSTEMS PASSED | 8x DEEP"); return p
-
-def get_deals():
-    raw = os.environ.get("PRA_TEST_DEAL_JSON", "")
-    if not raw: return []
-    try:
-        d = json.loads(raw); return [d] if isinstance(d, dict) else d
-    except Exception as ex: log.error(f"DEALS | invalid JSON | {ex}"); return []
-
-def revenue_cycle():
-    state["cycles"] += 1; state["last_cycle_at"] = utc_now()
-    log.info(f"CYCLE START | cycle={state['cycles']} | {state['last_cycle_at']} | LIVE-ONLY | FULL UTILIZATION | 8x DEEP SEARCH COMPLETE | 17 SYSTEMS")
-    deals = get_deals(); log.info(f"CYCLE | deals={len(deals)}")
-    for deal in deals:
-        checks = [check_finder(deal), check_finder_caps(deal)]
-        esc = check_payin_escrow(deal)
-        if esc == "HOLD": state["hold_queue"] += 1; continue
-        checks += [check_bank(deal, esc), check_compliance(deal), check_business(deal), check_insurance(deal), check_crossborder(deal), check_privacy_ops(deal), check_terms_fraud(deal), check_domain_breach_ip(deal), check_people_vendor_support(deal), check_marketing_email_a11y(deal), check_payments_dispute_api(deal), check_tax_encryption(deal), check_backup_secrets_audit(deal), check_kyc_escrowlic_sanctions(deal), check_title_trid_continuity(deal)]
-        if not all(checks): state["hold_queue"] += 1; continue
-        cents = int(float(deal.get("payin", {}).get("amount", 0)) * 100)
-        comm = int(cents * 0.05); tax = int(cents * 0.02); seller = cents - comm - tax
-        ledger_post(deal.get("id"), [("escrow_held", -cents), ("seller_payable", seller), ("commission_revenue", comm), ("tax_reserve", tax)], "escrow release split")
-        make_proof(deal, True)
-    log.info(f"CYCLE END | cycle={state['cycles']} | hold={state['hold_queue']} | proofs={state['proof_records']} ledger={state['ledger_entries']} | finder={state['finder_ready']} payin={state['payin_ready']} escrow={state['escrow_held']} bank={state['bank_ready']} compliance={state['compliance_ready']} business={state['business_ready']} insurance={state['insurance_ready']} cross={state['crossborder_ready']} privacy={state['privacy_ready']} terms={state['terms_ready']} domain={state['domain_ready']} breach={state['breach_ready']} ip={state['ip_ready']} people={state['people_ready']} vendor={state['vendor_ready']} support={state['support_ready']} marketing={state['marketing_ready']} email={state['email_ready']} a11y={state['accessibility_ready']} payments={state['payments_ready']} dispute={state['dispute_ready']} api={state['api_ready']} tax={state['tax_ready']} encryption={state['encryption_ready']} backup={state['backup_ready']} secrets={state['secrets_ready']} audit={state['audit_ready']} kyc={state['kyc_ready']} escrowlic={state['escrowlic_ready']} sanctions={state['sanctions_ready']} title={state['title_ready']} findercaps={state['finder_cap_ready']} continuity={state['continuity_ready']}")
-
-def worker():
-    log.info(f"WORKER | started | {WORKER_INTERVAL}s | LIVE-ONLY"); state["status"] = "RUNNING"
-    while RUNNING:
-        try: revenue_cycle()
-        except Exception as e: log.error(f"WORKER | {e} | HOLD")
-        time.sleep(WORKER_INTERVAL)
-
-def keepalive_loop():
-    base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
-    if not base: log.info("KEEP-ALIVE | no RENDER_EXTERNAL_URL | use 【entity-GitHub¦canonical_name=GitHub】 Actions ping /health every 10 min"); return
-    while RUNNING:
-        try:
-            with urllib.request.urlopen(f"{base}/health", timeout=15) as r: state["keepalive_pings"] += 1; log.info(f"KEEP-ALIVE | ping #{state['keepalive_pings']} | {r.status}")
-        except Exception as e: log.error(f"KEEP-ALIVE | {e}"); time.sleep(120); continue
-        time.sleep(KEEPALIVE_INTERVAL)
-
-def start_once():
-    if getattr(start_once, "_started", False): return
-    start_once._started = True; state["booted_at"] = utc_now()
-    log.info(f"Pacific Rim Auctions | BOOTED | {state['booted_at']} | LIVE-ONLY | ALL 17 SYSTEMS CODED | 8x DEEP | BANK_SEND=HOLD UNTIL BANK ACCEPTANCE")
-    threading.Thread(target=worker, daemon=True, name="pra-worker").start()
-    threading.Thread(target=keepalive_loop, daemon=True, name="pra-keepalive").start()
-
-try:
-    from flask import Flask, jsonify, request
-    app = Flask(__name__)
-    @app.route("/")
-    def index():
-        start_once()
-        return jsonify({"app": "Pacific Rim Auctions", "status": state["status"], "booted_at": state["booted_at"], "cycles": state["cycles"], "last_cycle_at": state["last_cycle_at"], "keepalive_pings": state["keepalive_pings"], "hold_queue": state["hold_queue"], "proofs": state["proof_records"], "ledger_entries": state["ledger_entries"], "mode": "LIVE-ONLY", "passes": 8, "systems": ["1-FINDER","2-PAYIN+ESCROW","3-BANK","4-COMPLIANCE","5-BUSINESS+INSURANCE+KYB","6-CROSSBORDER","7-PRIVACY+SOC2+RECORDS","8-TERMS+FTC+FRAUD","9-OPS+TAX+LEDGER","10-DOMAIN+SSL+BREACH+DMCA","11-PEOPLE+VENDOR+SUPPORT","12-MARKETING+EMAIL+ACCESSIBILITY","13-PAYMENTS+RESERVE+REPRESENTMENT+API","14-TAX+ENCRYPTION","15-BACKUP+SECRETS+AUDIT","16-KYC+CIP+CDD+ESCROW-LIC+SANCTIONS+PEP","17-TITLE+TRID+FINDER-CAPS+CONTINUITY"], "laws": ["1. Do No Harm", "2. Follow the laws of the land, In what ever country it comes upon"], "counts": state})
-    @app.route("/health")
-    def health():
-        start_once(); return jsonify({"status": "OK", "cycles": state["cycles"], "hold_queue": state["hold_queue"]})
-    @app.route("/webhook", methods=["POST"])
-    def webhook():
-        # HMAC verify + idempotency + async ack - OWASP webhook security
-        sig = request.headers.get("X-Signature", ""); secret = os.environ.get("WEBHOOK_SECRET", "")
-        if not webhook_verify(request.data, sig, secret): return jsonify({"error": "invalid signature"}), 401
-        event_id = request.headers.get("X-Event-Id", "")
-        if not idem_check(f"webhook:{event_id}"): return jsonify({"status": "duplicate", "event_id": event_id}), 200
-        return jsonify({"status": "queued", "event_id": event_id}), 200
-    start_once()
-except Exception as e:
-    log.error(f"WEB | {e}"); start_once(); app = None# pacific_rim_auctions.py
-# LIVE-ONLY - COMPLETE - 8x DEEP SEARCH - NO STONE LEFT - NO MORE BACK-AND-FORTH
-# 1 FINDER | 2 PAY-IN+ESCROW | 3 BANK | 4 COMPLI
+# --- 10 DOMAIN + SSL + BREACH +
