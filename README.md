@@ -1,4 +1,16 @@
-User-agent: *
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    return PlainTextResponse(
+        "User-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nSitemap: https://pacific-rim-auction.onrender.com/sitemap.xml\n",
+        media_type="text/plain"
+    )
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap_xml():
+    return PlainTextResponse(
+        '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://pacific-rim-auction.onrender.com/</loc></url></urlset>',
+        media_type="application/xml"
+    )User-agent: *
 Allow: /# pacific_rim_auctions.py — live-only, headless, no front end
 # LangChain composition + LangGraph orchestration + LangSmith tracing
 # Pydantic AI + Guardrail AI permanently integrated
@@ -14653,4 +14665,4 @@ def revenue_cycle():
         checks = [check_finder(deal), check_finder_caps(deal)]
         esc = check_payin_escrow(deal)
         if esc == "HOLD": state["hold_queue"] += 1; continue
-        checks += [check_bank(deal, esc), check_compliance(deal), check_business(deal), check_insurance(deal), check_crossbor
+        checks += [check_bank(deal, esc), check_compliance(deal), check_business(deal), check_insurance
