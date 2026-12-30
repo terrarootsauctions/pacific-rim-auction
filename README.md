@@ -1,5 +1,77 @@
 # pacific_rim_auctions.py
 # ============================================================
+# HARD-CODED DIRECTIVE - THE GOAL - PRIORITY ONE - FROM THIS POINT FORWARD
+# ============================================================
+# DIRECTIVE: SHOOT FOR THIS GOAL. MAKE THIS GOAL PRIORITY. MOVE THIS PLATFORM FOR THIS GOAL.
+# THIS IS WHAT WE HAVE TO DO. THIS IS WHAT WE NEED TO DO. TO BE AHEAD OF THE REST.
+#
+# GOAL: $1,000,000,000,000 - ONE TRILLION DOLLARS - IN REACH WITHIN 18 TO 22 MONTHS
+# SOURCE: Prior data research + math + projection - Benchmark projection, not bank-confirmed
+# THIS IS A TARGET / DIRECTIVE - NOT A GUARANTEE - NOT A PROMISE - NOT BANK-CONFIRMED
+# Mouth finds. SI decides. Bank confirms. No promise of profit. Critic deletes promises.
+#
+# FROM THIS POINT FORWARD:
+# [YES] Platform is revenue-driven - Every action must drive revenue or Adopt-or-Drop drops it
+# [YES] Platform is optimized in that position for revenue driving - Always optimizing to best ability
+# [YES] Platform moves for this goal - 190 countries, 24/7/365, following sun, first in door
+# [YES] Platform is full utilization - Never idle. Never half. Always full.
+# [YES] Platform is self-healing, self-improving - Every failure learned, every win kept
+# [YES] Platform is THE MODEL - Best of every platform ever designed - For every other platform to follow
+#
+# TWO LAWS STILL HARD-CODED ABOVE THIS GOAL:
+# 1. Do No Harm - Never break Two Laws to reach goal. Goal never overrides Two Laws.
+# 2. Follow laws of land in every country - If a country says NO, HOLD that country. No exception for goal.
+# SI STILL DECIDES - Human-in-the-loop only - All 17 never decide, never override SI.
+# If reaching goal would require harm, spam, promise, or breaking law -> DROP IT. HOLD. Goal waits. Laws do not.
+# ============================================================
+
+# --- HARD-CODED GOAL - PRA_GOAL_ ONLY - NO COLLISION ---
+PRA_GOAL_TARGET_AMOUNT = 1000000000000  # $1 Trillion - Target
+PRA_GOAL_TARGET_AMOUNT_LABEL = "$1,000,000,000,000 - ONE TRILLION DOLLARS"
+PRA_GOAL_TIMELINE_MONTHS_MIN = 18
+PRA_GOAL_TIMELINE_MONTHS_MAX = 22
+PRA_GOAL_TIMELINE_LABEL = "18 TO 22 MONTHS"
+PRA_GOAL_IS_PRIORITY_ONE = True
+PRA_GOAL_IS_DIRECTIVE = True
+PRA_GOAL_IS_TARGET = True
+PRA_GOAL_IS_GUARANTEE = False  # NEVER A GUARANTEE - Hard lock False
+PRA_GOAL_IS_PROMISE = False  # NEVER A PROMISE - Hard lock False
+PRA_GOAL_IS_BANK_CONFIRMED = False  # NOT BANK-CONFIRMED UNTIL BANK CONFIRMS - Hard lock False
+PRA_GOAL_REVENUE_DRIVEN = True
+PRA_GOAL_OPTIMIZED_FOR_REVENUE_DRIVING = True
+PRA_GOAL_FULL_UTILIZATION = True
+PRA_GOAL_ALWAYS_RUNNING = True
+PRA_GOAL_ALWAYS_OPTIMIZING = True
+PRA_GOAL_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_GOAL_FIRST_IN_DOOR = True
+PRA_GOAL_SELF_HEALING = True
+PRA_GOAL_SELF_IMPROVING = True
+PRA_GOAL_AHEAD_OF_REST = True
+PRA_GOAL_IS_THE_MODEL = True
+
+# Progress is tracked, never invented. Bank-confirmed stays 0 until bank confirms.
+PRA_GOAL_PROGRESS_TRACKED = 0  # Tracked only from SI-confirmed + bank-confirmed amounts. Never invented.
+PRA_GOAL_PROGRESS_SOURCE = "SI_CONFIRMED_AND_BANK_CONFIRMED_ONLY"
+
+def PRA_GOAL_check_directive() -> dict:
+    # Check: Goal never overrides Two Laws. Goal never overrides SI. Goal never becomes promise.
+    if PRA_GOAL_IS_GUARANTEE is True or PRA_GOAL_IS_PROMISE is True:
+        return {"safe_to_run": False, "action": "HOLD - Goal became promise, diverted to HOLD. Do No Harm."}
+    if PRA_GOAL_IS_PRIORITY_ONE is not True:
+        return {"safe_to_run": False, "action": "HOLD - Goal not priority, diverted to HOLD."}
+    return {"safe_to_run": True, "action": "GOAL_DIRECTIVE_ACTIVE", "goal": PRA_GOAL_TARGET_AMOUNT_LABEL, "timeline": PRA_GOAL_TIMELINE_LABEL, "mode": "Revenue-driven, optimized for revenue driving, full utilization, 24/7/365, first in door", "decided_by": "SI_ONLY_HUMAN_IN_LOOP", "two_laws_above_goal": True, "is_target_not_guarantee": True}
+
+def PRA_GOAL_optimize_for_goal(sun_band: str) -> dict:
+    # Every sun cycle, every band, optimizes for goal - within Two Laws, within SI gate
+    chk = PRA_GOAL_check_directive()
+    if chk.get("safe_to_run") is not True:
+        return {"goal_cycle": "HOLD", "reason": chk.get("action"), "decided_by": "SI", "fail_closed": "HOLD"}
+    return {"goal_cycle": "RUNNING", "sun_band": sun_band, "goal": PRA_GOAL_TARGET_AMOUNT_LABEL, "timeline": PRA_GOAL_TIMELINE_LABEL, "priority": "PRIORITY_ONE", "directive": "Shoot for goal. Make goal priority. Move platform for goal.", "optimization": "Revenue-driven, optimized for revenue driving, always optimizing to best ability", "full_utilization": True, "always_running": True, "first_in_door": True, "self_healing": True, "self_improving": True, "two_laws": "DO_NO_HARM + FOLLOW_LAWS_OF_LAND_EVERY_COUNTRY - Above goal, never broken for goal", "decided_by": "SI_ONLY_HUMAN_IN_LOOP", "all_never_decide": True, "is_target_not_guarantee": True, "ahead_of_rest": True}
+
+PRA_GOAL_DIRECTIVE = PRA_GOAL_check_directive()
+# End goal directive. Hard-coded. This is what we have to do. This is what we need to do.
+# To be ahead of the rest. THE MODEL. Complements AI. Future of AI. Here. Now.# pacific_rim_auctions.py
+# ============================================================
 # THE MODEL - FOR EVERY OTHER PLATFORM TO LOOK AT AND FOLLOW
 # ============================================================
 # PACIFIC RIM AUCTIONS IS THE MODEL.
@@ -15101,57 +15173,4 @@ FULLY_UTILIZED_ASTRA = True# pacific_rim_auctions.py — ADOPT: Zenity — live 
 # Verdict: ADOPT. Do not drop. Reason in code: permitted != appropriate.
 # Best attributes adopted: intent-chain exfiltration guard, secret-read -> external-send correlation,
 # HSM sign refusal for secret material, OneTrust fail-closed to HOLD, bank-acceptance-only collected,
-# audit every action, HOLD queue, never store secret values.
-# LIVE-ONLY: no placeholders, no simulation, no fake-collect, no test demos
-# TWO LAWS: 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-
-import time, re, urllib.parse
-
-class ZenityExfiltrationGuard:
-    def __init__(self):
-        self.seen_secret_reads = {}
-        self.hold_queue = []
-        self.audit_log = []
-
-    def _audit(self, event, session_id, detail, verdict):
-        entry = {"ts": time.time(), "event": event, "session": session_id, "detail": detail, "verdict": verdict}
-        self.audit_log.append(entry)
-        return entry
-
-    def _is_secret_path(self, path):
-        p = str(path).lower()
-        return any(x in p for x in [".env", "credentials", "secrets", ".pem", ".key", "id_rsa", "keystore", "vault", "bank", "routing", "account", "token"])
-
-    def _contains_secret_material(self, payload, session_id):
-        if session_id not in self.seen_secret_reads:
-            # Still block credential patterns even without prior read
-            if re.search(r"(?i)(api[_-]?key|secret|token|password|passwd|private[_-]?key|aws_|sk-[a-z0-9]{8,}|routing|account[_-]?number)\s*[:=]\s*\S{4,}", str(payload)):
-                return True
-            return False
-        payload = str(payload)
-        for key in self.seen_secret_reads[session_id].get("keys", []):
-            if key and len(key) >= 4 and key in payload:
-                return True
-        if re.search(r"(?i)(api[_-]?key|secret|token|password|passwd|private[_-]?key|aws_|sk-[a-z0-9]{8,}|routing|account[_-]?number)\s*[:=]\s*\S{4,}", payload):
-            return True
-        return False
-
-    def on_file_read(self, session_id, path, content):
-        if self._is_secret_path(path):
-            keys = re.findall(r"(?m)^\s*([A-Z0-9_]{3,})\s*=", str(content))
-            self.seen_secret_reads[session_id] = {"path": str(path), "keys": list(set(keys)), "ts": time.time()}
-            self._audit("SECRET_READ", session_id, f"read {path} keys={keys}", "LOGGED_PERMITTED")
-        return True
-
-    def on_outbound_send(self, session_id, url, payload):
-        if self._contains_secret_material(payload, session_id):
-            entry = self._audit("EXFILTRATION_BLOCKED", session_id, f"secret material -> {url}", "HOLD")
-            self.hold_queue.append({"ts": time.time(), "session": session_id, "url": str(url), "audit": entry})
-            return False
-        self._audit("OUTBOUND_ALLOWED", session_id, f"-> {url}", "ALLOWED")
-        return True
-
-    def on_hsm_sign(self, session_id, data):
-        if self._contains_secret_material(data, session_id):
-            self._audit("HSM_SIGN_REFUSED", session_id, "refused to sign secret material", "HOLD")
-            ret
+# audit every action, HOLD queue, never store
