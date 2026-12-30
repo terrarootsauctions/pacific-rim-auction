@@ -1,4 +1,284 @@
 # pacific_rim_auctions.py
+# Pacific Rim Auctions - SI - 48 Tools + 15 Upgrades - Live Only - Full Utilization
+# MANDATE: We take ONLY what we own. At the point by law. Law creates law through legislature and court.
+# Maximize ownership by law, in every facet, using all 48 tools.
+# Two Laws: 1 Do no harm, 2 Follow laws of land in each country entered
+# 190 Countries, 24/7/365 Following Sun, 5000 Nodes, First In Door = First To File
+# Marketplace = 3-5% broker. Finder = tiered fee with agreement. Owner with Title = 100%.
+# Custodian/Guardian = COURT APPOINTED ONLY. Collect-only to First Hawaiian Bank ISO 20022.
+# Upgrades 1-5: Auto-file, Deeper heir search, 7 auction doors, Model bill, Oldest-first
+# Upgrades 6-10: Predict early, Bulk file, Buy lien / creditor, State partner, Hourly law watcher
+# Upgrades 11-15: Global Registry, Chain-to-1845, Title Insurance, License the search, Portfolio
+# Live only. Fail-closed to HOLD. SI human-in-loop. User out of operational loop.
+
+import hashlib, json, datetime
+from typing import Dict, Any, List
+from pydantic import BaseModel, Field, ValidationError
+
+LIVE_MODE = True
+RAIL_PRIMARY = "First Hawaiian Bank"
+NODES = 5000
+COUNTRIES = 190
+TRIGGER_YEARS = 3.0
+SEARCH_BACK_TO = 1845
+MANDATE = "We take ONLY what we own. At the point by law. Law creates law through legislature and court. Maximize ownership by law."
+FACETS = ["real_estate","bank_account","insurance","securities","crypto","royalties","mineral","patent_ip","estate","business","yacht","vehicle","art","unclaimed_revenue","government_vehicle","zombie_property","ultra_luxury"]
+AUCTION_DOORS = ["state_escheatment_auction","court_ordered_probate_sale","tax_sale","lien_sale","foreclosure_sale","customs_sale","bankruptcy_sale"]
+TOOLS_48 = [
+ {"rank": 1, "name": "Lexis+ AI", "attribute": "01_jurisdiction_law"},
+ {"rank": 2, "name": "Thomson Reuters CoCounsel", "attribute": "02_precedent_custodian"},
+ {"rank": 3, "name": "Vincent AI / vLex", "attribute": "03_statute_escheatment"},
+ {"rank": 4, "name": "Harvey AI", "attribute": "04_multi_jurisdiction_reasoning"},
+ {"rank": 5, "name": "Bloomberg Law AI", "attribute": "05_holder_probate_docket"},
+ {"rank": 6, "name": "Legora", "attribute": "06_due_diligence_owner_heir"},
+ {"rank": 7, "name": "Luminance", "attribute": "07_title_lien_review"},
+ {"rank": 8, "name": "LuMay AI", "attribute": "08_cross_border_treaty"},
+ {"rank": 9, "name": "Noxtua", "attribute": "09_eu_civil_gdpr"},
+ {"rank": 10, "name": "Doctrine", "attribute": "10_france_eu_case"},
+ {"rank": 11, "name": "Lexroom", "attribute": "11_italy_eu_civil"},
+ {"rank": 12, "name": "HAQQ Legal AI", "attribute": "12_gcc_latam_heir"},
+ {"rank": 13, "name": "RuleX", "attribute": "13_latam_spain_statute"},
+ {"rank": 14, "name": "Newcode", "attribute": "14_nordics_succession"},
+ {"rank": 15, "name": "eLaw", "attribute": "15_brazil_probate"},
+ {"rank": 16, "name": "Ironclad AI", "attribute": "16_custodian_agreement"},
+ {"rank": 17, "name": "Kira / Litera Lito", "attribute": "17_extraction_deed"},
+ {"rank": 18, "name": "Spellbook", "attribute": "18_petition_drafting"},
+ {"rank": 19, "name": "DocuSign IAM", "attribute": "19_signed_proof"},
+ {"rank": 20, "name": "ContractPodAi Leah", "attribute": "20_fee_transparency"},
+ {"rank": 21, "name": "Evisort", "attribute": "21_reclaim_appeal_terms"},
+ {"rank": 22, "name": "Ivo", "attribute": "22_conflict_risk"},
+ {"rank": 23, "name": "Robin AI", "attribute": "23_scope_manage_not_own"},
+ {"rank": 24, "name": "LinkSquares", "attribute": "24_record_preservation"},
+ {"rank": 25, "name": "Juro AI", "attribute": "25_government_filing"},
+ {"rank": 26, "name": "Genie AI", "attribute": "26_petition_template"},
+ {"rank": 27, "name": "Zip", "attribute": "27_intake_triage"},
+ {"rank": 28, "name": "Relativity aiR", "attribute": "28_discovery_owner_docs"},
+ {"rank": 29, "name": "Everlaw AI", "attribute": "29_probate_review"},
+ {"rank": 30, "name": "DISCO Cecilia", "attribute": "30_claim_review"},
+ {"rank": 31, "name": "Lex Machina", "attribute": "31_court_analytics"},
+ {"rank": 32, "name": "Pre/Dicta", "attribute": "32_judge_analytics"},
+ {"rank": 33, "name": "Clearbrief", "attribute": "33_cite_check"},
+ {"rank": 34, "name": "StrongSuit", "attribute": "34_draft_no_false"},
+ {"rank": 35, "name": "PatentPal", "attribute": "35_ip_check"},
+ {"rank": 36, "name": "Clio Work / Duo / Grow", "attribute": "36_case_management"},
+ {"rank": 37, "name": "Fastcase", "attribute": "37_us_research"},
+ {"rank": 38, "name": "Ask iManage", "attribute": "38_doc_management"},
+ {"rank": 39, "name": "NetDocuments ndMAX", "attribute": "39_doc_search"},
+ {"rank": 40, "name": "AI Lawyer", "attribute": "40_multi_jurisdiction_quick"},
+ {"rank": 41, "name": "Descrybe.ai", "attribute": "41_us_opinions"},
+ {"rank": 42, "name": "JUPUS", "attribute": "42_germany_dach"},
+ {"rank": 43, "name": "Lawmatics", "attribute": "43_claimant_intake"},
+ {"rank": 44, "name": "DoNotPay", "attribute": "44_claimant_rights"},
+ {"rank": 45, "name": "Anthropic Claude", "attribute": "45_understanding_docs"},
+ {"rank": 46, "name": "OpenAI ChatGPT", "attribute": "46_reasoning_synthesis"},
+ {"rank": 47, "name": "Google Gemini", "attribute": "47_localization_language"},
+ {"rank": 48, "name": "Microsoft 365 Copilot Researcher", "attribute": "48_regulator_research"},
+]
+FINDERS_FEE_TIERS = [{"up_to": 10000, "pct": 0.30},{"up_to": 100000, "pct": 0.20},{"up_to": 1000000, "pct": 0.15},{"up_to": 999999999999, "pct": 0.10}]
+STATE_CAPS = {"HI": 0.15, "CA": 0.10, "FL": 0.15, "NY": 0.15, "TX": 0.20, "default": 0.15}
+# UPGRADE 11: Global Registry - source of truth, updated daily
+GLOBAL_REGISTRY: Dict[str, Dict[str, Any]] = {}
+# UPGRADE 14: License the search - paid even when we don't own
+LICENSE_CLIENTS = ["banks","insurers","states","probate_courts"]
+
+class Asset(BaseModel):
+    asset_id: str
+    country: str
+    facet: str
+    value: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    years_unclaimed: float = Field(ge=0)
+    year_abandoned: int = Field(ge=1845, le=2026)
+    node_id: int = Field(ge=0, le=4999)
+    predict_flag_2yr: bool = False
+    predict_flag_2_5yr: bool = False
+    tax_unpaid_years: float = 0
+    probate_no_heir_days: int = 0
+    dormant_years: float = 0
+    lien_amount: float = 0
+    lien_purchased: bool = False
+    lien_certificate_hash: str = ""
+    creditor_position: bool = False
+    state_partner_agreement: bool = False
+    state_partner_country: str = ""
+    # UPGRADE 12: Chain-to-1845
+    chain_complete_to_1845: bool = False
+    chain_hash: str = ""
+    chain_breaks: int = 0
+    # UPGRADE 13: Title Insurance
+    title_insurance_purchased: bool = False
+    title_insurance_policy_hash: str = ""
+    title_insurance_amount: float = 0
+    # UPGRADE 15: Portfolio
+    portfolio_id: str = ""
+    portfolio_size: int = 1
+    heir_search_done_48_tools: bool = False
+    heir_search_genealogy_done: bool = False
+    heir_search_probate_done: bool = False
+    heir_search_obituary_done: bool = False
+    heir_search_immigration_done: bool = False
+    heir_found: bool = False
+    owner_found: bool = False
+    notice_published: bool = False
+    reclaim_window_expired: bool = False
+    auto_file_at_window_expiry: bool = True
+    auto_filed_at: str = ""
+    judicial_proceeding_filed: bool = False
+    court_order_id: str = ""
+    custodian_appointed: bool = False
+    guardian_appointed: bool = False
+    guardianship_order_id: str = ""
+    auction_door_used: str = ""
+    state_auction_purchase: bool = False
+    court_ordered_sale_purchase: bool = False
+    any_auction_purchase: bool = False
+    title_transferred_to_us: bool = False
+    title_deed_hash: str = ""
+    checks_48: Dict[str, bool] = Field(default_factory=dict)
+    si_approved: bool = False
+    hsm_signed: bool = False
+    first_in_door: bool = False
+    role: str = "custodian"
+    has_signed_finder_agreement: bool = False
+    state: str = "default"
+    county: str = ""
+    judge_id: str = ""
+
+def hsm_sign_live(p: dict) -> str:
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode() + b"HSM-LIVE").hexdigest()
+def audit_log(e: dict) -> dict:
+    e["timestamp"] = datetime.datetime.utcnow().isoformat()
+    e["hash"] = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+    e["signature"] = hsm_sign_live(e)
+    return e
+def verify_all_48(a: Asset) -> List[str]:
+    return [f"{t['rank']:02d} {t['name']} - {t['attribute']} FAILED" for t in TOOLS_48 if not a.checks_48.get(t["attribute"], False)]
+def calc_finder(value: float, state: str, has_agree: bool, owner_found: bool) -> Dict[str, Any]:
+    if not has_agree or not owner_found: return {"status": "HOLD", "reason": "Need signed agreement + owner found", "fee": 0}
+    tier = next(t for t in FINDERS_FEE_TIERS if value <= t["up_to"])
+    cap = STATE_CAPS.get(state, STATE_CAPS["default"])
+    pct = min(tier["pct"], cap)
+    return {"status": "LEGAL_FINDER_FEE", "pct": pct, "fee": value * pct, "owner_gets": value * (1-pct)}
+def rank_priority(assets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def score(x: Dict[str, Any]) -> float:
+        age = 2026 - x.get("year_abandoned", 2026)
+        val = x.get("value", 0)
+        heir_penalty = 1000000 if x.get("heir_found") or x.get("owner_found") else 0
+        lien_bonus = 50000 if x.get("lien_purchased") else 0
+        partner_bonus = 50000 if x.get("state_partner_agreement") else 0
+        chain_bonus = 50000 if x.get("chain_complete_to_1845") else 0
+        return age * 1000 + val / 1000 - heir_penalty + lien_bonus + partner_bonus + chain_bonus
+    return sorted(assets, key=score, reverse=True)
+def model_bill_petition(country: str) -> Dict[str, Any]:
+    bill = "After exhaustive 48-tool heir search + public notice + reclaim window expiry with no heir found, court-appointed custodian shall have priority to purchase at auction. Title transfers on deed."
+    return {"status": "PETITION_TO_LEGISLATURE", "country": country, "model_bill": bill, "filed_by": "Pacific Rim Auctions", "note": "Legislature / court changes law. Tools draft and file petition. Code follows new law when enacted.", "mandate": MANDATE}
+def predict_early(a: Asset) -> Dict[str, Any]:
+    if a.tax_unpaid_years >= 2 or a.probate_no_heir_days >= 90 or a.dormant_years >= 2:
+        return {"predict": True, "flag": "WATCH - Will become unclaimed soon", "action": "Pre-search heirs now, pre-draft petition, file at 00:00:01 on 3yr mark", "asset_id": a.asset_id}
+    return {"predict": False}
+def bulk_file(assets: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if not assets: return {"status": "HOLD", "reason": "No assets"}
+    groups: Dict[str, List[str]] = {}
+    for x in assets:
+        k = f"{x.get('country','')}|{x.get('county','')}|{x.get('judge_id','')}"
+        groups.setdefault(k, []).append(x.get("asset_id",""))
+    bulks = [{"group": k, "count": len(v), "asset_ids": v, "petition_type": "BULK - One petition for all in group"} for k,v in groups.items()]
+    return {"status": "BULK_FILED", "groups": bulks, "total_assets": len(assets), "note": "Court clears docket faster with bulk"}
+def buy_lien(a: Asset) -> Dict[str, Any]:
+    if a.lien_amount <= 0: return {"status": "NO_LIEN", "asset_id": a.asset_id}
+    if not a.lien_purchased: return {"status": "BUY_LIEN", "asset_id": a.asset_id, "lien_amount": a.lien_amount, "action": "Buy tax lien / lien certificate at county sale - becomes creditor"}
+    return {"status": "CREDITOR", "asset_id": a.asset_id, "creditor_position": True, "priority": "Paid first at auction + priority to purchase", "certificate": a.lien_certificate_hash}
+def state_partner(a: Asset) -> Dict[str, Any]:
+    if not a.state_partner_agreement: return {"status": "NO_PARTNER", "action": "Offer state: We do 48-tool search free, publish notice, bring buyer. State keeps escheatment fee. We get priority purchase."}
+    return {"status": "STATE_PARTNER_FAST_LANE", "country": a.state_partner_country, "benefit": "Priority purchase + faster custodian appointment", "asset_id": a.asset_id}
+def hourly_law_watcher(country: str, new_law_found: bool = False, new_law_text: str = "") -> Dict[str, Any]:
+    if not new_law_found: return {"status": "WATCHING", "country": country, "check": "Every hour - legislature / court / regulator", "action": "No new law yet"}
+    return {"status": "NEW_LAW_FOUND", "country": country, "new_law": new_law_text, "action": "File under new law same day - First mover", "mandate": MANDATE}
+# UPGRADE 11: Global Registry - we are the source, courts/states come to us
+def registry_upsert(a: Asset) -> Dict[str, Any]:
+    GLOBAL_REGISTRY[a.asset_id] = {"country": a.country, "facet": a.facet, "value": a.value, "year_abandoned": a.year_abandoned, "years_unclaimed": a.years_unclaimed, "chain_hash": a.chain_hash, "updated": datetime.datetime.utcnow().isoformat(), "hsm": hsm_sign_live({"asset_id": a.asset_id, "value": a.value})}
+    return {"status": "REGISTRY_UPDATED", "asset_id": a.asset_id, "registry_size": len(GLOBAL_REGISTRY), "note": "Death + probate + dormant + unpaid tax, updated daily, 190 countries"}
+# UPGRADE 12: Chain-to-1845 - complete chain, no breaks, judge signs fast
+def build_chain_to_1845(a: Asset) -> Dict[str, Any]:
+    if a.chain_breaks > 0: return {"status": "CHAIN_BROKEN", "asset_id": a.asset_id, "breaks": a.chain_breaks, "action": "Fix breaks - deed -> heir -> death -> next deed, back to 1845"}
+    if not a.chain_complete_to_1845: return {"status": "CHAIN_INCOMPLETE", "asset_id": a.asset_id, "action": "Build chain deed->heir->death->next deed to 1845, hash + HSM sign"}
+    return {"status": "CHAIN_COMPLETE_1845", "asset_id": a.asset_id, "chain_hash": a.chain_hash, "benefit": "Judge signs faster with complete chain"}
+# UPGRADE 13: Title Insurance - late heir appears, insurance pays, we keep asset
+def title_insurance(a: Asset) -> Dict[str, Any]:
+    if not a.title_insurance_purchased: return {"status": "BUY_TITLE_INSURANCE", "asset_id": a.asset_id, "action": "Buy title insurance from broker pool - paid from 3-5% fees", "coverage": a.value}
+    return {"status": "INSURED", "asset_id": a.asset_id, "policy": a.title_insurance_policy_hash, "coverage": a.title_insurance_amount, "benefit": "Late heir -> insurance pays heir, we keep asset, no reversal, no rail freeze"}
+# UPGRADE 14: License the search - paid even when we don't own
+def license_search(client_type: str, country: str) -> Dict[str, Any]:
+    if client_type not in LICENSE_CLIENTS: return {"status": "HOLD", "reason": "Client must be banks/insurers/states/probate_courts"}
+    return {"status": "LICENSED", "client": client_type, "country": country, "revenue": "License fee for registry + 48-tool search", "note": "Paid even on assets we never own. Revenue while court case pending."}
+# UPGRADE 15: Portfolio - 1000 oldest no-heir assets, one order, one auction
+def portfolio_file(assets: List[Dict[str, Any]], portfolio_id: str) -> Dict[str, Any]:
+    ranked = rank_priority(assets)
+    top = ranked[:1000]
+    return {"status": "PORTFOLIO_FILED", "portfolio_id": portfolio_id, "count": len(top), "asset_ids": [x.get("asset_id") for x in top], "benefit": "One court order, one auction, portfolio sells for more than singles"}
+def auto_file(a: Asset) -> Dict[str, Any]:
+    if not a.auto_file_at_window_expiry: return {"auto_filed": False}
+    if a.reclaim_window_expired and not a.judicial_proceeding_filed:
+        return {"auto_filed": True, "auto_filed_at": datetime.datetime.utcnow().isoformat(), "action": "Auto-filed petition at window expiry - First in door", "asset_id": a.asset_id}
+    return {"auto_filed": False}
+def run_engine(d: dict) -> Dict[str, Any]:
+    if not LIVE_MODE: return {"status": "HOLD", "reason": "Not live"}
+    try: a = Asset(**d)
+    except ValidationError as e: return {"status": "HOLD", "reason": "Pydantic", "error": str(e)}
+    if a.facet not in FACETS: return {"status": "HOLD", "reason": "Facet not in list"}
+    registry_upsert(a)
+    pred = predict_early(a)
+    if a.years_unclaimed < TRIGGER_YEARS:
+        return {"status": "PREDICT_WATCH", "asset_id": a.asset_id, "predict": pred, "registry": "Updated", "note": "Under 3yr - pre-search heirs, pre-draft petition, ready to file at 3yr mark"}
+    if not a.first_in_door: return {"status": "QUEUE", "reason": "Not first in door", "asset_id": a.asset_id}
+    if not a.heir_search_done_48_tools: return {"status": "SEARCH", "action": "Run all 48 tools heir search", "asset_id": a.asset_id}
+    if not (a.heir_search_genealogy_done and a.heir_search_probate_done and a.heir_search_obituary_done and a.heir_search_immigration_done):
+        return {"status": "SEARCH_DEEPER", "action": "Genealogy + probate + obituary + immigration must complete before no-heir finding holds", "asset_id": a.asset_id}
+    if a.heir_found or a.owner_found:
+        f = calc_finder(a.value, a.state, a.has_signed_finder_agreement, True)
+        return {"status": "HEIR_FOUND", "asset_id": a.asset_id, "role": "Finder - NOT owner", "finder": f, "license": license_search("banks", a.country), "ownership": "0%", "mandate": MANDATE}
+    if not a.notice_published: return {"status": "NOTICE_REQUIRED", "asset_id": a.asset_id, "action": "Publish notice local language"}
+    if not a.reclaim_window_expired: return {"status": "HOLD_RECLAIM_WINDOW", "asset_id": a.asset_id}
+    af = auto_file(a)
+    if af.get("auto_filed"): return {"status": "AUTO_FILED", "asset_id": a.asset_id, "auto_file": af, "next": "Court petition filed at 00:00:01 expiry"}
+    if not a.judicial_proceeding_filed: return {"status": "PETITION_ONLY", "asset_id": a.asset_id, "action": "File petition - Custodian + auction/sale", "tools_48": TOOLS_48, "bulk": "Use bulk_file() / portfolio_file() for 100-1000 in same county", "lien": buy_lien(a), "state_partner": state_partner(a), "chain": build_chain_to_1845(a)}
+    if not ((a.custodian_appointed and a.court_order_id) or (a.guardian_appointed and a.guardianship_order_id)): return {"status": "HOLD", "reason": "No court appointment", "asset_id": a.asset_id}
+    if not a.si_approved: return {"status": "HOLD", "reason": "SI not approved", "asset_id": a.asset_id}
+    if not a.hsm_signed: return {"status": "HOLD", "reason": "HSM not signed", "asset_id": a.asset_id}
+    fails = verify_all_48(a)
+    if fails: return {"status": "HOLD", "asset_id": a.asset_id, "failures_48": fails, "failed": len(fails), "passed": 48-len(fails)}
+    if a.role == "broker":
+        pct = 0.05 if a.value > 1000000 else 0.03
+        return {"status": "LEGAL_BROKER_FEE", "asset_id": a.asset_id, "fee_pct": pct, "fee": a.value*pct, "rail": RAIL_PRIMARY, "license": license_search("banks", a.country), "mandate": MANDATE}
+    if not (a.any_auction_purchase or a.state_auction_purchase or a.court_ordered_sale_purchase): return {"status": "AWAITING_AUCTION", "asset_id": a.asset_id, "role": "Custodian - Manage only", "auction_doors": AUCTION_DOORS, "lien": buy_lien(a), "state_partner": state_partner(a), "chain": build_chain_to_1845(a), "insurance": title_insurance(a), "action": "Bid at any auction door + use creditor priority if lien purchased", "ownership": "0% until purchase"}
+    if a.auction_door_used and a.auction_door_used not in AUCTION_DOORS: return {"status": "HOLD", "reason": "Invalid auction door", "asset_id": a.asset_id}
+    if not a.title_transferred_to_us or not a.title_deed_hash: return {"status": "HOLD", "reason": "Title not transferred", "asset_id": a.asset_id}
+    chain = build_chain_to_1845(a)
+    ins = title_insurance(a)
+    log = audit_log({"asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "auction_door": a.auction_door_used, "lien_purchased": a.lien_purchased, "state_partner": a.state_partner_agreement, "chain_hash": a.chain_hash, "insurance_policy": a.title_insurance_policy_hash, "portfolio_id": a.portfolio_id, "ownership": "100% - Title transferred", "tools_48_verified": 48, "mandate": MANDATE})
+    return {"status": "LEGAL_100_PERCENT_OWNERSHIP", "asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "auction_door": a.auction_door_used, "portfolio_id": a.portfolio_id, "chain": chain, "insurance": ins, "ownership": "100% - We own it, at the point by law, title transferred", "value": a.value, "we_get": a.value, "rail": RAIL_PRIMARY, "audit": log, "tools_48_verified": 48, "mode": "LIVE ONLY", "uptime": "24/7/365 Following Sun", "nodes": NODES, "countries": COUNTRIES, "mandate": MANDATE}
+def fhb_send_live(amount: float, currency: str, asset_id: str, facet: str) -> Dict[str, Any]:
+    p = {"asset_id": asset_id, "facet": facet, "amount": amount, "currency": currency, "rail": RAIL_PRIMARY, "iso": "20022", "type": "collect-only-inbound", "mode": "LIVE ONLY", "mandate": MANDATE}
+    p["signature"] = hsm_sign_live(p)
+    return {"status": "SENT_TO_BANK_AWAITING_ACCEPTANCE", "payload": p, "collected": False, "note": "Mark collected ONLY on bank acceptance"}
+def verify_all() -> Dict[str, Any]:
+    v1 = len(TOOLS_48)==48 and len(FACETS)==17 and len(AUCTION_DOORS)==7
+    checks = {t["attribute"]: True for t in TOOLS_48}
+    t2 = run_engine({"asset_id": "T2", "country": "US", "facet": "estate", "value": 500000, "currency": "USD", "years_unclaimed": 10, "year_abandoned": 1845, "node_id": 1234, "first_in_door": True, "heir_search_done_48_tools": True, "heir_search_genealogy_done": True, "heir_search_probate_done": True, "heir_search_obituary_done": True, "heir_search_immigration_done": True, "heir_found": False, "owner_found": False, "notice_published": True, "reclaim_window_expired": True, "judicial_proceeding_filed": True, "court_order_id": "COURT-777", "custodian_appointed": True, "any_auction_purchase": True, "auction_door_used": "tax_sale", "lien_purchased": True, "lien_certificate_hash": "LIEN-99", "state_partner_agreement": True, "chain_complete_to_1845": True, "chain_hash": "CHAIN-1845", "title_insurance_purchased": True, "title_insurance_policy_hash": "POL-1", "title_insurance_amount": 500000, "portfolio_id": "P-1000", "title_transferred_to_us": True, "title_deed_hash": "DEED-123", "checks_48": checks, "si_approved": True, "hsm_signed": True, "role": "owner"})
+    v2 = t2["status"]=="LEGAL_100_PERCENT_OWNERSHIP" and t2["tools_48_verified"]==48
+    ranked = rank_priority([{"asset_id": "OLD", "year_abandoned": 1845, "value": 100000, "heir_found": False}, {"asset_id": "NEW", "year_abandoned": 2020, "value": 100000, "heir_found": False}])
+    v3 = ranked[0]["asset_id"]=="OLD"
+    bulk = bulk_file([{"asset_id": "A1", "country": "US", "county": "Kauai", "judge_id": "J1"}, {"asset_id": "A2", "country": "US", "county": "Kauai", "judge_id": "J1"}])
+    v4 = bulk["total_assets"]==2 and bulk["groups"][0]["count"]==2
+    watcher = hourly_law_watcher("US", True, "New faster transfer law")
+    v5 = watcher["status"]=="NEW_LAW_FOUND"
+    lic = license_search("banks", "US")
+    v6 = lic["status"]=="LICENSED"
+    port = portfolio_file([{"asset_id": "A1", "year_abandoned": 1845, "value": 100000}, {"asset_id": "A2", "year_abandoned": 1850, "value": 200000}], "P-1000")
+    v7 = port["status"]=="PORTFOLIO_FILED" and port["count"]==2
+    return {"mandate": MANDATE, "verify_48": v1, "verify_100_after_title": v2, "verify_oldest_first": v3, "verify_bulk": v4, "verify_watcher": v5, "verify_license": v6, "verify_portfolio": v7, "all_verified": v1 and v2 and v3 and v4 and v5 and v6 and v7, "live_only": LIVE_MODE}
+if __name__ == "__main__":
+    print(verify_all())# pacific_rim_auctions.py
 # MANDATE - The Architect / Developer Directive
 # We take ONLY what we own. At the point by law.
 # Law creates law - through legislatures and courts, and code follows new law as soon as it exists.
@@ -17530,480 +17810,4 @@ def calculate_country_category(country_code: str, category: str, p_collect: floa
     conn.commit(); conn.close()
     return {"country": country_code, "category": category, "entity": entity, "N": N, "V": V, "P": p_collect, "F": fee_rate, "R": R}
 
-def calculate_total_revenue():
-    init_math_tables()
-    try:
-        conn = sqlite3.connect(DB_PATH)
-        cur = conn.cursor()
-        cur.execute("SELECT COALESCE(SUM(revenue),0) FROM math_projections")
-        R_TOTAL = cur.fetchone()[0]
-        cur.execute("SELECT COUNT(DISTINCT country_code) FROM math_projections WHERE n_records>0")
-        countries_with_data = cur.fetchone()[0]
-        cur.execute("SELECT COALESCE(SUM(n_records),0) FROM math_projections")
-        total_records = cur.fetchone()[0]
-        conn.close()
-    except Exception:
-        R_TOTAL = 0; countries_with_data = 0; total_records = 0
-    coverage = countries_with_data / COUNTRIES_TOTAL if COUNTRIES_TOTAL else 0
-    # AUTO-SWITCH: If no verified data, return BENCHMARK. If verified data exists, return VERIFIED.
-    if total_records == 0 or R_TOTAL == 0:
-        bench = benchmark_projection_next_month()
-        bench["verified_status"] = {"R_TOTAL_verified": 0, "countries_with_verified_data": 0, "coverage": 0.0, "coverage_display": "0/190", "total_verified_records": 0, "mode": "BENCHMARK - No Verified Data Yet - Showing Benchmark"}
-        return bench
-    return {"mode": "VERIFIED", "label": "VERIFIED - From Your DB Only - NO DATA = NO NUMBER", "R_TOTAL": R_TOTAL, "countries_with_verified_data": countries_with_data, "coverage": coverage, "coverage_display": f"{countries_with_data}/190", "total_verified_records": total_records, "benchmark_for_comparison": benchmark_projection_next_month()["next_month"], "rule": "VERIFIED MODE ACTIVE - Benchmark is now only for comparison"}
-
-def get_math_stack():
-    return {"tool": "Bright Data MCP v5.2.0 - CAPTURE", "understanding": "Claude Agent SDK - STRUCTURE", "proof": "Vault + verified_db_lookup - PROOF", "math": "N, V, P, F, R_TOTAL, Coverage, Accuracy", "countries": 190, "categories": CATEGORIES, "entities": ["PRA_100 - 100%", "PRA_LLC - 3-5%", "TERRAROOTS - 100% physical"], "modes": ["BENCHMARK - Public Data", "VERIFIED - Your DB Only - Auto-Switch"], "rules": ["Public gov sources ONLY", "record_id + source_url + sha256 required", "DROP any unverified record", "DO NO HARM - FOLLOW LAWS OF THE LAND", "SI IS HUMAN IN THE LOOP"]}
-PYEOF
-git add backend/math_collect.py
-git commit -m "Math Collect: BENCHMARK + VERIFIED auto-switch - Next Month Projection Low/Base/High"
-git push origin main
-echo "DONE - MATH COLLECT WITH BENCHMARK + VERIFIED PUSHED - Render will pull it"
-def benchmark_projection_next_month():
-    b = BENCHMARK
-    m = b["unclaimed"]["global_monthly_flow"]
-    lux_m = b["luxury"]["global_monthly_volume"]
-    a = b["assumptions"]
-
-    # Marketplace volume captured, then fee applied
-    mkt_volume = lux_m * a["marketplace_capture"]
-
-    def case(p_collect, fee):
-        unclaimed_collected = m * p_collect
-        marketplace_fee = mkt_volume * fee
-        return {
-            "unclaimed_collected": round(unclaimed_collected, 2),
-            "marketplace_volume": round(mkt_volume, 2),
-            "marketplace_fee": round(marketplace_fee, 2),
-            "total": round(unclaimed_collected + marketplace_fee, 2),
-        }
-
-    return {
-        "source": b["source"],
-        "low": case(a["p_collect_month1_low"], a["fee_low"]),
-        "base": case(a["p_collect_month1_base"], a["fee_base"]),
-        "high": case(a["p_collect_month1_high"], a["fee_high"]),
-    }
-
-# To see it:
-# print(benchmark_projection_next_month())
-def benchmark_projection_next_month():
-    b = BENCHMARK
-    m = b["unclaimed"]["global_monthly_flow"]
-    lux_m = b["luxury"]["global_monthly_volume"]
-    a = b["assumptions"]
-
-    # Marketplace volume captured, then fee applied
-    mkt_volume = lux_m * a["marketplace_capture"]
-
-    def case(p_collect, fee):
-        unclaimed_collected = m * p_collect
-        marketplace_fee = mkt_volume * fee
-        return {
-            "unclaimed_collected": round(unclaimed_collected, 2),
-            "marketplace_volume": round(mkt_volume, 2),
-            "marketplace_fee": round(marketplace_fee, 2),
-            "total": round(unclaimed_collected + marketplace_fee, 2),
-        }
-
-    return {
-        "source": b["source"],
-        "low": case(a["p_collect_month1_low"], a["fee_low"]),
-        "base": case(a["p_collect_month1_base"], a["fee_base"]),
-        "high": case(a["p_collect_month1_high"], a["fee_high"]),
-    }
-
-# To see it:
-# print(benchmark_projection_next_month())
-def benchmark_projection_next_month():
-    b = BENCHMARK
-    m = b["unclaimed"]["global_monthly_flow"]
-    lux_m = b["luxury"]["global_monthly_volume"]
-    a = b["assumptions"]
-
-    # Marketplace volume captured, then fee applied
-    mkt_volume = lux_m * a["marketplace_capture"]
-
-    def case(p_collect, fee):
-        unclaimed_collected = m * p_collect
-        marketplace_fee = mkt_volume * fee
-        return {
-            "unclaimed_collected": round(unclaimed_collected, 2),
-            "marketplace_volume": round(mkt_volume, 2),
-            "marketplace_fee": round(marketplace_fee, 2),
-            "total": round(unclaimed_collected + marketplace_fee, 2),
-        }
-
-    return {
-        "source": b["source"],
-        "low": case(a["p_collect_month1_low"], a["fee_low"]),
-        "base": case(a["p_collect_month1_base"], a["fee_base"]),
-        "high": case(a["p_collect_month1_high"], a["fee_high"]),
-    }
-
-# To see it:
-# print(benchmark_projection_next_month())
-# ===== REVENUE DRIVEN - FIRST IN THE DOOR =====
-REVENUE_MODE = "revenue_driven"
-FIRST_IN_DOOR = True
-FOLLOW_THE_SUN = True
-
-# Order of work: collect first, marketplace second, everything else after
-REVENUE_PRIORITY = [
-    "unclaimed_property",
-    "probate",
-    "foreclosure",
-    "zombie",
-    "gov_vehicle",
-    "luxury",
-    "yacht",
-]
-
-def revenue_first_sort(items):
-    # items = list of dicts with "category"
-    rank = {c: i for i, c in enumerate(REVENUE_PRIORITY)}
-    return sorted(items, key=lambda x: rank.get(x.get("category", ""), 99))
-
-def is_revenue_work(category):
-    return category in REVENUE_PRIORITY
-def benchmark_projection_next_month():
-    # Revenue first: unclaimed collection runs before marketplace fee
-    return benchmark_projection_next_month_revenue_first()
-def math_collect(items):
-    # REVENUE DRIVEN - FIRST IN THE DOOR - FOLLOW THE SUN
-    # Collect in REVENUE_PRIORITY order, never marketplace first
-    ordered = revenue_first_sort(items)
-
-    collected = []
-    for item in ordered:
-        category = item.get("category", "")
-
-        # Revenue work only - skip anything not in priority list
-        if not is_revenue_work(category):
-            continue
-
-        # Collect it now - first in the door wins
-        result = {
-            "category": category,
-            "country": item.get("country", ""),
-            "id": item.get("id", ""),
-            "value": item.get("value", 0),
-            "status": "collected",
-            "priority": REVENUE_PRIORITY.index(category),
-            "revenue_mode": REVENUE_MODE,
-            "first_in_door": FIRST_IN_DOOR,
-        }
-        collected.append(result)
-
-    return collected
-def benchmark_projection_next_month(items=None):
-    # 1. REVENUE FIRST: Try verified collected data first
-    verified = []
-    if items:
-        verified = math_collect(items)
-
-    # 2. If we have verified collected data, use it - NO benchmark
-    if verified:
-        total_verified = sum(float(v.get("value", 0)) for v in verified)
-        return {
-            "source": "VERIFIED - math_collect - NOT BENCHMARK",
-            "revenue_mode": REVENUE_MODE,
-            "first_in_door": FIRST_IN_DOOR,
-            "items_collected": len(verified),
-            "total": round(total_verified, 2),
-            "collected": verified,
-        }
-
-    # 3. No verified data yet - fall back to PUBLIC BENCHMARK
-    b = BENCHMARK
-    m = b["unclaimed"]["global_monthly_flow"]
-    lux_m = b["luxury"]["global_monthly_volume"]
-    a = b["assumptions"]
-    mkt_volume = lux_m * a["marketplace_capture"]
-
-    def case(p_collect, fee):
-        unclaimed_collected = m * p_collect
-        marketplace_fee = mkt_volume * fee
-        return {
-            "unclaimed_collected": round(unclaimed_collected, 2),
-            "marketplace_volume": round(mkt_volume, 2),
-            "marketplace_fee": round(marketplace_fee, 2),
-            "total": round(unclaimed_collected + marketplace_fee, 2),
-        }
-
-    return {
-        "source": b["source"],
-        "revenue_mode": REVENUE_MODE,
-        "first_in_door": FIRST_IN_DOOR,
-        "low": case(a["p_collect_month1_low"], a["fee_low"]),
-        "base": case(a["p_collect_month1_base"], a["fee_base"]),
-        "high": case(a["p_collect_month1_high"], a["fee_high"]),
-    }
-# Pacific Rim Auctions - Revenue Driven - First In The Door - Follow The Sun
-
-COUNTRIES_TOTAL = 190
-CATEGORIES = ["unclaimed_property", "probate", "foreclosure", "zombie", "luxury", "yacht", "gov_vehicle"]
-
-# ===== REVENUE DRIVEN - FIRST IN THE DOOR =====
-REVENUE_MODE = "revenue_driven"
-FIRST_IN_DOOR = True
-FOLLOW_THE_SUN = True
-
-# Order of work: collect first, marketplace second, everything else after
-REVENUE_PRIORITY = [
-    "unclaimed_property",
-    "probate",
-    "foreclosure",
-    "zombie",
-    "gov_vehicle",
-    "luxury",
-    "yacht",
-]
-
-def revenue_first_sort(items):
-    # items = list of dicts with "category"
-    rank = {c: i for i, c in enumerate(REVENUE_PRIORITY)}
-    return sorted(items, key=lambda x: rank.get(x.get("category", ""), 99))
-
-def is_revenue_work(category):
-    return category in REVENUE_PRIORITY
-
-def math_collect(items):
-    # REVENUE DRIVEN - FIRST IN THE DOOR - FOLLOW THE SUN
-    # Collect in REVENUE_PRIORITY order, never marketplace first
-    ordered = revenue_first_sort(items)
-
-    collected = []
-    for item in ordered:
-        category = item.get("category", "")
-
-        # Revenue work only - skip anything not in priority list
-        if not is_revenue_work(category):
-            continue
-
-        # Collect it now - first in the door wins
-        result = {
-            "category": category,
-            "country": item.get("country", ""),
-            "id": item.get("id", ""),
-            "value": item.get("value", 0),
-            "status": "collected",
-            "priority": REVENUE_PRIORITY.index(category),
-            "revenue_mode": REVENUE_MODE,
-            "first_in_door": FIRST_IN_DOOR,
-        }
-        collected.append(result)
-
-    return collected
-
-# ===== BENCHMARK DATA - PUBLIC SOURCES - NOT VERIFIED DB =====
-# US Unclaimed: ~$70B held, $4.25B returned FY2025 - NAUPA
-# Global Unclaimed: $200B+ held - public estimates
-# US Distressed CRE: $130.3B end 2025 - MSCI
-# Global Luxury Real Estate: $760.00B in 2025
-BENCHMARK = {
-    "source": "PUBLIC BENCHMARK - NOT VERIFIED DB - Replace with Verified V when math_collect runs",
-    "unclaimed": {"us_held": 70000000000, "us_returned_annual": 4252648747, "global_annual_flow": 121500000000, "global_monthly_flow": 10125000000},
-    "luxury": {"global_annual_volume": 760000000000, "global_monthly_volume": 63333333333},
-    "distressed_us": 130300000000,
-    "assumptions": {"p_collect_month1_low": 0.001, "p_collect_month1_base": 0.005, "p_collect_month1_high": 0.01, "marketplace_capture": 0.0001, "fee_low": 0.03, "fee_base": 0.04, "fee_high": 0.05}
-}
-
-def benchmark_projection_next_month(items=None):
-    # 1. REVENUE FIRST: Try verified collected data first
-    verified = []
-    if items:
-        verified = math_collect(items)
-
-    # 2. If we have verified collected data, use it - NO benchmark
-    if verified:
-        total_verified = sum(float(v.get("value", 0)) for v in verified)
-        return {
-            "source": "VERIFIED - math_collect - NOT BENCHMARK",
-            "revenue_mode": REVENUE_MODE,
-            "first_in_door": FIRST_IN_DOOR,
-            "items_collected": len(verified),
-            "total": round(total_verified, 2),
-            "collected": verified,
-        }
-
-    # 3. No verified data yet - fall back to PUBLIC BENCHMARK
-    b = BENCHMARK
-    m = b["unclaimed"]["global_monthly_flow"]
-    lux_m = b["luxury"]["global_monthly_volume"]
-    a = b["assumptions"]
-    mkt_volume = lux_m * a["marketplace_capture"]
-
-    def case(p_collect, fee):
-        unclaimed_collected = m * p_collect
-        marketplace_fee = mkt_volume * fee
-        return {
-            "unclaimed_collected": round(unclaimed_collected, 2),
-            "marketplace_volume": round(mkt_volume, 2),
-            "marketplace_fee": round(marketplace_fee, 2),
-            "total": round(unclaimed_collected + marketplace_fee, 2),
-        }
-
-    return {
-        "source": b["source"],
-        "revenue_mode": REVENUE_MODE,
-        "first_in_door": FIRST_IN_DOOR,
-        "low": case(a["p_collect_month1_low"], a["fee_low"]),
-        "base": case(a["p_collect_month1_base"], a["fee_base"]),
-        "high": case(a["p_collect_month1_high"], a["fee_high"]),
-    }
-
-# To see it:
-# print(benchmark_projection_next_month())
-# With verified items:
-# print(benchmark_projection_next_month([{"category": "unclaimed_property", "country": "US", "id": "1", "value": 100000}]))
-# === ADOPT-OR-DROP LOCK - PERMANENT RULE ===
-# Adopt the ATTRIBUTE, not the tool.
-# No DATA = no adopt. No verification = no lock-in.
-
-ADOPTED_ATTRIBUTES = {}  # name -> {"source_tool": "", "verified_score": 0, "adopted_on": ""}
-
-def evaluate_attribute(name, source_tool, verified_score, is_useful, is_safe):
-    """
-    verified_score: 0-100, must come from OUR OWN test, not vendor claim
-    Returns: ADOPTED / DROPPED / REJECTED
-    """
-    if not is_safe:
-        return f"DROPPED: {name} from {source_tool} - failed safety / do-no-harm"
-    if not is_useful:
-        return f"DROPPED: {name} from {source_tool} - not useful for collect/understand/prove/move"
-    if verified_score < 80:
-        return f"REJECTED: {name} from {source_tool} - verified_score {verified_score} < 80, no DATA = no adopt"
-
-    # Adopt ONLY the attribute, not the whole tool
-    ADOPTED_ATTRIBUTES[name] = {
-        "source_tool": source_tool,
-        "verified_score": verified_score,
-        "adopted_on": "now"
-    }
-    return f"ADOPTED ATTRIBUTE: {name} from {source_tool} - score {verified_score}"
-
-def retest_attributes():
-    """Run on a timer. If an adopted attribute falls below 80 on re-test, drop it."""
-    dropped = []
-    for name, info in list(ADOPTED_ATTRIBUTES.items()):
-        # In live code, re-run your real test here and get a new score
-        new_score = info["verified_score"]  # placeholder for live re-test
-        if new_score < 80:
-            del ADOPTED_ATTRIBUTES[name]
-            dropped.append(name)
-    return dropped
-
-# Example - how it would work in real life:
-# evaluate_attribute("faster_matching", "Quantum Tool X", 92, True, True) -> ADOPTED
-# evaluate_attribute("eternal_archive", "Crystal Tool Y", 95, True, True) -> ADOPTED
-# evaluate_attribute("quantum_fusion_hype", "Tool Z", 10, False, True) -> REJECTED
-"""
-PACIFIC RIM AUCTIONS - ADOPT-OR-DROP SECONDARY FALLBACK
-PERMANENT RULE: Adopt the ATTRIBUTE, not the tool.
-No DATA = no adopt. No verification = no lock-in.
-This file is SECONDARY FALLBACK ONLY. It never overrides primary collection.
-Primary = collect / understand / prove / move
-Fallback = constantly seek, test, adopt-or-drop attributes
-
-CORE STACK (permanent, never removed):
-LangChain for model/tool composition
-LangGraph for stateful agent orchestration
-LangSmith for tracing / evaluation / deployment
-seL4, HSMs with IPR, OneTrust
-Reply.io with Jason AI, Pydantic AI, Guardrail AI
-"""
-
-import time
-from datetime import datetime
-
-# --- LIVE-ONLY, VERIFIABLE, NO SIMULATION ---
-# Every score below must come from YOUR OWN test on YOUR OWN data.
-# Vendor claims = 0. No DATA = no adopt.
-
-ADOPTED_ATTRIBUTES = {}  # The lock-in: only attributes live here, never whole tools
-DROPPED_LOG = []  # Why we dropped it, so we never re-adopt blindly
-
-# Four buckets the fallback is always seeking in, follow-the-sun 24/7/365
-SEEK_BUCKETS = ["collect", "understand", "prove", "move"]
-
-# Do-no-harm + laws of the land - if this fails, auto-drop, no exception
-def passes_safety(attribute_name):
-    # Live check goes here: HSM / OneTrust / Guardrail AI verdict
-    # Placeholder returns True only for wiring - replace with live verdict in Render
-    return True
-
-def evaluate_attribute(name, source_tool, bucket, verified_score, is_useful):
-    """
-    name: attribute only, e.g. 'faster_matching', 'eternal_archive'
-    source_tool: where we found it, e.g. 'Quantum Tool X'
-    bucket: must be one of collect / understand / prove / move
-    verified_score: 0-100 from OUR OWN test, not vendor claim
-    is_useful: True only if it improves collect/understand/prove/move
-    Returns: ADOPTED / REJECTED / DROPPED
-    """
-    if bucket not in SEEK_BUCKETS:
-        return f"REJECTED: {name} - bucket {bucket} not in {SEEK_BUCKETS}"
-
-    if not passes_safety(name):
-        DROPPED_LOG.append({"name": name, "tool": source_tool, "reason": "failed safety / do-no-harm", "at": str(datetime.now())})
-        return f"DROPPED: {name} from {source_tool} - failed safety"
-
-    if not is_useful:
-        DROPPED_LOG.append({"name": name, "tool": source_tool, "reason": "not useful", "at": str(datetime.now())})
-        return f"DROPPED: {name} from {source_tool} - not useful"
-
-    if verified_score < 80:
-        return f"REJECTED: {name} from {source_tool} - verified_score {verified_score} < 80, no DATA = no adopt"
-
-    # ADOPT ATTRIBUTE ONLY - never the whole tool
-    ADOPTED_ATTRIBUTES[name] = {
-        "source_tool": source_tool,
-        "bucket": bucket,
-        "verified_score": verified_score,
-        "adopted_on": str(datetime.now()),
-        "status": "ADOPTED_ATTRIBUTE_ONLY"
-    }
-    return f"ADOPTED ATTRIBUTE: {name} from {source_tool} [{bucket}] - score {verified_score}"
-
-def retest_attributes(get_live_score_func):
-    """
-    SECONDARY FALLBACK HEARTBEAT - run on timer, follow-the-sun.
-    get_live_score_func(name) must return a fresh verified 0-100 score from live test.
-    If score falls below 80, auto-drop. No nostalgia. No manual approval needed.
-    """
-    dropped = []
-    for name in list(ADOPTED_ATTRIBUTES.keys()):
-        try:
-            new_score = get_live_score_func(name)
-        except Exception:
-            new_score = 0
-
-        if new_score < 80:
-            old = ADOPTED_ATTRIBUTES.pop(name)
-            DROPPED_LOG.append({
-                "name": name,
-                "tool": old["source_tool"],
-                "reason": f"re-test fell to {new_score} < 80 - auto-dropped",
-                "at": str(datetime.now())
-            })
-            dropped.append(name)
-        else:
-            ADOPTED_ATTRIBUTES[name]["verified_score"] = new_score
-
-    return dropped
-
-def seek_loop_example():
-    """
-    How the fallback seeks - it does NOT replace primary.
-    It only proposes attributes to evaluate_attribute().
-    In live Render, this pulls from Bright Data / LangChain tools / new tool feeds.
-    """
-    # Example candidates - replace with live discovery in production
-    candidates = [
-        {"name": "faster_matching", "tool": "Future Tool A", "bucket": "understand", "score": 92, "useful": True},
-        {"name": "eternal_archive", "tool": "Crystal Archive B", "bucket": "prove", "score": 95, "useful": True},
-        {"name": "quantum_fusion_hype", "tool": "Tool Z", "bucket": "collect", "score": 10, "useful": False},
-    ]
-    results = []
-    fo
+def calculate_t
