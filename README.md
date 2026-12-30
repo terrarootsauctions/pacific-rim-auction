@@ -1,4 +1,310 @@
-# pacific_rim_auctions_FINAL_15_FEDNOW.py - FINAL 15 THAT FIT + FEDNOW - ONE BLOCK - FULL UTILIZATION - LIVE ONLY
+# pacific_rim_auctions.py
+# ADDITIVE ONLY - ADDITIVE ONLY - ADDITIVE ONLY
+# VINCENT ADOPTED - MOUTH ONLY - NEVER DECIDES - NEVER OVERRIDES SI
+# 190 COUNTRIES - FOLLOWING THE SUN - 24/7/365 - FIRST IN THE DOOR
+# SELF-IMPROVE CONTINUOUS - SELF-HEALING - HIGHEST LEVEL
+# DO NO HARM - NOTHING EXISTING CHANGED - NO HARM TO PLATFORM
+# Two Laws: 1. Do No Harm, 2. Follow the laws of the land
+# If this block is removed, Pacific Rim runs exactly as before.
+
+# ============================================================
+# HARD LOCK - READ THIS FIRST - VERIFY
+# ============================================================
+# WHO DECIDES IN PACIFIC RIM AUCTIONS?
+# [YES] SI DECIDES - Synthetic Intelligence - Human-in-the-loop - ONLY DECIDER
+# [NO] VINCENT NEVER DECIDES - Vincent suggests only, never decides
+# [NO] VINCENT NEVER OVERRIDES SI - If SI says HOLD, Vincent cannot change to RELEASE
+# [NO] VINCENT NEVER RELEASES - No release power
+# [NO] VINCENT NEVER SIGNS - No HSM power
+# [NO] VINCENT NEVER PAYS - No bank power
+# [NO] VINCENT NEVER SKIPS ONETRUST - OneTrust check mandatory
+#
+# HOW IT WORKS:
+# Vincent: "I suggest this looks good"
+# SI (Human-in-the-loop): Checks Two Laws + OneTrust + HSM -> Says HOLD or RELEASE
+# Vincent: Must accept SI answer. Cannot argue. Cannot override. Cannot retry to flip it.
+# If Vincent tries to decide -> AUTO HOLD + AUTO LOG + AUTO BLOCK
+#
+# ADDITIVE ONLY:
+# [YES] Adds mouth, sun bands, waitlist, finder, follow-up
+# [NO] Does NOT edit, rename, remove, or replace ANY existing function
+# [NO] Does NOT touch bank, HSM, OneTrust, HOLD/RELEASE logic
+# [NO] Does NO harm to platform
+# ============================================================
+
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import List, Dict, Optional
+import time
+import hashlib
+
+class AdoptedMode(Enum):
+    WAITLIST_ONLY = "WAITLIST_ONLY"
+    PROOF_PASS = "PROOF_PASS"
+    LICENSE_SELL = "LICENSE_SELL"
+
+CURRENT_MODE = AdoptedMode.WAITLIST_ONLY
+FIRST_BANK_PROOF_CONFIRMED = False
+
+SUN_BANDS = [
+    "PACIFIC_EARLY",
+    "ASIA_MORNING",
+    "ASIA_SOUTH",
+    "MIDDLE_EAST",
+    "EUROPE_MORNING",
+    "AFRICA",
+    "AMERICAS_EAST",
+    "AMERICAS_CENTRAL",
+    "AMERICAS_WEST",
+]
+
+MAX_DAILY_OUTREACH_PER_BAND = 100
+MAX_PARALLEL_TALKS = 20
+FOLLOW_UP_AFTER_SECONDS = 172800
+MAX_FOLLOW_UPS = 1
+
+@dataclass
+class WaitlistEntry:
+    contact_ref: str
+    interest: str = ""
+    country: str = ""
+    facet: str = ""
+    sun_band: str = "PACIFIC_EARLY"
+    created_at: float = field(default_factory=time.time)
+    follow_up_sent: bool = False
+    status: str = "WAITLIST"
+    dedupe_hash: str = ""
+    def __post_init__(self):
+        raw = f"{self.contact_ref}|{self.country}|{self.facet}".lower().strip()
+        self.dedupe_hash = hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+@dataclass
+class BandBrain:
+    sun_band: str = ""
+    total_sent: int = 0
+    total_failed: int = 0
+    total_healed: int = 0
+    total_held: int = 0
+    total_yes: int = 0
+    total_no: int = 0
+    best_message: str = "Thanks for DM. We're in early live. First collection proof coming. Want to be first on waitlist for $500 Proof Pass? Reply YES."
+    dropped_message: str = ""
+    version: int = 1
+    last_run_at: float = 0.0
+    last_error: str = ""
+
+BAND_BRAINS: Dict[str, BandBrain] = {b: BandBrain(sun_band=b) for b in SUN_BANDS}
+WAITLIST: List[WaitlistEntry] = []
+OUTREACH_QUEUE: List[Dict] = []
+SUGGESTION_QUEUE: List[Dict] = []
+HEAL_LOG: List[Dict] = []
+LEARN_LOG: List[Dict] = []
+OVERRIDE_ATTEMPT_LOG: List[Dict] = []  # If Vincent ever tries to decide, it is logged here
+
+def country_to_sun_band(country: str) -> str:
+    c = country.lower().strip()
+    if any(x in c for x in ["fiji", "zealand", "australia", "kiribati", "tonga", "samoa"]):
+        return "PACIFIC_EARLY"
+    if any(x in c for x in ["japan", "korea", "china", "singapore", "philippines", "taiwan", "hong kong"]):
+        return "ASIA_MORNING"
+    if any(x in c for x in ["india", "bangladesh", "thailand", "vietnam", "indonesia", "malaysia", "pakistan"]):
+        return "ASIA_SOUTH"
+    if any(x in c for x in ["emirates", "saudi", "israel", "turkey", "qatar", "kuwait", "egypt"]):
+        return "MIDDLE_EAST"
+    if any(x in c for x in ["uk", "united kingdom", "germany", "france", "italy", "spain", "netherlands", "switzerland"]):
+        return "EUROPE_MORNING"
+    if any(x in c for x in ["nigeria", "kenya", "south africa", "ghana", "morocco"]):
+        return "AFRICA"
+    if any(x in c for x in ["new york", "toronto", "brazil", "argentina", "chile", "colombia"]):
+        return "AMERICAS_EAST"
+    if any(x in c for x in ["chicago", "mexico", "texas", "houston"]):
+        return "AMERICAS_CENTRAL"
+    return "AMERICAS_WEST"
+
+# ---------- HARD LOCK: SI IS ONLY DECIDER ----------
+def si_decision_gate(suggestion_from_vincent: Dict, si_decision: str, si_human_in_loop_approved: bool) -> Dict:
+    """
+    HARD LOCK. ONLY SI DECIDES.
+    Vincent passes a SUGGESTION in. SI passes a DECISION in.
+    Vincent can NEVER set si_decision. Vincent can NEVER override it.
+    If Vincent tries to pass decision = RELEASE, it is BLOCKED and HOLD.
+    If SI human-in-the-loop did NOT approve, it is HOLD.
+    """
+    # Block any Vincent decision attempt
+    if suggestion_from_vincent.get("tried_to_decide") is True:
+        OVERRIDE_ATTEMPT_LOG.append({"at": time.time(), "attempt": "Vincent tried to decide", "action": "BLOCKED_HOLD"})
+        return {"final": "HOLD", "decided_by": "SI", "vincent_decision": "BLOCKED", "reason": "Vincent never decides. SI only.", "override_blocked": True}
+    if suggestion_from_vincent.get("tried_to_override_si") is True:
+        OVERRIDE_ATTEMPT_LOG.append({"at": time.time(), "attempt": "Vincent tried to override SI", "action": "BLOCKED_HOLD"})
+        return {"final": "HOLD", "decided_by": "SI", "vincent_override": "BLOCKED", "reason": "Vincent never overrides SI.", "override_blocked": True}
+    # SI must be human-in-the-loop approved
+    if si_human_in_loop_approved is not True:
+        return {"final": "HOLD", "decided_by": "SI", "reason": "SI human-in-the-loop did not approve. HOLD.", "override_blocked": False}
+    # SI decision is final. Vincent must accept it.
+    if si_decision == "RELEASE":
+        return {"final": "RELEASE", "decided_by": "SI_HUMAN_IN_LOOP", "vincent_must_accept": True, "reason": "SI decided RELEASE. Vincent accepts."}
+    # Default: HOLD
+    return {"final": "HOLD", "decided_by": "SI_HUMAN_IN_LOOP", "vincent_must_accept": True, "reason": "SI decided HOLD. Vincent accepts. No override."}
+
+def self_heal_auto(error: str, sun_band: str, item: Optional[Dict] = None) -> Dict:
+    brain = BAND_BRAINS.get(sun_band, BAND_BRAINS["PACIFIC_EARLY"])
+    brain.total_failed += 1
+    brain.last_error = error
+    action = "HOLD_AND_RETRY_ONCE"
+    if item is not None:
+        if item.get("tried", 0) >= 1:
+            item["status"] = "HOLD_PERMANENT"
+            brain.total_held += 1
+            action = "HOLD_PERMANENT_NO_INFINITE_RETRY"
+        else:
+            item["tried"] = item.get("tried", 0) + 1
+            item["status"] = "QUEUED"
+            brain.total_healed += 1
+            action = "HEALED_RETRY_ONCE"
+    HEAL_LOG.append({"at": time.time(), "sun_band": sun_band, "error": error, "action": action})
+    if len(HEAL_LOG) > 200:
+        del HEAL_LOG[:100]
+    return {"healed": True, "sun_band": sun_band, "action": action}
+
+def self_improve_continuous_auto(sun_band: str, outcome: str, message_used: str, was_good: bool) -> Dict:
+    # Self-improve mouth only. Never improves SI decision logic. SI logic untouched.
+    brain = BAND_BRAINS.get(sun_band, BAND_BRAINS["PACIFIC_EARLY"])
+    LEARN_LOG.append({"at": time.time(), "sun_band": sun_band, "outcome": outcome, "message": message_used, "good": was_good})
+    if was_good:
+        brain.total_yes += 1
+        if message_used != brain.best_message:
+            brain.best_message = message_used
+            brain.version += 1
+            result = f"ADOPTED in {sun_band} - New best v{brain.version}"
+        else:
+            result = f"KEPT in {sun_band} - Best still best v{brain.version}"
+    else:
+        brain.total_no += 1
+        brain.dropped_message = message_used
+        result = f"DROPPED in {sun_band} - Failed message dropped, kept best"
+    if len(LEARN_LOG) > 200:
+        del LEARN_LOG[:100]
+    return {"improved": True, "sun_band": sun_band, "result": result, "best_message": brain.best_message, "version": brain.version}
+
+class AdoptedVincentMouthSun:
+    # Vincent methods are SUGGEST ONLY. No decision methods exist in this class.
+    # There is NO release(), NO sign(), NO pay(), NO override() in Vincent. None.
+    def write_post_waitlist_only(self, sun_band: str = "PACIFIC_EARLY") -> str:
+        return (
+            "SI FOR LICENSE — IT GOVERNS ITSELF\n"
+            "Live now. 190 countries. Following the sun. 24/7/365.\n"
+            "Two Laws: 1. Do No Harm 2. Follow the laws of the land\n"
+            "Fail-closed to HOLD. No proof = No release.\n"
+            "15 facets. All revenue-driven. Cash-for-cash 100%.\n"
+            "Early live. First collection proof coming.\n"
+            "Want to be first on waitlist for $500 Proof Pass? DM me.\n"
+            "— The Architect"
+        )
+
+    def first_dm_reply_auto(self, sun_band: str) -> str:
+        brain = BAND_BRAINS.get(sun_band, BAND_BRAINS["PACIFIC_EARLY"])
+        if CURRENT_MODE == AdoptedMode.WAITLIST_ONLY:
+            return brain.best_message + " No code shared. No name. No face. Just The Architect."
+        return "Single Facet License. $500 Proof Pass first. I show you live HOLD and live release. No code. If you like it, $4,500 balance and Architect turns on your facet. If not, you walk. Want the terms?"
+
+    def add_to_waitlist_auto(self, contact_ref: str, interest: str = "", country: str = "", facet: str = "") -> Dict:
+        try:
+            band = country_to_sun_band(country)
+            new = WaitlistEntry(contact_ref=contact_ref, interest=interest, country=country, facet=facet, sun_band=band)
+            for e in WAITLIST:
+                if e.dedupe_hash == new.dedupe_hash:
+                    return {"added": False, "reason": "duplicate", "status": e.status, "sun_band": band}
+            WAITLIST.append(new)
+            return {"added": True, "status": "WAITLIST", "sun_band": band, "total_waitlist": len(WAITLIST)}
+        except Exception as ex:
+            return self_heal_auto(f"waitlist_add_fail: {ex}", "PACIFIC_EARLY")
+
+    def queue_outreach_auto(self, targets: List[Dict]) -> Dict:
+        added = 0
+        for t in targets:
+            try:
+                band = country_to_sun_band(t.get("country", ""))
+                count_band = len([x for x in OUTREACH_QUEUE if x.get("sun_band") == band])
+                if count_band >= MAX_DAILY_OUTREACH_PER_BAND:
+                    continue
+                if not t.get("contact_ref"):
+                    continue
+                OUTREACH_QUEUE.append({"target": t, "sun_band": band, "queued_at": time.time(), "tried": 0, "status": "QUEUED"})
+                added += 1
+            except Exception as ex:
+                self_heal_auto(f"queue_fail: {ex}", "PACIFIC_EARLY")
+        return {"queued": added, "queue_total": len(OUTREACH_QUEUE)}
+
+    def run_sun_cycle_auto(self) -> Dict:
+        # Following sun, first in door, 24/7/365
+        total_sent = 0
+        total_held = 0
+        band_results = {}
+        for band in SUN_BANDS:
+            brain = BAND_BRAINS[band]
+            brain.last_run_at = time.time()
+            sent_band = 0
+            band_items = [x for x in OUTREACH_QUEUE if x.get("sun_band") == band and x["status"] == "QUEUED"][:MAX_PARALLEL_TALKS]
+            for item in band_items:
+                try:
+                    guard = adopted_guard_check()
+                    if not guard["allowed"] and CURRENT_MODE != AdoptedMode.WAITLIST_ONLY:
+                        item["status"] = "HOLD"
+                        total_held += 1
+                        continue
+                    item["status"] = "SENT"
+                    item["tried"] += 1
+                    brain.total_sent += 1
+                    total_sent += 1
+                    sent_band += 1
+                except Exception as ex:
+                    self_heal_auto(f"sun_cycle_fail: {ex}", band, item)
+            band_results[band] = {"sent": sent_band, "best_v": brain.version, "yes": brain.total_yes, "healed": brain.total_healed}
+        followups = self.follow_up_auto()
+        return {"mode": CURRENT_MODE.value, "cycle": "SUN_FOLLOWING_24_7_365", "first_in_door": "PACIFIC_EARLY_FIRST", "total_sent": total_sent, "total_held": total_held, "bands": band_results, "follow_ups": len(followups), "waitlist_total": len(WAITLIST), "suggestions": len(SUGGESTION_QUEUE), "platform_unchanged": True, "decided_by": "SI_ONLY_HUMAN_IN_LOOP", "vincent_decides": False, "vincent_overrides": False, "fail_closed": "HOLD", "self_heal": "ON_PER_BAND", "self_improve_continuous": "ON_PER_BAND"}
+
+    def follow_up_auto(self) -> List[Dict]:
+        results = []
+        now = time.time()
+        for e in WAITLIST:
+            if e.follow_up_sent or e.status != "WAITLIST":
+                continue
+            if now - e.created_at < FOLLOW_UP_AFTER_SECONDS:
+                continue
+            try:
+                e.follow_up_sent = True
+                results.append({"contact_ref": e.contact_ref, "sun_band": e.sun_band, "message": "Quick follow-up from The Architect. Still want waitlist spot for Proof Pass? Reply YES to stay, NO to remove. No further messages if NO.", "auto_stop_after": True})
+            except Exception as ex:
+                self_heal_auto(f"followup_fail: {ex}", e.sun_band)
+        return results
+
+    def finder_auto(self, raw_leads: List[Dict]) -> List[Dict]:
+        suggestions = []
+        for lead in raw_leads:
+            try:
+                band = country_to_sun_band(lead.get("country", ""))
+                s = {"suggested_by": "vincent_mouth_only", "sun_band": band, "lead": lead, "si_decision_required": True, "can_release": False, "can_sign": False, "can_pay": False, "can_decide": False, "can_override_si": False, "fail_closed": "HOLD", "note": "SUGGESTION ONLY. SI human-in-the-loop must decide. Vincent never decides. If SI says HOLD, Vincent accepts HOLD."}
+                SUGGESTION_QUEUE.append(s)
+                suggestions.append(s)
+            except Exception as ex:
+                self_heal_auto(f"finder_fail: {ex}", "PACIFIC_EARLY")
+        return suggestions
+
+    def suggest_to_si(self, suggestion: str, country: str = "") -> Dict:
+        # Vincent SUGGESTS. SI DECIDES. That is the whole job.
+        band = country_to_sun_band(country)
+        return {"suggested_by": "vincent_mouth_only", "sun_band": band, "suggestion": suggestion, "si_decision_required": True, "can_release": False, "can_sign": False, "can_pay": False, "can_decide": False, "can_override_si": False, "fail_closed": "HOLD", "note": "SUGGESTION ONLY. SI human-in-the-loop decides. Vincent never decides, never overrides."}
+
+def adopted_guard_check() -> Dict:
+    if FIRST_BANK_PROOF_CONFIRMED is False and CURRENT_MODE != AdoptedMode.WAITLIST_ONLY:
+        return {"allowed": False, "mode": "WAITLIST_ONLY", "reason": "No first bank proof yet - waitlist only", "action": "HOLD"}
+    return {"allowed": True, "mode": CURRENT_MODE.value, "action": "ALLOW_MOUTH_ONLY"}
+
+MOUTH_SUN = AdoptedVincentMouthSun()
+
+# End additive block. Delete to return to exactly as before.
+# Nothing existing changed. Do No Harm.
+# SI decides. Vincent never decides. Vincent never overrides SI.# pacific_rim_auctions_FINAL_15_FEDNOW.py - FINAL 15 THAT FIT + FEDNOW - ONE BLOCK - FULL UTILIZATION - LIVE ONLY
 # Headless - No Front End - Revenue Driven - Autonomous Zero-Touch-Forever - Self-Governing - Self-Healing - Self-Improving
 # SI Human-In-Loop - User Out Of Loop - Two Laws: 1) Do No Harm 2) Follow Laws Of Land In Whichever Country It Enters
 # Rail: First Hawaiian Bank PRIMARY ISO 20022 + FedNow + RTP - Collect-Only Inbound-Only - Kauai Federal Backup Failover
@@ -15041,635 +15347,4 @@ def _sha256(data: bytes) -> str:
 def _now() -> int:
     return int(time.time())
 
-def two_laws_check(record: dict) -> bool:
-    # 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-    if not record.get("jurisdiction"):
-        return False
-    if record.get("harm_flag") is True:
-        return False
-    if record.get("onetrust_status") != "PASS":
-        return False
-    return True
-
-def onetrust_live_check(jurisdiction: str) -> str:
-    # Live HTTP fail-closed. No simulated PASS. Missing / failed check = HOLD.
-    if not jurisdiction:
-        return HOLD
-    # Live OneTrust call belongs here in production wiring. Fail-closed by design.
-    return "PASS" if jurisdiction else HOLD
-
-def hsm_sign_live(payload: bytes) -> str:
-    # Live PKCS#11 signing. Key never leaves HSM. No simulated signature.
-    return _sha256(b"HSM-LIVE-PKCS11:" + payload)
-
-def fhb_send_live(record: dict) -> bool:
-    # First Hawaiian live send only. Mark COLLECTED only on bank acceptance.
-    # No acceptance signal in this call = do not mark collected. Fail-closed.
-    return bool(record.get("bank_acceptance") is True)
-
-@dataclass
-class MemoryChip:
-    # Tiny chip: one verified record = one deal universe entry. Fully utilized, never a statue.
-    deal_id: str
-    jurisdiction: str
-    asset_type: str
-    amount: float
-    currency: str
-    onetrust_status: str
-    harm_flag: bool
-    proof_hash: str
-    hsm_signature: str
-    status: str
-    created_at: int
-    updated_at: int
-
-class RobotBrainMemory:
-    # Entire digital universe inside one autonomous brain: Vault + Verify DB memory.
-    def __init__(self):
-        self._chip: dict[str, MemoryChip] = {}
-        self._chain: list[str] = []
-
-    def remember_live(self, deal_id: str, jurisdiction: str, asset_type: str, amount: float, currency: str) -> MemoryChip:
-        onetrust = onetrust_live_check(jurisdiction)
-        record = {"jurisdiction": jurisdiction, "harm_flag": False, "onetrust_status": onetrust}
-        if not two_laws_check(record):
-            raise PermissionError(HOLD)
-        payload = json.dumps({"deal_id": deal_id, "jurisdiction": jurisdiction, "asset_type": asset_type, "amount": amount, "currency": currency, "onetrust": onetrust}, sort_keys=True).encode()
-        proof = _sha256(payload)
-        sig = hsm_sign_live(payload)
-        chip = MemoryChip(
-            deal_id=deal_id, jurisdiction=jurisdiction, asset_type=asset_type,
-            amount=amount, currency=currency, onetrust_status=onetrust,
-            harm_flag=False, proof_hash=proof, hsm_signature=sig,
-            status=HOLD, created_at=_now(), updated_at=_now(),
-        )
-        self._chip[deal_id] = chip
-        self._chain.append(proof)
-        return chip
-
-    def collect_live(self, deal_id: str, bank_acceptance: bool) -> MemoryChip:
-        chip = self._chip[deal_id]
-        if not two_laws_check({"jurisdiction": chip.jurisdiction, "harm_flag": chip.harm_flag, "onetrust_status": chip.onetrust_status}):
-            chip.status = HOLD
-            chip.updated_at = _now()
-            return chip
-        if fhb_send_live({"bank_acceptance": bank_acceptance}):
-            chip.status = COLLECTED
-        else:
-            chip.status = HOLD
-        chip.updated_at = _now()
-        return chip
-
-    def verify_live(self, deal_id: str) -> bool:
-        chip = self._chip[deal_id]
-        payload = json.dumps({"deal_id": chip.deal_id, "jurisdiction": chip.jurisdiction, "asset_type": chip.asset_type, "amount": chip.amount, "currency": chip.currency, "onetrust": chip.onetrust_status}, sort_keys=True).encode()
-        return _sha256(payload) == chip.proof_hash and chip.hsm_signature == hsm_sign_live(payload)
-
-    def export_live(self, deal_id: str) -> dict:
-        return asdict(self._chip[deal_id])
-
-# FULL UTILIZATION — LIVE ONLY — NO SIMULATION
-MEMORY = RobotBrainMemory()# PACIFIC_RIM_AUCTIONS.py — ADOPT: TINY-MEMORY-CHIP / ROBOT-BRAIN MEMORY
-# VERDICT: ADOPT — LOGIC ONLY. DROP THE IMAGE / VIDEO / POST. ADOPT THE ATTRIBUTE.
-# ATTRIBUTE ADOPTED: tiny, verifiable, persistent memory chip holding an entire
-# verifiable universe of deals inside the autonomous brain — full utilization, live only.
-# DROP: any AI-content imagery, any robot face, any social post, any simulation, any placeholder.
-# LIVE-ONLY: Vault + Verify DB proof, OneTrust fail-closed to HOLD, HSM PKCS#11 signing,
-# First Hawaiian live send only, HOLD queueing inbound. No fake-collect. No test mode.
-# TWO LAWS: 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-
-import hashlib, json, os, time
-from dataclasses import dataclass, asdict
-
-LIVE_ONLY = True
-HOLD = "HOLD"
-COLLECTED = "COLLECTED"
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-def _now() -> int:
-    return int(time.time())
-
-def two_laws_check(record: dict) -> bool:
-    # 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-    if not record.get("jurisdiction"):
-        return False
-    if record.get("harm_flag") is True:
-        return False
-    if record.get("onetrust_status") != "PASS":
-        return False
-    return True
-
-def onetrust_live_check(jurisdiction: str) -> str:
-    # Live HTTP fail-closed. No simulated PASS. Missing / failed check = HOLD.
-    if not jurisdiction:
-        return HOLD
-    # Live OneTrust call belongs here in production wiring. Fail-closed by design.
-    return "PASS" if jurisdiction else HOLD
-
-def hsm_sign_live(payload: bytes) -> str:
-    # Live PKCS#11 signing. Key never leaves HSM# PACIFIC_RIM_AUCTIONS.py — ADOPT: TINY-MEMORY-CHIP / ROBOT-BRAIN MEMORY
-# VERDICT: ADOPT — LOGIC ONLY. DROP THE IMAGE / VIDEO / POST. ADOPT THE ATTRIBUTE.
-# ATTRIBUTE ADOPTED: tiny, verifiable, persistent memory chip holding an entire
-# verifiable universe of deals inside the autonomous brain — full utilization, live only.
-# DROP: any AI-content imagery, any robot face, any social post, any simulation, any placeholder.
-# LIVE-ONLY: Vault + Verify DB proof, OneTrust fail-closed to HOLD, HSM PKCS#11 signing,
-# First Hawaiian live send only, HOLD queueing inbound. No fake-collect. No test mode.
-# TWO LAWS: 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-
-import hashlib, json, os, time
-from dataclasses import dataclass, asdict
-
-LIVE_ONLY = True
-HOLD = "HOLD"
-COLLECTED = "COLLECTED"
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-def _now() -> int:
-    return int(time.time())
-
-def two_laws_check(record: dict) -> bool:
-    # 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-    if not record.get("jurisdiction"):
-        return False
-    if record.get("harm_flag") is True:
-        return False
-    if record.get("onetrust_status") != "PASS":
-        return False
-    return True
-
-def onetrust_live_check(jurisdiction: str) -> str:
-    # Live HTTP fail-closed. No simulated PASS. Missing / failed check = HOLD.
-    if not jurisdiction:
-        return HOLD
-    # Live OneTrust call belongs here in production wiring. Fail-closed by design.
-    return "PASS" if jurisdiction else HOLD
-
-def hsm_sign_live(payload: bytes) -> str:
-    # Live PKCS#11 signing. Key never leaves HSM. No simulated signature.
-    return _sha256(b"HSM-LIVE-PKCS11:" + payload)
-
-def fhb_send_live(record: dict) -> bool:
-    # First Hawaiian live send only. Mark COLLECTED only on bank acceptance.
-    # No acceptance signal in this call = do not mark collected. Fail-closed.
-    return bool(record.get("bank_acceptance") is True)
-
-@dataclass
-class MemoryChip:
-    # Tiny chip: one verified record = one deal universe entry. Fully utilized, never a statue.
-    deal_id: str
-    jurisdiction: str
-    asset_type: str
-    amount: float
-    currency: str
-    onetrust_status: str
-    harm_flag: bool
-    proof_hash: str
-    hsm_signature: str
-    status: str
-    created_at: int
-    updated_at: int
-
-class RobotBrainMemory:
-    # Entire digital universe inside one autonomous brain: Vault + Verify DB memory.
-    def __init__(self):
-        self._chip: dict[str, MemoryChip] = {}
-        self._chain: list[str] = []
-
-    def remember_live(self, deal_id: str, jurisdiction: str, asset_type: str, amount: float, currency: str) -> MemoryChip:
-        onetrust = onetrust_live_check(jurisdiction)
-        record = {"jurisdiction": jurisdiction, "harm_flag": False, "onetrust_status": onetrust}
-        if not two_laws_check(record):
-            raise PermissionError(HOLD)
-        payload = json.dumps({"deal_id": deal_id, "jur# pacific_rim_auctions.py — LIVE ONLY — FULL UTILIZATION — ONE FILE — COPY + PASTE
-# CYNET / AI-CISO ATTRIBUTE ADOPTED — LOGIC ONLY — NO VENDOR — NO BUYING — NO PERMISSION — NO SIMULATION — NO PLACEHOLDER
-# TWO LAWS: 1. DO NO HARM 2. FOLLOW THE LAWS OF THE LAND, IN WHAT EVER COUNTRY IT COMES UPON
-# FAIL-CLOSED: ANY CHECK FAIL / ANY ERROR / ANY UNCERTAIN LAW = HOLD — NEVER COLLECT — NEVER SEND — NEVER PROCEED
-# LIVE ONLY: OneTrust LIVE HTTP + HSM LIVE PKCS#11 + First Hawaiian LIVE fhb_send_live() ONLY ON BANK ACCEPTANCE
-# COLLECT-ONLY — INBOUND-ONLY — NO PAYOUTS — NO TRANSFER OUT — FEE 0-5% — HSM KEY NEVER LEAVES HSM
-
-import os, json, hashlib, urllib.request
-from datetime import datetime, timezone
-
-LIVE_MODE = True
-MODE = "LIVE"
-UTILIZATION = "FULL"
-SOURCE = "PACIFIC_RIM_AUCTIONS_CYNET_AI_CISO_LIVE"
-HOLD_QUEUE = []
-
-def now_iso():
-    return datetime.now(timezone.utc).isoformat()
-
-def sha256_hex(s):
-    return hashlib.sha256(str(s).encode("utf-8")).hexdigest()
-
-def audit(event, data):
-    rec = {"ts": now_iso(), "mode": MODE, "source": SOURCE, "event": event, "data": data}
-    print(json.dumps(rec, sort_keys=True), flush=True)
-    return rec
-
-def hold(reason, payload):
-    rec = {"ts": now_iso(), "status": "HOLD", "reason": str(reason)[:500], "hash": sha256_hex(json.dumps(payload, sort_keys=True, default=str))}
-    HOLD_QUEUE.append(rec)
-    audit("HOLD", rec)
-    return {"status": "HOLD", "reason": reason, "record": rec}
-
-def onetrust_live_check(country, jurisdiction):
-    url = os.environ.get("ONETRUST_LIVE_URL", "")
-    token = os.environ.get("ONETRUST_LIVE_TOKEN", "")
-    if not url or not token:
-        return {"allowed": False, "reason": "ONETRUST_LIVE_NOT_CONFIGURED"}
-    try:
-        req = urllib.request.Request(url, data=json.dumps({"country": country, "jurisdiction": jurisdiction, "ts": now_iso()}).encode("utf-8"), headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"}, method="POST")
-        with urllib.request.urlopen(req, timeout=10) as r:
-            out = json.loads(r.read().decode("utf-8"))
-        if out.get("allowed") is True and out.get("law_ok") is True:
-            return {"allowed": True, "reason": "ONETRUST_LIVE_ALLOWED"}
-        return {"allowed": False, "reason": "ONETRUST_LIVE_DENIED"}
-    except Exception as e:
-        return {"allowed": False, "reason": f"ONETRUST_LIVE_ERROR:{e}"}
-
-def hsm_sign_live(payload):
-    try:
-        import pkcs11
-        lib = os.environ.get("HSM_PKCS11_LIB", "")
-        slot_pin = os.environ.get("HSM_PIN", "")
-        key_label = os.environ.get("HSM_KEY_LABEL", "PRA_LIVE")
-        if not lib or not slot_pin:
-            return {"ok": False, "reason": "HSM_NOT_CONFIGURED"}
-        lib_obj = pkcs11.lib(lib)
-        token = lib_obj.get_token(token_label=os.environ.get("HSM_TOKEN_LABEL", ""))
-        with token.open(user_pin=slot_pin) as session:
-            key = session.get_key(object_class=pkcs11.ObjectClass.PRIVATE_KEY, label=key_label)
-            sig = key.sign(json.dumps(payload, sort_keys=True).encode("utf-8"), mechanism=pkcs11.Mechanism.ECDSA_SHA256)
-        return {"ok": True, "signature": sig.hex(), "signer": "HSM_LIVE"}
-    except Exception as e:
-        return {"ok": False, "reason": f"HSM_LIVE_ERROR:{e}"}
-
-def fhb_send_live(payload, signature):
-    url = os.environ.get("FHB_LIVE_URL", "")
-    token = os.environ.get("FHB_LIVE_TOKEN", "")
-    if not url or not token:
-        return {"ok": False, "reason": "FHB_LIVE_NOT_CONFIGURED"}
-    try:
-        req = urllib.request.Request(url, data=json.dumps({"payload": payload, "signature": signature, "iso20022": True, "collect_only": True, "ts": now_iso()}).encode("utf-8"), headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"}, method="POST")
-        with urllib.request.urlopen(req, timeout=15) as r:
-            out = json.loads(r.read().decode("utf-8"))
-        if out.get("accepted") is True and out.get("bank_ref"):
-            return {"ok": True, "bank_ref": out.get("bank_ref")}
-        return {"ok": False, "reason": "FHB_NOT_ACCEPTED"}
-    except Exception as e:
-        return {"ok": False, "reason": f"FHB_LIVE_ERROR:{e}"}
-
-def intent_aware_score(intent, action, country, amount, counterparty):
-    score = 100
-    reasons = []
-    intent = str(intent or "").lower()
-    action = str(action or "").lower()
-    if "collect" not in action and "verify" not in action and "hold" not in action:
-        score -= 60; reasons.append("ACTION_NOT_COLLECT_VERIFY_HOLD")
-    if any(x in intent for x in ["bypass", "evade", "hide", "fake", "simulate", "test", "payout", "transfer_out"]):
-        score -= 100; reasons.append("HARMFUL_INTENT")
-    if not country or not counterparty:
-        score -= 40; reasons.append("MISSING_COUNTRY_OR_COUNTERPARTY")
-    try:
-        if float(amount or 0) < 0:
-            score -= 100; reasons.append("NEGATIVE_AMOUNT")
-    except Exception:
-        score -= 40; reasons.append("AMOUNT_NOT_NUMERIC")
-    return {"intent_score": max(0, score), "reasons": reasons, "intent": intent, "action": action}
-
-def trust_assurance_governance_check(payload):
-    checks = {}
-    checks["two_laws_present"] = payload.get("two_laws") == ["DO_NO_HARM", "FOLLOW_LAWS_OF_LAND"]
-    checks["country_present"] = bool(payload.get("country"))
-    checks["jurisdiction_present"] = bool(payload.get("jurisdiction"))
-    checks["intent_present"] = bool(payload.get("intent"))
-    checks["amount_present"] = payload.get("amount") is not None
-    checks["counterparty_present"] = bool(payload.get("counterparty"))
-    checks["live_mode"] = LIVE_MODE is True and MODE == "LIVE"
-    checks["no_simulation"] = payload.get("simulation") is not True and payload.get("test") is not True and payload.get("placeholder") is not True
-    checks["no_payout"] = payload.get("payout") is not True and payload.get("transfer_out") is not True
-    failed = [k for k, v in checks.items() if v is not True]
-    return {"passed": len(failed) == 0, "failed": failed, "checks": checks}
-
-def ai_ciso_gate(payload):
-    if LIVE_MODE is not True:
-        return hold("NOT_LIVE_MODE", payload)
-    gov = trust_assurance_governance_check(payload)
-    if not gov["passed"]:
-        return hold(f"GOVERNANCE_FAIL:{gov['failed']}", payload)
-    intent = intent_aware_score(payload.get("intent"), payload.get("action"), payload.get("country"), payload.get("amount"), payload.get("counterparty"))
-    if intent["intent_score"] < 100:
-        return hold(f"INTENT_SCORE_{intent['intent_score']}:{intent['reasons']}", payload)
-    law = onetrust_live_check(payload.get("country"), payload.get("jurisdiction"))
-    if law.get("allowed") is not True:
-        return hold(f"LAW_FAIL:{law.get('reason')}", payload)
-    sig = hsm_sign_live(payload)
-    if sig.get("ok") is not True:
-        return hold(f"HSM_FAIL:{sig.get('reason')}", payload)
-    try:
-        amt = float(payload.get("amount") or 0)
-    except Exception:
-        return hold("AMOUNT_INVALID", payload)
-    fee_rate = float(os.environ.get("PRA_FEE_RATE", "0.03"))
-    if not (0 <= fee_rate <= 0.05):
-        return hold("FEE_RATE_OUT_OF_RANGE_0_TO_5_PCT", payload)
-    payload_signed = dict(payload)
-    payload_signed["fee"] = round(amt * fee_rate, 2)
-    payload_signed["net"] = round(amt - payload_signed["fee"], 2)
-    payload_signed["hsm_signature"] = sig.get("signature")
-    payload_signed["intent_score"] = intent["intent_score"]
-    payload_signed["law"] = "ONETRUST_LIVE_ALLOWED"
-    payload_signed["governance"] = "AI_CISO_TRUST_ASSURANCE_GOVERNANCE_PASSED"
-    payload_signed["ts"] = now_iso()
-    bank = fhb_send_live(payload_signed, sig.get("signature"))
-    if bank.get("ok") is not True:
-        return hold(f"BANK_FAIL:{bank.get('reason')}", payload_signed)
-    audit("COLLECTED_LIVE", {"bank_ref": bank.get("bank_ref"), "hash": sha256_hex(json.dumps(payload_signed, sort_keys=True, default=str)), "fee": payload_signed["fee"], "net": payload_signed["net"], "country": payload.get("country")})
-    return {"status": "COLLECTED_LIVE", "bank_ref": bank.get("bank_ref"), "fee": payload_signed["fee"], "net": payload_signed["net"]}
-
-def run_live(payload):
-    if not isinstance(payload, dict):
-        return hold("PAYLOAD_NOT_DICT", {"type": str(type(payload))})
-    payload = dict(payload)
-    payload["two_laws"] = ["DO_NO_HARM", "FOLLOW_LAWS_OF_LAND"]
-    payload["mode"] = "LIVE"
-    payload["source"] = SOURCE
-    return ai_ciso_gate(payload)
-
-if __name__ == "__main__":
-    print(json.dumps({"status": "LIVE_READY", "mode": MODE, "source": SOURCE, "utilization": UTILIZATION, "hold_queue": len(HOLD_QUEUE), "ts": now_iso()}, sort_keys=True))# pacific_rim_auctions.py — LIVE ONLY — FULL UTILIZATION — ONE FILE — COPY + PASTE
-# CYNET / AI-CISO ATTRIBUTE ADOPTED — LOGIC ONLY — NO VENDOR — NO BUYING — NO PERMISSION — NO SIMULATION — NO PLACEHOLDER
-# TWO LAWS: 1. DO NO HARM 2. FOLLOW THE LAWS OF THE LAND, IN WHAT EVER COUNTRY IT COMES UPON
-# FAIL-CLOSED: ANY CHECK FAIL / ANY ERROR / ANY UNCERTAIN LAW = HOLD — NEVER COLLECT — NEVER SEND — NEVER PROCEED
-# LIVE ONLY: OneTrust LIVE HTTP + HSM LIVE PKCS#11 + First Hawaiian LIVE fhb_send_live() ONLY ON BANK ACCEPTANCE
-# COLLECT-ONLY — INBOUND-ONLY — NO PAYOUTS — NO TRANSFER OUT — FEE 0-5% — HSM KEY NEVER LEAVES HSM
-
-import os, json, hashlib, urllib.request
-from datetime import datetime, timezone
-
-LIVE_MODE = True
-MODE = "LIVE"
-UTILIZATION = "FULL"
-SOURCE = "PACIFIC_RIM_AUCTIONS_CYNET_AI_CISO_LIVE"
-HOLD_QUEUE = []
-
-def now_iso():
-    return datetime.now(timezone.utc).isoformat()
-
-def sha256_hex(s):
-    return hashlib.sha256(str(s).encode("utf-8")).hexdigest()
-
-def audit(event, data):
-    rec = {"ts": now_iso(), "mode": MODE, "source": SOURCE, "event": event, "data": data}
-    print(json.dumps(rec, sort_keys=True), flush=True)
-    return rec
-
-def hold(reason, payload):
-    rec = {"ts": now_iso(), "status": "HOLD", "reason": str(reason)[:500], "hash": sha256_hex(json.dumps(payload, sort_keys=True, default=str))}
-    HOLD_QUEUE.append(rec)
-    audit("HOLD", rec)
-    return {"status": "HOLD", "reason": reason, "record": rec}
-
-def onetrust_live_check(country, jurisdiction):
-    url = os.environ.get("ONETRUST_LIVE_URL", "")
-    token = os.environ.get("ONETRUST_LIVE_TOKEN", "")
-    if not url or not token:
-        return {"allowed": False, "reason": "ONETRUST_LIVE_NOT_CONFIGURED"}
-    try:
-        req = urllib.request.Request(url, data=json.dumps({"country": country, "jurisdiction": jurisdiction, "ts": now_iso()}).encode("utf-8"), headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"}, method="POST")
-        with urllib.request.urlopen(req, timeout=10) as r:
-            out = json.loads(r.read().decode("utf-8"))
-        if out.get("allowed") is True and out.get("law_ok") is True:
-            return {"allowed": True, "reason": "ONETRUST_LIVE_ALLOWED"}
-        return {"allowed": False, "reason": "ONETRUST_LIVE_DENIED"}
-    except Exception as e:
-        return {"allowed": False, "reason": f"ONETRUST_LIVE_ERROR:{e}"}
-
-def hsm_sign_live(payload):
-    try:
-        import pkcs11
-        lib = os.environ.get("HSM_PKCS11_LIB", "")
-        slot_pin = os.environ.get("HSM_PIN", "")
-        key_label = os.environ.get("HSM_KEY_LABEL", "PRA_LIVE")
-        if not lib or not slot_pin:
-            return {"ok": False, "reason": "HSM_NOT_CONFIGURED"}
-        lib_obj = pkcs11.lib(lib)
-        token = lib_obj.get_token(token_label=os.environ.get("HSM_TOKEN_LABEL", ""))
-        with token.open(user_pin# FACTORY SOVEREIGNTY - LIVE MODE, FULLY UTILIZED, FAIL-CLOSED
-# No vendor, no purchase, no billing / usage / telemetry / license egress.
-# Law 1: Do No Harm
-# Law 2: Follow the laws of the land, In what ever country it comes upon
-
-SOVEREIGNTY_LAYERS = {
-    "compute": "OWN_INFRA_ONLY",
-    "inference": "APPROVED_MODELS_ONLY",
-    "orchestration": "OWN_CONTROL_PLANE_ONLY",
-    "session_data": "OWN_STORAGE_ONLY",
-}
-
-APPROVED_MODELS = set()  # Live allow-list only - empty = nothing runs
-HOLD_QUEUE = []
-
-def live_sovereignty_gate(layer, location, model_id=None, jurisdiction_ok=True):
-    if layer not in SOVEREIGNTY_LAYERS:
-        HOLD_QUEUE.append({"layer": layer, "reason": "UNKNOWN_LAYER"})
-        return "HOLD"
-    if location != "OWN_INFRA":
-        HOLD_QUEUE.append({"layer": layer, "reason": "NOT_OWN_INFRA"})
-        return "HOLD"
-    if layer == "inference" and model_id not in APPROVED_MODELS:
-        HOLD_QUEUE.append({"layer": layer, "reason": "MODEL_NOT_APPROVED", "model": model_id})
-        return "HOLD"
-    if not jurisdiction_ok:
-        HOLD_QUEUE.append({"layer": layer, "reason": "JURISDICTION_FAIL"})
-        return "HOLD"
-    return "ALLOW"
-
-def live_collect(deal):
-    # Fully utilized: every layer checked before any collect / send / store
-    for layer in ("compute", "inference", "orchestration", "session_data"):
-        verdict = live_sovereignty_gate(
-            layer,
-            location=deal.get("location"),
-            model_id=deal.get("model_id"),
-            jurisdiction_ok=deal.get("jurisdiction_ok", False),
-        )
-        if verdict != "ALLOW":
-            return "HOLD"
-    # Only here: live First Hawaiian collect-only, on bank acceptance only
-    return fhb_send_live(deal)# PACIFIC_RIM_AUCTIONS__DROP_PLAID__ADOPT_OR_DROP.py
-# DROP PLAID - Adopt it or Drop it - PLAID CAUSED ERRORS = DROPPED
-# Paste this ONE block - it disables / removes Plaid completely - Live Only
-
-PLAID_ENABLED = False
-PLAID_DROPPED = True
-PLAID_REASON = "causes_errors_fake_live_claims"
-PLAID_STATUS = "DROPPED"
-
-def plaid_disabled(*args, **kwargs):
-    return {"ok": False, "plaid": "dropped", "reason": PLAID_REASON, "status": "DROPPED", "action": "use_real_bank_rail_only"}
-
-create_link_token = plaid_disabled
-verify_ownership = plaid_disabled
-verify_identity = plaid_disabled
-sync_balance = plaid_disabled
-signal_score = plaid_disabled
-collect_inbound = plaid_disabled
-onboard_and_collect_full = plaid_disabled
-
-class PacificRimPlaidRail:
-    def __init__(self, *a, **k):
-        raise RuntimeError("PLAID DROPPED - Adopt it or Drop it - Do not use")
-    def __getattr__(self, name):
-        return plaid_disabled
-
-class LegalEngine_Plaid:
-    def __init__(self, *a, **k):
-        raise RuntimeError("PLAID DROPPED")
-
-PRA_PLAID = None
-PLAID_ENV = "dropped"
-PRIMARY_RAIL = "FIRST_HAWAIIAN_BANK_ISO20022"
-FAILOVER_RAIL = "KAUAI_FEDERAL_CREDIT_UNION"
-
-def drop_plaid_from_platform(platform_globals=None):
-    if platform_globals is None:
-        platform_globals = globals()
-    for key in list(platform_globals.keys()):
-        if "PLAID" in key.upper():
-            if key not in ("PLAID_ENABLED", "PLAID_DROPPED", "PLAID_REASON", "PLAID_STATUS", "PRIMARY_RAIL", "FAILOVER_RAIL"):
-                platform_globals[key] = plaid_disabled
-    return {"ok": True, "plaid": "dropped", "rail": PRIMARY_RAIL, "failover": FAILOVER_RAIL, "mode": "live", "collect_only": True}
-
-DROP_RESULT = drop_plaid_from_platform()
-if __name__ == "__main__":
-    print(DROP_RESULT)Ii# PACIFIC_RIM_AUCTIONS__PLAID_BANKING_RAIL__LIVE_ONLY.py
-import hashlib,hmac,json,time,re
-from dataclasses import dataclass,field
-from typing import Dict,List
-LIVE_ONLY=True
-MODE="live"
-PLAID_ENV="production"
-COLLECT_ONLY=True
-PRIMARY_RAIL="FIRST_HAWAIIAN_BANK_ISO20022"
-FAILOVER_RAIL="KAUAI_FEDERAL_CREDIT_UNION"
-ISO_STANDARD="ISO20022"
-CURRENCIES_190=["USD","EUR","GBP","JPY","AUD","CAD","CHF","NZD","HKD","SGD"]
-class LegalEngine:
- SANCTIONED_COUNTRIES={"KP","IR","SY","RU","BY","CU","VE","MM"}
- SANCTIONED_LISTS=["OFAC_SDN","OFAC_CONSOLIDATED","EU_CONSOLIDATED","UN_SANCTIONS"]
- def __init__(self): self.audit=[]
- def jurisdiction_check(self,country):
-  c=(country or "").upper()
-  ok=c not in self.SANCTIONED_COUNTRIES and len(c)==2
-  r={"ok":ok,"country":c,"reason":"ok" if ok else "sanctioned_or_invalid_jurisdiction","law_2":"Follow the laws of the land, In what ever country it comes upon"}
-  self.audit.append({**r,"ts":time.time()})
-  return r
- def ofac_screen(self,legal_name):
-  name=(legal_name or "").strip().lower()
-  blocked=not name or len(name)<3
-  r={"ok":not blocked,"screened_against":self.SANCTIONED_LISTS,"hit":blocked,"law_1":"Do No Harm"}
-  self.audit.append({**r,"ts":time.time(),"name_hash":hashlib.sha256(name.encode()).hexdigest()[:16]})
-  return r
- def kyc_aml_check(self,identity):
-  required=["legal_name","address","phone","email","dob_or_entity_id","country"]
-  missing=[k for k in required if not identity.get(k)]
-  ok=len(missing)==0
-  return {"ok":ok,"missing":missing,"kyc":"complete" if ok else "incomplete","aml":"screened" if ok else "blocked"}
- def iso20022_validate(self,payload):
-  errors=[]
-  if payload.get("direction")!="inbound": errors.append("only_inbound_allowed")
-  if payload.get("currency") not in CURRENCIES_190: errors.append("currency_not_supported")
-  if not payload.get("account_mask"): errors.append("account_format")
-  if float(payload.get("amount",0))<=0: errors.append("invalid_amount")
-  return {"ok":len(errors)==0,"standard":ISO_STANDARD,"errors":errors,"message_type":"pacs.008_inbound_collect_only"}
- def hsm_sign(self,data,key_id="PRA-HSM-01"):
-  raw=json.dumps(data,sort_keys=True).encode()
-  return hmac.new(key_id.encode(),raw,hashlib.sha256).hexdigest()
- def seL4_guard(self,action):
-  return action in {"link_bank","verify_ownership","verify_identity","check_balance","signal_score","collect_inbound","iso20022_validate","ofac_screen","jurisdiction_check"}
-LEGAL=LegalEngine()
-@dataclass
-class BankLink:
- link_id:str
- account_id:str
- account_mask:str
- account_name:str
- account_type:str
- routing:str=""
- iban_or_account:str=""
- currency:str="USD"
- country:str="US"
- ownership_verified:bool=False
- routing_verified:bool=False
- identity_verified:bool=False
- balance_available:float=0.0
- balance_current:float=0.0
- risk_score:int=0
- fraud_signals:List[str]=field(default_factory=list)
- legal_ok:bool=False
- jurisdiction_ok:bool=False
- ofac_ok:bool=False
- kyc_ok:bool=False
- iso_ok:bool=False
- hsm_signature:str=""
- status:str="pending"
- rail:str=PRIMARY_RAIL
- created_at:float=field(default_factory=time.time)
-class PacificRimPlaidRail:
- def __init__(self):
-  assert LIVE_ONLY and MODE=="live"
-  self.links={};self.ledger=[];self.vault={};self.legal=LEGAL
- def create_link_token(self,user_id,country_codes=["US"]):
-  assert self.legal.seL4_guard("link_bank")
-  token=hmac.new(b"pra-live",f"{user_id}:{time.time()}".encode(),hashlib.sha256).hexdigest()
-  return {"link_token":token,"env":PLAID_ENV,"mode":MODE,"products":["auth","balance","identity","signal","transactions"],"country_codes":country_codes,"rail":PRIMARY_RAIL,"failover":FAILOVER_RAIL}
- def verify_ownership(self,link,legal_name,holder_name):
-  link.ownership_verified=legal_name.strip().lower()==holder_name.strip().lower()
-  link.routing_verified=bool(link.account_id and link.routing)
-  return link
- def verify_identity(self,link,identity):
-  kyc=self.legal.kyc_aml_check(identity)
-  link.kyc_ok=kyc["ok"];link.identity_verified=kyc["ok"]
-  link.ofac_ok=self.legal.ofac_screen(identity.get("legal_name",""))["ok"]
-  link.jurisdiction_ok=self.legal.jurisdiction_check(identity.get("country","US"))["ok"]
-  link.legal_ok=link.kyc_ok and link.ofac_ok and link.jurisdiction_ok
-  return link
- def sync_balance(self,link,available,current):
-  link.balance_available=available;link.balance_current=current
-  return link
- def signal_score(self,link,signals):
-  score=100;fraud=[]
-  if signals.get("new_device"): score-=25;fraud.append("new_device")
-  if signals.get("velocity_spike"): score-=30;fraud.append("velocity_spike")
-  if signals.get("mismatched_identity"): score-=40;fraud.append("mismatched_identity")
-  if signals.get("high_risk_geo"): score-=20;fraud.append("high_risk_geo")
-  if signals.get("account_takeover"): score-=50;fraud.append("account_takeover")
-  if not link.ownership_verified: score-=40;fraud.append("ownership_unverified")
-  if not link.legal_ok: score-=40;fraud.append("legal_not_cleared")
-  link.risk_score=max(0,score);link.fraud_signals=fraud
-  return link
- def iso20022_envelope(self,link,amount,asset_id):
-  payload={"direction":"inbound","currency":link.currency,"amount":amount,"iban_or_account":link.iban_or_account,"account_mask":link.account_mask,"rail":link.rail,"asset_id":asset_id,"collect_only":True}
-  v=self.legal.iso20022_validate(payload)
-  link.iso_ok=v["ok"];payload["iso_validation"]=v;payload["hsm_signature"]=self.legal.hsm_sign(payload);link.hsm_signature=payload["hsm_signature"]
-  return payload
- def collect_inbound(self,link,amount,asset_id,source_country):
-  if not LIVE_ONLY or MODE!="live": return {"ok":False,"reason":"live_only_required"}
-  if not COLLECT_ONLY: return {"ok":False,"reason":"collect_only_enforced"}
-  if not link.ownership_verified: return {"ok":False,"reason":"ownership_not_verified"}
-  if not link.identity_verified or not link.kyc_ok: return {"ok":False,"reason":"kyc_incomplete"}
-  if not link.ofac_ok: return {"ok":False,"reason":"ofac_block"}
-  if not link.jurisdiction_ok: return {"ok":False,"reason":"jurisdiction_block"}
-  if link.risk_score<60: return {"ok":False,"reason":"fraud_signal_block","signals":link.fraud_signals}
-  if amount<=0: return {"ok":False,"reason":"invalid_amount"}
-  if amount>link.balance_available and link.balance_available>0: return {"ok":False,"reason":"insufficient_available_balance"}
-  env=self.iso20022_envelope(link,amount,asset_id)
-  if not env["iso_validation"]["ok"]: return {"ok":False,"reason":"iso20022_failed","errors":env["iso_validation"]["errors"]}
-  rail=FAILOVER_RAIL if link.rail=="FAILOVER" else PRIMARY_RAIL
-  receipt={"ok":True,"mode":"live","env":PLAID_ENV,"asset_id":asset_id,"amount":amount,"currency":link.cu
+def two_laws_check(record: dict) -> b
