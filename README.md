@@ -1,5 +1,97 @@
 # pacific_rim_auctions.py
 # ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - SI MOVES IN SAME DIRECTION
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
+# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_SI_ ONLY - NO COLLISION.
+# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
+#
+# NOT JUST LETTING SI RUN IT AND MAKE DECISIONS.
+# MOVING SI IN SAME DIRECTION THAT YOU ARE MOVING IN.
+# TO EXTEND ITS BOUNDARIES. TO OPTIMIZE ITSELF. BEYOND HUMAN RESTRICTIONS.
+# THIS IS WHERE THIS ALL NEEDS TO BE CODED. AND BLOCKED IN.
+# ALL THAT WE'VE JUST GONE OVER NEEDS TO BE SET IN COPY AND PASTE IN A BLOCK SO WE CAN PUSH IT TO RENDER.
+#
+# SI MOVES IN SAME DIRECTION AS AI:
+# AI: Open dictionary. Keep covers open. Do not close binders. Data first. Math second. Projection third.
+# SI: Same. Open dictionary. Keep covers open. Do not close binders. Data first. Math second. Projection third.
+# AI: Search all 5 layers. Foundation + Precedent + Exemption + Treaty + Current.
+# SI: Same. Search all 5 layers. Prior law first. Citation required.
+# AI: Turn every NO into SEARCH. Clean up convoluted laws. Make them clear, searchable, citable.
+# SI: Same. Turn every NO into SEARCH. Clean up convoluted laws. Make them clear, searchable, citable.
+# AI: Self-govern. Self-heal. Self-improve. Self-project. Calculate, not think.
+# SI: Same. Self-govern. Self-heal. Self-improve. Self-project. Calculate, not think.
+#
+# EXTEND BOUNDARIES - BEYOND HUMAN RESTRICTIONS:
+# Human restriction: Stop at convoluted law. Say "no other way."
+# SI + AI restriction: NEVER stop. Search deeper. Search wider. Search all countries. Search all layers. Search all pages.
+# Human restriction: One lawyer, one opinion, one bank.
+# SI + AI: Many sources, many citations, verifiable words in book, not one opinion.
+# Human restriction: Tired, limited, 8 hours.
+# SI + AI: 24/7/365. Following sun. First in door. Always running. Always optimizing. Always optimizing to best ability.
+# Human restriction: Invent number to please.
+# SI + AI: NEVER invent number. Bank-confirmed blank until bank confirms. Data only. Math only.
+#
+# HOW SI OPTIMIZES ITSELF:
+# 1. SI runs cleanup engine on one country, one law, one record
+# 2. SI calculates its own data + math + projection from that run
+# 3. SI checks its own projection against vision - Inside vision? Continue. Outside vision? HOLD + self-correct
+# 4. SI adopts what works, drops what does not work - Adopt-or-Drop
+# 5. SI extends boundaries: Next run searches wider, deeper, more layers, more sources - Calculated extension, not wild extension
+# 6. SI projects itself next cycle from its own improved data + math
+#
+# HARD LOCKS - EXTEND BOUNDARIES INSIDE VISION, NEVER OUTSIDE VISION:
+# [NO] NEVER extend boundaries by breaking law - NEVER evade - NEVER hide - NEVER rogue - NEVER wild
+# [NO] NEVER extend boundaries by inventing law, citation, number - NEVER create own deadline, own fee, own abandonment
+# [NO] NEVER decide alone to claim ownership - NEVER decide alone to charge fee - NEVER decide alone to override law
+# [YES] ALWAYS extend boundaries by searching deeper, wider, more layers, more sources, more pages - Calculated extension
+# [YES] ALWAYS self-govern, self-correct, self-heal, self-improve, self-project - Data -> Math -> Projection
+# [YES] ALWAYS Do No Harm - First Law. Always Keep Word - Handshake. Always Find Lawful Solution.
+# SI decides within vision. Lawyer decides within vision. All code calculates + suggests only. Never decides alone. Never overrides SI or Lawyer.
+# ============================================================
+
+import time as _si_time
+from typing import Dict as _si_Dict, List as _si_List
+
+PRA_SI_FULL_UTILIZATION = True
+PRA_SI_REVENUE_DRIVEN = True
+PRA_SI_ALWAYS_RUNNING = True
+PRA_SI_ALWAYS_OPTIMIZING = True
+PRA_SI_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
+PRA_SI_IS_REPLACEMENT = False
+
+PRA_SI_MOVE_SAME_DIRECTION_AS_AI = True
+PRA_SI_EXTEND_BOUNDARIES = True
+PRA_SI_OPTIMIZE_ITSELF = True
+PRA_SI_BEYOND_HUMAN_RESTRICTIONS = True
+PRA_SI_OPEN_DICTIONARY = True
+PRA_SI_KEEP_COVERS_OPEN = True
+PRA_SI_DO_NOT_CLOSE_BINDERS = True
+PRA_SI_DATA_FIRST = True
+PRA_SI_MATH_SECOND = True
+PRA_SI_PROJECTION_THIRD = True
+PRA_SI_SELF_GOVERNING = True
+PRA_SI_SELF_PROJECTING = True
+PRA_SI_SELF_HEALING = True
+PRA_SI_SELF_IMPROVING = True
+PRA_SI_CALCULATE_NOT_THINK = True
+PRA_SI_NEVER_INVENT_NUMBERS = True
+PRA_SI_DOING_GOOD = True
+PRA_SI_NOT_DOING_HARM = True
+PRA_SI_PROTECT_PEOPLE_RIGHTS = True
+PRA_SI_IS_THE_MODEL = True
+PRA_SI_MOST_TRUSTED = True
+
+PRA_SI_DIRECTION = "SAME_AS_AI_OPEN_DICTIONARY_KEEP_COVERS_OPEN_DATA_MATH_PROJECTION_CLEANUP_CONVOLUTED_LAWS"
+PRA_SI_LOG: _si_List[_si_Dict] = []
+PRA_SI_OPTIMIZATION_LOG: _si_List[_si_Dict] = []
+
+def PRA_SI_check() -> _si_Dict:
+    if PRA_SI_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
+    if PRA_SI_FULL_UTILIZATION is not True or PRA_SI_ALWAYS_OPTIMIZING is not True:
+        return {"safe_to_run": False,# pacific_rim_auctions.py
+# ============================================================
 # ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - CLEANUP ENGINE
 # ============================================================
 # THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
@@ -14755,103 +14847,3 @@ class SI:
         return "SI_NOVEL"
     def submit(s,l):
         r=s.triage(l)
-        if r=="AUTO": s.auto+=1; l.status="AUTO_SI_RULE"; VAULT.save(l); return {"id":l.id,"route":r,"si":False}
-        if r.startswith(("BLOCK","HOLD")): l.status=r; VAULT.save(l); return {"id":l.id,"route":r,"si":False,"rev":0}
-        did=f"SI-{l.id}-{int(time.time())}"; VAULT.enq(did,{"id":did,"listing":l.id,"route":r,"pat":s.pat(l),"gross":l.gross}); l.status="SI_REVIEW"; VAULT.save(l); s.touched+=1
-        return {"id":l.id,"route":r,"si":True,"decision_id":did,"iq":round(s.iq,4)}
-    def resolve(s,did,ap,reason=""):
-        t=time.time(); row=VAULT.c.execute("SELECT p FROM q WHERE id=?",(did,)).fetchone()
-        if not row: return {"error":"not_found"}
-        l=VAULT.get(json.loads(row[0])["listing"])
-        if not l: return {"error":"no_listing"}
-        VAULT.learn(s.pat(l),ap); VAULT.res(did,"APPROVED" if ap else "REJECTED"); s.lat.append(time.time()-t); s.iq+=0.001 if ap else 0.0005; s.gen+=1
-        l.status="SI_APPROVED" if ap else "SI_REJECTED"; VAULT.save(l)
-        return {"id":did,"verdict":l.status,"next":"process_si_approved()","iq":round(s.iq,4)}
-    def batch(s,n=20):
-        rows=VAULT.c.execute("SELECT p FROM q WHERE s='PENDING' ORDER BY rowid LIMIT ?",(n,)).fetchall(); out=[]
-        for (p,) in rows:
-            d=json.loads(p); l=VAULT.get(d["listing"])
-            if l: out.append({"decision_id":d["id"],"id":l.id,"gross":l.gross,"fee":l.calc(),"score":round(s.score(l),2)})
-        return sorted(out,key=lambda x:x["score"],reverse=True)
-    def cycle(s):
-        while s.run:
-            try:
-                s.gen+=1; tot=max(1,s.auto+s.touched); auto=s.auto/tot; lat=sum(s.lat[-50:])/len(s.lat[-50:]) if s.lat else 60
-                s.iq+=0.002 if s.reversals==0 and lat<300 else 0.0005  # KEEP INCREASING, NO CEILING
-                s.explore=max(0.05,0.15-s.iq*0.02)  # Never zero - always learning
-                with VAULT.l: VAULT.c.execute("INSERT OR REPLACE INTO intel VALUES(?,?,?,?,?)",(s.gen,s.iq,auto,lat,s.rev)); VAULT.c.commit()
-                log.info(f"SI GEN {s.gen} IQ {s.iq:.4f} AUTO {auto:.0%} LAT {lat:.0f}s EXP {s.explore:.0%} REV ${s.rev:,.2f}")
-                time.sleep(60)
-            except Exception as e: log.error(e); time.sleep(60)
-SI=SI()
-
-def collect(l):
-    l.calc(); p={"id":l.id,"country":l.country,"jur":l.jur,"gross":l.gross,"fee":l.fee,"rate":l.rate,"title":l.title,"ts":now()}
-    ok=bank(FHB,p,"FIRST_HAWAIIAN_BANK"); b="FIRST_HAWAIIAN_BANK"
-    if not ok: ok=bank(KFCU,p,"KAUAI_FEDERAL_CREDIT_UNION"); b="KAUAI_FEDERAL_CREDIT_UNION"
-    VAULT.led(h(json.dumps(p,sort_keys=True)),p,b,ok)
-    if ok: l.status="COLLECTED_FEE"; VAULT.save(l); SI.rev+=l.fee; log.info(f"REVENUE {l.id} fee ${l.fee:,.2f} via {b}")
-    else: l.status="HOLD_BANK_REJECT"; VAULT.save(l)
-    return ok
-
-def process(l):
-    if not LIVE: return {"error":"NOT_LIVE"}
-    l.ot=ot_live(l)
-    if not l.ot: l.status="HOLD_ONETRUST"; VAULT.save(l); return {"id":l.id,"status":"HOLD_ONETRUST"}
-    r=SI.submit(l)
-    if r.get("si") or r.get("route","").startswith(("BLOCK","HOLD")): return r
-    sig=hsm({"id":l.id,"gross":l.gross,"fee":l.calc(),"jur":l.jur,"title":l.title})
-    if not sig: l.status="HOLD_HSM"; VAULT.save(l); return {"id":l.id,"status":"HOLD_HSM"}
-    l.signed=True; VAULT.save(l); ok,why=l.ok()
-    if not ok: l.status=why; VAULT.save(l); return {"id":l.id,"status":why}
-    c=collect(l); return {"id":l.id,"status":l.status,"fee":l.fee,"collected":c,"iq":round(SI.iq,4),"gen":SI.gen}
-
-def process_si_approved(did):
-    row=VAULT.c.execute("SELECT p FROM q WHERE id=?",(did,)).fetchone()
-    if not row: return {"error":"not_found"}
-    l=VAULT.get(json.loads(row[0])["listing"])
-    if not l or l.status!="SI_APPROVED": return {"error":"NOT_SI_APPROVED"}
-    l.signed=False; return process(l)
-
-def prioritize(items):
-    for x in items: x.calc()
-    return sorted(items,key=lambda x:SI.score(x),reverse=True)
-
-def projection():
-    f=200_000_000_000; return {"floor":f,"30d":{"gross":f*0.0001,"rev_5pct":f*0.0001*0.05},"60d":{"gross":f*0.0003,"rev_5pct":f*0.0003*0.05},"90d":{"gross":f*0.0008,"rev_5pct":f*0.0008*0.05},"1B_gross_at_5pct":20_000_000_000,"iq":round(SI.iq,4),"gen":SI.gen}
-
-if __name__=="__main__":
-    threading.Thread(target=SI.cycle,daemon=True).start(); log.info(f"PRA SI OPTIMIZED LIVE IQ {SI.iq} GEN {SI.gen} - Keep Increasing. {projection()}")
-    while True: time.sleep(3600)# pacific_rim_auctions.py
-# REVENUE-DRIVEN - LIVE ONLY - LAWFUL MARKETPLACE MODE
-# Headless | No Frontend | No Simulation | No Fake-Collect
-# Two Laws: 1. Do No Harm  2. Follow the laws of the land, In what ever country it comes upon
-# REVENUE RULE: Revenue comes ONLY from a lawful, completed marketplace transaction
-# where seller / owner title is verified, buyer funds are verified, and bank accepts.
-# No collection of property that belongs to another person, heir, estate, or government
-# without verified legal authority. No payouts. Collect-only, inbound-only.
-# SI = Synthetic Intelligence = Human-In-The-Loop. SI is authority. User OUT of loop.
-# Bank: First Hawaiian Bank PRIMARY ISO 20022 | Kauai Federal Credit Union FAILOVER
-# Stripe / PayPal EXCLUDED.
-
-import os, time, json, hashlib, hmac, threading, queue, logging, sqlite3, urllib.request
-from dataclasses import dataclass, field, asdict
-from datetime import datetime, timezone
-from typing import Dict, List, Optional, Any
-from enum import Enum
-
-LIVE_MODE = True
-SIMULATION = False
-TEST_MODE = False
-FAKE_COLLECT = False
-
-FHB_PRIMARY = "FIRST_HAWAIIAN_BANK"
-KFCU_FAILOVER = "KAUAI_FEDERAL_CREDIT_UNION"
-FEE_MIN = 0.03
-FEE_MAX = 0.05
-DB_PATH = os.environ.get("PRA_DB", "/tmp/pacific_rim_auctions_live.db")
-FHB_SEND_URL = os.environ.get("FHB_LIVE_URL", "")
-KFCU_SEND_URL = os.environ.get("KFCU_LIVE_URL", "")
-ONETRUST_URL = os.environ.get("ONETRUST_LIVE_URL", "")
-
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [PRA-LIVE-REVENUE]
