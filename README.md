@@ -1,4 +1,5 @@
-# pacific_rim_auctions.py — live-only, headless, no front end
+User-agent: *
+Allow: /# pacific_rim_auctions.py — live-only, headless, no front end
 # LangChain composition + LangGraph orchestration + LangSmith tracing
 # Pydantic AI + Guardrail AI permanently integrated
 # Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
@@ -14652,41 +14653,4 @@ def revenue_cycle():
         checks = [check_finder(deal), check_finder_caps(deal)]
         esc = check_payin_escrow(deal)
         if esc == "HOLD": state["hold_queue"] += 1; continue
-        checks += [check_bank(deal, esc), check_compliance(deal), check_business(deal), check_insurance(deal), check_crossborder(deal), check_privacy_ops(deal), check_terms_fraud(deal), check_domain_breach_ip(deal), check_people_vendor_support(deal), check_marketing_email_a11y(deal), check_payments_dispute_api(deal), check_tax_encryption(deal), check_backup_secrets_audit(deal), check_kyc_escrowlic_sanctions(deal), check_title_trid_continuity(deal)]
-        if not all(checks): state["hold_queue"] += 1; continue
-        cents = int(float(deal.get("payin", {}).get("amount", 0)) * 100)
-        comm = int(cents * 0.05); tax = int(cents * 0.02); seller = cents - comm - tax
-        ledger_post(deal.get("id"), [("escrow_held", -cents), ("seller_payable", seller), ("commission_revenue", comm), ("tax_reserve", tax)], "escrow release split")
-        make_proof(deal, True)
-    log.info(f"CYCLE END | cycle={state['cycles']} | hold={state['hold_queue']} | proofs={state['proof_records']} ledger={state['ledger_entries']} | finder={state['finder_ready']} payin={state['payin_ready']} escrow={state['escrow_held']} bank={state['bank_ready']} compliance={state['compliance_ready']} business={state['business_ready']} insurance={state['insurance_ready']} cross={state['crossborder_ready']} privacy={state['privacy_ready']} terms={state['terms_ready']} domain={state['domain_ready']} breach={state['breach_ready']} ip={state['ip_ready']} people={state['people_ready']} vendor={state['vendor_ready']} support={state['support_ready']} marketing={state['marketing_ready']} email={state['email_ready']} a11y={state['accessibility_ready']} payments={state['payments_ready']} dispute={state['dispute_ready']} api={state['api_ready']} tax={state['tax_ready']} encryption={state['encryption_ready']} backup={state['backup_ready']} secrets={state['secrets_ready']} audit={state['audit_ready']} kyc={state['kyc_ready']} escrowlic={state['escrowlic_ready']} sanctions={state['sanctions_ready']} title={state['title_ready']} findercaps={state['finder_cap_ready']} continuity={state['continuity_ready']}")
-
-def worker():
-    log.info(f"WORKER | started | {WORKER_INTERVAL}s | LIVE-ONLY"); state["status"] = "RUNNING"
-    while RUNNING:
-        try: revenue_cycle()
-        except Exception as e: log.error(f"WORKER | {e} | HOLD")
-        time.sleep(WORKER_INTERVAL)
-
-def keepalive_loop():
-    base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
-    if not base: log.info("KEEP-ALIVE | no RENDER_EXTERNAL_URL | use 【entity-GitHub¦canonical_name=GitHub】 Actions ping /health every 10 min"); return
-    while RUNNING:
-        try:
-            with urllib.request.urlopen(f"{base}/health", timeout=15) as r: state["keepalive_pings"] += 1; log.info(f"KEEP-ALIVE | ping #{state['keepalive_pings']} | {r.status}")
-        except Exception as e: log.error(f"KEEP-ALIVE | {e}"); time.sleep(120); continue
-        time.sleep(KEEPALIVE_INTERVAL)
-
-def start_once():
-    if getattr(start_once, "_started", False): return
-    start_once._started = True; state["booted_at"] = utc_now()
-    log.info(f"Pacific Rim Auctions | BOOTED | {state['booted_at']} | LIVE-ONLY | ALL 17 SYSTEMS CODED | 8x DEEP | BANK_SEND=HOLD UNTIL BANK ACCEPTANCE")
-    threading.Thread(target=worker, daemon=True, name="pra-worker").start()
-    threading.Thread(target=keepalive_loop, daemon=True, name="pra-keepalive").start()
-
-try:
-    from flask import Flask, jsonify, request
-    app = Flask(__name__)
-    @app.route("/")
-    def index():
-        start_once()
-        return jsonify({"app": "Pacific Rim Aucti
+        checks += [check_bank(deal, esc), check_compliance(deal), check_business(deal), check_insurance(deal), check_crossbor
