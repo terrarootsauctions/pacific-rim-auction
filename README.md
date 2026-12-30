@@ -1,4 +1,6 @@
-# In app.py - ADD ONLY, DO NOT REPLACE YOUR EXISTING / ROUTE
+==> Running 'gunicorn app:app'
+==> Your service is live 🎉
+==> Available at your primary URL https://pacific-rim-core-api.onrender.com# In app.py - ADD ONLY, DO NOT REPLACE YOUR EXISTING / ROUTE
 from flask import Flask, Response
 
 app = Flask(__name__)
@@ -14754,7 +14756,4 @@ def check_marketing_email_a11y(deal):
 # --- 13 PAYMENTS RESERVE + REPRESENTMENT + API ---
 def check_payments_dispute_api(deal):
     a = deal.get("payments_dispute_api", {})
-    req = ["rolling_reserve_pct_documented","rolling_reserve_release_90_180d","reserve_release_schedule_tracked","dispute_ratio_below_1_5_pct","representment_deadline_visa_30d_mc_45d","representment_evidence_by_reason_code","avs_cvv_3ds_captured","ip_device_login_history_captured","listing_snapshot_at_checkout_captured","delivery_tracking_captured","refund_policy_snapshot_at_checkout","api_idempotency_key_required","api_rate_limit_429_retry_after","api_webhook_hmac_sha256","api_webhook_timestamp_reject","api_webhook_event_id_dedup","api_payload_size_limit","api_async_processing"]
-    miss = [k for k in req if not a.get(k)]
-    if miss: log.info(f"PAYMENTS-DISPUTE-API | deal={deal.get('id')} | HOLD | missing={miss}"); return False
-    state["payments_ready"] += 1; state["dispute_ready"] += 1; state["api_ready"
+    req = ["rolling_reserve_pct_documented","rolling_reserve_release_90_180d","reserve_release_schedule_tracked","dispute_ratio_below_1_5_pct","representment_deadline_visa_30d_mc_45d","representment_evidence_
