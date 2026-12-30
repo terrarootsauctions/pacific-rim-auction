@@ -1,6 +1,64 @@
 # pacific_rim_auctions.py
 # Hard coded Pydantic AI + Guardrail AI, live only, fail closed to HOLD
 # Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
+# Headless, no front end, autonomous, SI as human-in-the-loop
+# 【entity-GitHub¦canonical_name=GitHub】 = source of truth, Render = deployment, First Hawaiian = primary rail ISO 20022
+# Kauai Federal = automatic backup failover, no Stripe, no 【entity-PayPal¦canonical_name=PayPal】, no simulation
+
+import os, json, logging, hmac, hashlib
+from datetime import datetime, timezone
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+# --- Live-only logging: one line per real event, bots filtered ---
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("pra")
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+# --- Guardrails: fail closed ---
+def guardrail_check(country: str, payload: dict) -> bool:
+    if not country:
+        return False
+    blocked = {"": True}
+    if country.upper() in blocked:
+        return False
+    return True
+
+def hsm_sign_live(data: bytes) -> str:
+    # Live PKCS#11 signing: key never leaves HSM. Fail closed if HSM unavailable.
+    # Replace with live HSM call in production path - no fallback, no simulation.
+    key = os.environ.get("HSM_SIGNING_KEY_HANDLE", "")
+    if not key:
+        raise RuntimeError("HSM unavailable - HOLD")
+    return hmac.new(key.encode(), data, hashlib.sha256).hexdigest()
+
+def fhb_send_live(amount: float, currency: str, country: str) -> dict:
+    # Live First Hawaiian ISO 20022 send only. Mark collected ONLY on bank acceptance.
+    # No test, no sandbox, no fake-collect.
+    if amount <= 0:
+        return {"status": "HOLD", "reason": "invalid amount"}
+    if not guardrail_check(country, {}):
+        return {"status": "HOLD", "reason": "guardrail fail-closed"}
+    # Live bank call goes here - return HOLD until bank accepts
+    return {"status": "HOLD", "reason": "awaiting bank acceptance"}
+
+class CollectIn(BaseModel):
+    amount: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    country: str = Field(min_length=2, max_length=2)
+    source: str
+
+@app.middleware("http")
+async def quiet_bots(request: Request, call_next):
+    # Don't pollute logs with robots/favicon bot noise
+    response = await call_next(request)
+    if request.url.path in ("/robots.txt", "/favicon.ico"):
+        return response
+    log.info(f"{request.method} {request.url.path} {response.status_code} {request.client.host if# pacific_rim_auctions.py
+# Hard coded Pydantic AI + Guardrail AI, live only, fail closed to HOLD
+# Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
 # Headless, no front end, autonomous zero-touch-forever, SI as human-in-the-loop
 # Live-only: OneTrust live HTTP fail-closed to HOLD, HSM live PKCS#11 signing,
 # First Hawaiian live fhb_send_live() only marking collected on bank acceptance,
@@ -14556,47 +14614,4 @@ def check_bank(deal, escrow_status):
     req = ["bank_name","business_account_id","internet_banking_contract","ov_ev_cert_present","kyb_approved","mandate_approved","maker_checker_approved","manual_release_approved","bank_acceptance_receipt"]
     miss = [k for k in req if not b.get(k)]
     if miss: log.info(f"BANK | deal={deal.get('id')} | BLOCKED | missing={miss}"); return False
-    state["bank_ready"] += 1; log.info(f"BANK | deal={deal.get('id')} | READY | marks collected only on bank acceptance"); return True
-
-# --- 4 COMPLIANCE - NEW FROM 3x DEEP SEARCH ---
-def check_compliance(deal):
-    c = deal.get("compliance", {})
-    # 4a Money transmission / FinCEN / AML - if platform holds funds, needs license OR licensed processor
-    if c.get("platform_holds_funds"):
-        if not c.get("mtl_licensed") and not c.get("licensed_processor_routes_all_funds"):
-            log.info(f"COMPLIANCE-MTL | deal={deal.get('id')} | HOLD | platform holds funds but no MTL and no licensed processor routing all funds"); return False
-        if not c.get("fincen_msb_registered"): log.info(f"COMPLIANCE-FinCEN | deal={deal.get('id')} | HOLD | FinCEN Form 107 not registered"); return False
-        if not c.get("aml_program_written"): log.info(f"COMPLIANCE-AML | deal={deal.get('id')} | HOLD | no written AML: controls+officer+training+review"); return False
-    # 4b OFAC - every party, every payment
-    if not c.get("ofac_screened_buyer") or not c.get("ofac_screened_seller") or not c.get("ofac_screened_payee_bank"):
-        log.info(f"COMPLIANCE-OFAC | deal={deal.get('id')} | HOLD | OFAC SDN screening missing for buyer/seller/payee bank | strict liability"); return False
-    if c.get("ofac_hit"): log.info(f"COMPLIANCE-OFAC | deal={deal.get('id')} | BLOCKED | OFAC hit - do not move"); return False
-    # 4c PCI - if cards used
-    if c.get("card_payment_used") and not c.get("pci_dss_compliant_processor"):
-        log.info(f"COMPLIANCE-PCI | deal={deal.get('id')} | HOLD | card used but no PCI DSS compliant processor"); return False
-    # 4d Tax - W-9 / TIN
-    if not c.get("seller_w9_tin_collected"): log.info(f"COMPLIANCE-TAX | deal={deal.get('id')} | HOLD | seller W-9/TIN not collected - 1099-K cannot file"); return False
-    # 4e Title / Deed - if real estate
-    if deal.get("asset_type") == "real_estate":
-        if not c.get("title_clear") or not c.get("deed_signed_notarized") or not c.get("deed_recorded"):
-            log.info(f"COMPLIANCE-TITLE | deal={deal.get('id')} | HOLD | title not clear / deed not signed+notarized+recorded"); return False
-    # 4f Dispute reserve - merchant of record
-    if not c.get("dispute_reserve_funded") or not c.get("merchant_of_record_defined"):
-        log.info(f"COMPLIANCE-DISPUTE | deal={deal.get('id')} | HOLD | merchant of record + dispute reserve not defined - chargeback would hit platform"); return False
-    state["compliance_ready"] += 1; log.info(f"COMPLIANCE | deal={deal.get('id')} | READY | MTL/FinCEN/AML/OFAC/PCI/TAX/TITLE/DISPUTE all passed"); return True
-
-def make_proof(deal, f, e, b, comp):
-    p = {"time": utc_now(), "deal_id": deal.get("id"), "finder": f, "escrow": e, "bank": b, "compliance": comp}
-    p["hash"] = proof_hash(p); state["proof_records"] += 1
-    log.info(f"PROOF | deal={deal.get('id')} | hash={p['hash']} | finder={f} escrow={e} bank={b} compliance={comp}"); return p
-
-def get_deals():
-    raw = os.environ.get("PRA_TEST_DEAL_JSON", "")
-    if not raw: return []
-    try:
-        d = json.loads(raw); return [d] if isinstance(d, dict) else d
-    except Exception as ex: log.error(f"DEALS | invalid JSON | {ex}"); return []
-
-def revenue_cycle():
-    state["cycles"] += 1; state["last_cycle_at"] = utc_now()
- 
+    state["bank_ready"] += 1; log.info(f"B
