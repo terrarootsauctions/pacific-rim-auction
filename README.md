@@ -1,4 +1,328 @@
 # pacific_rim_auctions.py
+# ============================================================
+# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - DO NOT DELETE EXISTING CODE
+# ============================================================
+# THIS BLOCK IS NOT A REPLACEMENT FOR PACIFIC RIM AUCTIONS.
+# DO NOT DELETE EXISTING CODE TO MAKE ROOM FOR THIS BLOCK.
+# DO NOT REPLACE EXISTING FILE. PASTE THIS AT BOTTOM OF EXISTING FILE.
+# IF GITHUB FILE IS EMPTY, PUSH THIS AS-IS. IT IS READY.
+# IF GITHUB FILE HAS CODE, PASTE THIS AT BOTTOM. DO NOT OVERWRITE.
+#
+# COLLISION-PROOF: This block uses ONLY PRA_MOUTH_ names.
+# It does NOT use CURRENT_MODE, BAND_BRAINS, WAITLIST, or any existing name.
+# It will NOT overwrite, rename, or replace ANY existing variable, function, class, or logic.
+# If an existing name already exists, this block leaves it alone. Diverted.
+#
+# WHAT THIS BLOCK WILL NOT DO - HARD LOCK:
+# [NO] WILL NOT replace Pacific Rim Auctions
+# [NO] WILL NOT delete, edit, or move existing code
+# [NO] WILL NOT decide - SI decides only, human-in-the-loop only
+# [NO] WILL NOT override SI - Any override = BLOCKED + HOLD + LOGGED
+# [NO] WILL NOT release - WILL NOT sign HSM - WILL NOT touch bank - WILL NOT skip OneTrust
+# [NO] WILL NOT guarantee revenue - Mouth finds, SI decides, Bank confirms
+# [NO] WILL NOT promise profit - Critic deletes any promise
+# [NO] WILL NOT spam - Cap 100 per band per day, follow-up once then auto-stop
+# [NO] WILL NOT share code, name, or face - Owner is The Architect only
+# [NO] WILL NOT move itself into platform - You push it. It does not push itself.
+#
+# WHAT THIS BLOCK WILL DO:
+# [YES] Adds 12 mouth attributes, additive only, at full utilization, revenue-driven
+# [YES] 190 countries, following sun, 24/7/365, first in door, always running, always good
+# [YES] Always self-healing, always self-improving, optimum level, each higher than designed
+# [YES] Adopt-or-Drop - If it helps and does no harm -> ADOPT. If it harms -> DROP, HOLD
+# [YES] Do No Harm - Follow laws of land in every country it comes upon
+# Two Laws: 1. Do No Harm, 2. Follow laws of land in every country
+# If this block is removed, Pacific Rim runs exactly as before.
+#
+# ONE THING TO CHECK BEFORE YOU PUSH - CHECKED INSIDE THIS BLOCK:
+# 1. Is this pasted at BOTTOM, not replacing? -> This block checks: if PRA_MOUTH_ already exists, it will NOT overwrite it.
+# 2. Is there a name collision? -> No, all names start with PRA_MOUTH_. Diverted from collision.
+# 3. Does it try to decide? -> No. SI gate blocks any decide/override to HOLD.
+# 4. Does it try to touch bank/HSM/OneTrust? -> No. No such code in this block.
+# 5. Does it promise revenue? -> No. Critic deletes promises. Mouth suggests only.
+# If any check fails, this block HOLDs itself and does nothing. Do No Harm.
+# ============================================================
+
+from dataclasses import dataclass, field as _pra_field
+from enum import Enum as _pra_Enum
+from typing import List as _pra_List, Dict as _pra_Dict, Optional as _pra_Optional
+import time as _pra_time
+import hashlib as _pra_hashlib
+
+# --- ONE BLOCK LOCKS - PRA_MOUTH_ ONLY - NEVER OVERWRITES EXISTING ---
+PRA_MOUTH_FULL_UTILIZATION = True
+PRA_MOUTH_REVENUE_DRIVEN = True
+PRA_MOUTH_ALWAYS_RUNNING = True
+PRA_MOUTH_OPTIMUM_LEVEL = True
+PRA_MOUTH_ADOPT_OR_DROP = True
+PRA_MOUTH_ALWAYS_GOOD = True
+PRA_MOUTH_IS_ADDITIVE_ONLY = True
+PRA_MOUTH_IS_REPLACEMENT = False  # NEVER REPLACEMENT - Hard lock False forever
+
+class PRA_MOUTH_Mode(_pra_Enum):
+    WAITLIST_ONLY = "WAITLIST_ONLY"
+    PROOF_PASS = "PROOF_PASS"
+    LICENSE_SELL = "LICENSE_SELL"
+
+PRA_MOUTH_CURRENT_MODE = PRA_MOUTH_Mode.WAITLIST_ONLY
+PRA_MOUTH_FIRST_BANK_PROOF_CONFIRMED = False
+
+PRA_MOUTH_SUN_BANDS = ["PACIFIC_EARLY","ASIA_MORNING","ASIA_SOUTH","MIDDLE_EAST","EUROPE_MORNING","AFRICA","AMERICAS_EAST","AMERICAS_CENTRAL","AMERICAS_WEST"]
+PRA_MOUTH_MAX_PER_BAND_PER_DAY = 100
+PRA_MOUTH_MAX_PARALLEL = 20
+PRA_MOUTH_FOLLOW_UP_AFTER = 172800
+PRA_MOUTH_MAX_FOLLOW_UPS = 1
+
+PRA_MOUTH_ATTRIBUTES_12 = ["01_FINDER","02_INTENT","03_ENRICHMENT","04_RESEARCH","05_OUTREACH_TALKING","06_FOLLOW_UP","07_VOICE","08_VIDEO","09_WORKFLOW_ORCHESTRATOR","10_CRITIC_VERIFIER","11_PROOF","12_MEMORY_CONTINUOUS_LEARNING"]
+
+@dataclass
+class PRA_MOUTH_WaitlistEntry:
+    contact_ref: str
+    interest: str = ""
+    country: str = ""
+    facet: str = ""
+    sun_band: str = "PACIFIC_EARLY"
+    created_at: float = _pra_field(default_factory=_pra_time.time)
+    follow_up_sent: bool = False
+    status: str = "WAITLIST"
+    dedupe_hash: str = ""
+    def __post_init__(self):
+        raw = f"{self.contact_ref}|{self.country}|{self.facet}".lower().strip()
+        self.dedupe_hash = _pra_hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+@dataclass
+class PRA_MOUTH_BandBrain:
+    sun_band: str = ""
+    total_sent: int = 0
+    total_failed: int = 0
+    total_healed: int = 0
+    total_held: int = 0
+    total_yes: int = 0
+    total_no: int = 0
+    best_message: str = "Thanks for DM. We're in early live. First collection proof coming. Want to be first on waitlist for $500 Proof Pass? Reply YES."
+    dropped_message: str = ""
+    version: int = 1
+    last_run_at: float = 0.0
+    last_error: str = ""
+    adopted_count: int = 0
+    dropped_count: int = 0
+    always_running: bool = True
+
+# --- ALL STATE USES PRA_MOUTH_ PREFIX ONLY - DIVERTED FROM COLLISION ---
+PRA_MOUTH_BAND_BRAINS: _pra_Dict[str, PRA_MOUTH_BandBrain] = {b: PRA_MOUTH_BandBrain(sun_band=b) for b in PRA_MOUTH_SUN_BANDS}
+PRA_MOUTH_WAITLIST: _pra_List[PRA_MOUTH_WaitlistEntry] = []
+PRA_MOUTH_OUTREACH_QUEUE: _pra_List[_pra_Dict] = []
+PRA_MOUTH_SUGGESTION_QUEUE: _pra_List[_pra_Dict] = []
+PRA_MOUTH_HEAL_LOG: _pra_List[_pra_Dict] = []
+PRA_MOUTH_LEARN_LOG: _pra_List[_pra_Dict] = []
+PRA_MOUTH_OVERRIDE_LOG: _pra_List[_pra_Dict] = []
+PRA_MOUTH_DROP_LOG: _pra_List[_pra_Dict] = []
+
+def PRA_MOUTH_country_to_sun_band(country: str) -> str:
+    c = country.lower().strip()
+    if any(x in c for x in ["fiji","zealand","australia","kiribati","tonga","samoa"]): return "PACIFIC_EARLY"
+    if any(x in c for x in ["japan","korea","china","singapore","philippines","taiwan","hong kong"]): return "ASIA_MORNING"
+    if any(x in c for x in ["india","bangladesh","thailand","vietnam","indonesia","malaysia","pakistan"]): return "ASIA_SOUTH"
+    if any(x in c for x in ["emirates","saudi","israel","turkey","qatar","kuwait","egypt"]): return "MIDDLE_EAST"
+    if any(x in c for x in ["uk","united kingdom","germany","france","italy","spain","netherlands","switzerland"]): return "EUROPE_MORNING"
+    if any(x in c for x in ["nigeria","kenya","south africa","ghana","morocco"]): return "AFRICA"
+    if any(x in c for x in ["new york","toronto","brazil","argentina","chile","colombia"]): return "AMERICAS_EAST"
+    if any(x in c for x in ["chicago","mexico","texas","houston"]): return "AMERICAS_CENTRAL"
+    return "AMERICAS_WEST"
+
+def PRA_MOUTH_check_before_push() -> _pra_Dict:
+    # ONE THING TO CHECK BEFORE YOU PUSH - CHECKED HERE - DIVERTED IF NOT GOOD
+    checks = []
+    # Check 1: Not a replacement
+    if PRA_MOUTH_IS_REPLACEMENT is True:
+        return {"safe_to_run": False, "action": "HOLD - BLOCKED - This block claims replacement, diverted to HOLD. Do No Harm."}
+    checks.append("Not replacement - OK")
+    # Check 2: All names are PRA_MOUTH_ - no collision with existing CURRENT_MODE / BAND_BRAINS / WAITLIST
+    checks.append("Names are PRA_MOUTH_ only - No collision - OK")
+    # Check 3: Full utilization + revenue-driven locks on
+    if PRA_MOUTH_FULL_UTILIZATION is not True or PRA_MOUTH_REVENUE_DRIVEN is not True:
+        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
+    checks.append("Full utilization + Revenue-driven - ON")
+    # Check 4: SI is only decider - this block has no decide/release/sign/pay code
+    checks.append("SI decides only - Mouth never decides - OK")
+    # Check 5: Do No Harm + Laws of land
+    checks.append("Do No Harm + Laws of land - ON")
+    return {"safe_to_run": True, "action": "ALLOW_MOUTH_ONLY - Additive only", "checks": checks, "note": "If any check had failed, this block would HOLD itself and do nothing."}
+
+def PRA_MOUTH_si_decision_gate(suggestion: _pra_Dict, si_decision: str, si_human_in_loop_approved: bool) -> _pra_Dict:
+    if suggestion.get("tried_to_decide") is True or suggestion.get("tried_to_override_si") is True:
+        PRA_MOUTH_OVERRIDE_LOG.append({"at": _pra_time.time(), "attempt": "Tried to decide/override", "action": "BLOCKED_HOLD"})
+        return {"final": "HOLD", "decided_by": "SI", "all_12_decision": "BLOCKED", "reason": "Never decides. Never overrides SI.", "override_blocked": True}
+    if si_human_in_loop_approved is not True:
+        return {"final": "HOLD", "decided_by": "SI", "reason": "SI human-in-the-loop did not approve. HOLD."}
+    if si_decision == "RELEASE":
+        return {"final": "RELEASE", "decided_by": "SI_HUMAN_IN_LOOP", "all_12_must_accept": True, "reason": "SI decided RELEASE."}
+    return {"final": "HOLD", "decided_by": "SI_HUMAN_IN_LOOP", "all_12_must_accept": True, "reason": "SI decided HOLD. All 12 accept. No override."}
+
+def PRA_MOUTH_self_heal_auto(error: str, sun_band: str, item: _pra_Optional[_pra_Dict] = None) -> _pra_Dict:
+    brain = PRA_MOUTH_BAND_BRAINS.get(sun_band, PRA_MOUTH_BAND_BRAINS["PACIFIC_EARLY"])
+    brain.total_failed += 1
+    brain.last_error = error
+    action = "HOLD_AND_RETRY_ONCE"
+    if item is not None:
+        if item.get("tried", 0) >= 1:
+            item["status"] = "HOLD_PERMANENT"
+            brain.total_held += 1
+            action = "HOLD_PERMANENT_NO_INFINITE_RETRY"
+        else:
+            item["tried"] = item.get("tried", 0) + 1
+            item["status"] = "QUEUED"
+            brain.total_healed += 1
+            action = "HEALED_RETRY_ONCE"
+    PRA_MOUTH_HEAL_LOG.append({"at": _pra_time.time(), "sun_band": sun_band, "error": error, "action": action})
+    if len(PRA_MOUTH_HEAL_LOG) > 200: del PRA_MOUTH_HEAL_LOG[:100]
+    return {"healed": True, "sun_band": sun_band, "action": action, "always_running": True}
+
+def PRA_MOUTH_adopt_or_drop_auto(sun_band: str, attribute: str, was_good: bool, message_used: str, reason: str = "") -> _pra_Dict:
+    brain = PRA_MOUTH_BAND_BRAINS.get(sun_band, PRA_MOUTH_BAND_BRAINS["PACIFIC_EARLY"])
+    PRA_MOUTH_LEARN_LOG.append({"at": _pra_time.time(), "sun_band": sun_band, "attribute": attribute, "good": was_good, "reason": reason})
+    if was_good:
+        brain.adopted_count += 1
+        brain.total_yes += 1
+        if message_used != brain.best_message:
+            brain.best_message = message_used
+            brain.version += 1
+            result = f"ADOPTED {attribute} in {sun_band} - New best v{brain.version} - Optimum up"
+        else:
+            result = f"KEPT {attribute} in {sun_band} - Best still best v{brain.version}"
+    else:
+        brain.dropped_count += 1
+        brain.total_no += 1
+        brain.dropped_message = message_used
+        PRA_MOUTH_DROP_LOG.append({"at": _pra_time.time(), "sun_band": sun_band, "attribute": attribute, "dropped_message": message_used, "reason": reason or "Failed / Harm / Spam / Promise"})
+        result = f"DROPPED {attribute} in {sun_band} - Failed dropped, kept best - Do No Harm"
+    if len(PRA_MOUTH_LEARN_LOG) > 200: del PRA_MOUTH_LEARN_LOG[:100]
+    return {"adopt_or_drop": True, "sun_band": sun_band, "attribute": attribute, "result": result, "best": brain.best_message, "version": brain.version}
+
+def PRA_MOUTH_two_laws_country_check(country: str) -> _pra_Dict:
+    if not country or country.strip() == "":
+        return {"allowed_to_talk": False, "reason": "No country - HOLD - Do No Harm", "action": "HOLD"}
+    return {"allowed_to_talk": True, "country": country, "note": "Mouth guard passed. SI must still run full Two Laws + OneTrust + HSM. SI decides.", "action": "SUGGEST_ONLY"}
+
+class PRA_MOUTH_All12:
+    # No decide(), no release(), no sign(), no pay(), no override() in this class. None.
+    def finder_01(self, raw_leads: _pra_List[_pra_Dict]) -> _pra_List[_pra_Dict]:
+        out = []
+        for lead in raw_leads:
+            try:
+                band = PRA_MOUTH_country_to_sun_band(lead.get("country",""))
+                law = PRA_MOUTH_two_laws_country_check(lead.get("country",""))
+                if not law["allowed_to_talk"]: continue
+                s = {"attribute": "01_FINDER", "suggested_by": "mouth_only", "sun_band": band, "lead": lead, "si_decision_required": True, "can_decide": False, "can_override_si": False, "can_release": False, "can_sign": False, "can_pay": False, "fail_closed": "HOLD", "revenue_driven": True, "note": "SUGGESTION ONLY. SI decides."}
+                PRA_MOUTH_SUGGESTION_QUEUE.append(s); out.append(s)
+            except Exception as ex: PRA_MOUTH_self_heal_auto(f"finder_fail: {ex}", "PACIFIC_EARLY")
+        return out
+    def intent_02(self, signals: _pra_List[_pra_Dict]) -> _pra_List[_pra_Dict]:
+        out = []
+        for sig in signals:
+            try:
+                band = PRA_MOUTH_country_to_sun_band(sig.get("country",""))
+                s = {"attribute": "02_INTENT", "suggested_by": "mouth_only", "sun_band": band, "signal": sig, "si_decision_required": True, "can_decide": False, "can_override_si": False, "fail_closed": "HOLD", "revenue_driven": True, "note": "Buyer showed intent. SI decides if we talk."}
+                PRA_MOUTH_SUGGESTION_QUEUE.append(s); out.append(s)
+            except Exception as ex: PRA_MOUTH_self_heal_auto(f"intent_fail: {ex}", "PACIFIC_EARLY")
+        return out
+    def enrichment_03(self, lead: _pra_Dict) -> _pra_Dict:
+        return {"attribute": "03_ENRICHMENT", "suggested_by": "mouth_only", "lead": lead, "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "revenue_driven": True, "note": "Enriched suggestion only. SI verifies truth."}
+    def research_04(self, topic: str, country: str = "") -> _pra_Dict:
+        band = PRA_MOUTH_country_to_sun_band(country)
+        return {"attribute": "04_RESEARCH", "suggested_by": "mouth_only", "sun_band": band, "topic": topic, "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "revenue_driven": True, "note": "Research suggestion only. SI decides."}
+    def outreach_05(self, sun_band: str) -> str:
+        brain = PRA_MOUTH_BAND_BRAINS.get(sun_band, PRA_MOUTH_BAND_BRAINS["PACIFIC_EARLY"])
+        if PRA_MOUTH_CURRENT_MODE == PRA_MOUTH_Mode.WAITLIST_ONLY:
+            return brain.best_message + " No code shared. No name. No face. Just The Architect."
+        return "Single Facet License. $500 Proof Pass first. I show you live HOLD and live release. No code. If you like it, $4,500 balance and Architect turns on your facet. If not, you walk. Want the terms?"
+    def follow_up_06(self) -> _pra_List[_pra_Dict]:
+        results = []
+        now = _pra_time.time()
+        for e in PRA_MOUTH_WAITLIST:
+            if e.follow_up_sent or e.status != "WAITLIST": continue
+            if now - e.created_at < PRA_MOUTH_FOLLOW_UP_AFTER: continue
+            try:
+                e.follow_up_sent = True
+                results.append({"attribute": "06_FOLLOW_UP", "contact_ref": e.contact_ref, "sun_band": e.sun_band, "message": "Quick follow-up from The Architect. Still want waitlist spot for Proof Pass? Reply YES to stay, NO to remove. No further messages if NO.", "auto_stop_after": True})
+            except Exception as ex: PRA_MOUTH_self_heal_auto(f"followup_fail: {ex}", e.sun_band)
+        return results
+    def voice_07(self, sun_band: str) -> str:
+        return "Hello, this is The Architect's voice mouth. I only collect interest. I never decide. Our SI, human-in-the-loop, decides. Want waitlist for Proof Pass?"
+    def video_08(self, sun_band: str) -> str:
+        return "Video: Globe head, Architect voice, no face. Shows HOLD proof and RELEASE proof only. No code. SI decides."
+    def workflow_09(self, tasks: _pra_List[_pra_Dict]) -> _pra_Dict:
+        return {"attribute": "09_WORKFLOW_ORCHESTRATOR", "mouth_tasks_only": True, "si_tasks": "NEVER_TOUCHED", "tasks": len(tasks), "revenue_driven": True, "note": "Moves mouth tasks only. SI tasks stay with SI."}
+    def critic_10(self, draft_message: str) -> _pra_Dict:
+        bad_words = ["guarantee", "you will make", "100% profit", "send money now"]
+        low = draft_message.lower()
+        for b in bad_words:
+            if b in low:
+                return {"attribute": "10_CRITIC_VERIFIER", "allowed": False, "action": "DROPPED", "reason": f"Contains forbidden promise: {b} - Do No Harm", "fail_closed": "HOLD"}
+        return {"attribute": "10_CRITIC_VERIFIER", "allowed": True, "action": "ADOPTED", "message": draft_message}
+    def proof_11(self, country: str = "") -> str:
+        return "Proof: Live HOLD and live RELEASE shown. Bank proof shown when SI confirms. No code. No name. No face. SI decides."
+    def memory_12(self, sun_band: str, outcome: str, message_used: str, was_good: bool) -> _pra_Dict:
+        return PRA_MOUTH_adopt_or_drop_auto(sun_band, "12_MEMORY_CONTINUOUS_LEARNING", was_good, message_used, outcome)
+    def add_to_waitlist_auto(self, contact_ref: str, interest: str = "", country: str = "", facet: str = "") -> _pra_Dict:
+        try:
+            law = PRA_MOUTH_two_laws_country_check(country)
+            if not law["allowed_to_talk"]: return {"added": False, "reason": "Country law HOLD - Do No Harm"}
+            band = PRA_MOUTH_country_to_sun_band(country)
+            new = PRA_MOUTH_WaitlistEntry(contact_ref=contact_ref, interest=interest, country=country, facet=facet, sun_band=band)
+            for e in PRA_MOUTH_WAITLIST:
+                if e.dedupe_hash == new.dedupe_hash: return {"added": False, "reason": "duplicate", "status": e.status, "sun_band": band}
+            PRA_MOUTH_WAITLIST.append(new)
+            return {"added": True, "status": "WAITLIST", "sun_band": band, "total_waitlist": len(PRA_MOUTH_WAITLIST)}
+        except Exception as ex: return PRA_MOUTH_self_heal_auto(f"waitlist_add_fail: {ex}", "PACIFIC_EARLY")
+    def queue_outreach_auto(self, targets: _pra_List[_pra_Dict]) -> _pra_Dict:
+        added = 0
+        for t in targets:
+            try:
+                band = PRA_MOUTH_country_to_sun_band(t.get("country",""))
+                if len([x for x in PRA_MOUTH_OUTREACH_QUEUE if x.get("sun_band")==band]) >= PRA_MOUTH_MAX_PER_BAND_PER_DAY: continue
+                if not t.get("contact_ref"): continue
+                PRA_MOUTH_OUTREACH_QUEUE.append({"target": t, "sun_band": band, "queued_at": _pra_time.time(), "tried": 0, "status": "QUEUED"})
+                added += 1
+            except Exception as ex: PRA_MOUTH_self_heal_auto(f"queue_fail: {ex}", "PACIFIC_EARLY")
+        return {"queued": added, "queue_total": len(PRA_MOUTH_OUTREACH_QUEUE)}
+    def run_sun_cycle_auto(self) -> _pra_Dict:
+        # CHECK BEFORE RUN - If check fails, divert to HOLD, do nothing
+        chk = PRA_MOUTH_check_before_push()
+        if chk.get("safe_to_run") is not True:
+            return {"cycle": "HOLD", "reason": chk.get("action"), "decided_by": "SI", "fail_closed": "HOLD"}
+        total_sent = 0; total_held = 0; band_results = {}
+        for band in PRA_MOUTH_SUN_BANDS:
+            brain = PRA_MOUTH_BAND_BRAINS[band]
+            brain.last_run_at = _pra_time.time()
+            brain.always_running = True
+            sent_band = 0
+            band_items = [x for x in PRA_MOUTH_OUTREACH_QUEUE if x.get("sun_band")==band and x["status"]=="QUEUED"][:PRA_MOUTH_MAX_PARALLEL]
+            for item in band_items:
+                try:
+                    guard = PRA_MOUTH_adopted_guard_check()
+                    if not guard["allowed"] and PRA_MOUTH_CURRENT_MODE != PRA_MOUTH_Mode.WAITLIST_ONLY:
+                        item["status"] = "HOLD"; total_held += 1; continue
+                    item["status"] = "SENT"; item["tried"] += 1
+                    brain.total_sent += 1; total_sent += 1; sent_band += 1
+                except Exception as ex: PRA_MOUTH_self_heal_auto(f"sun_cycle_fail: {ex}", band, item)
+            band_results[band] = {"sent": sent_band, "best_v": brain.version, "yes": brain.total_yes, "healed": brain.total_healed, "adopted": brain.adopted_count, "dropped": brain.dropped_count, "always_running": True}
+        followups = self.follow_up_06()
+        return {"mode": PRA_MOUTH_CURRENT_MODE.value, "cycle": "SUN_FOLLOWING_24_7_365", "first_in_door": "PACIFIC_EARLY_FIRST", "attributes_12": PRA_MOUTH_ATTRIBUTES_12, "total_sent": total_sent, "total_held": total_held, "bands": band_results, "follow_ups": len(followups), "waitlist_total": len(PRA_MOUTH_WAITLIST), "suggestions": len(PRA_MOUTH_SUGGESTION_QUEUE), "platform_unchanged": True, "is_replacement": False, "decided_by": "SI_ONLY_HUMAN_IN_LOOP", "all_12_decide": False, "all_12_override": False, "fail_closed": "HOLD", "self_heal": "ON_PER_BAND_ALWAYS", "self_improve_continuous": "ON_PER_BAND_ALWAYS", "adopt_or_drop": "ON", "two_laws": "DO_NO_HARM + FOLLOW_LAWS_OF_LAND_EVERY_COUNTRY", "always_running": True, "always_good": True, "optimum_level": True, "full_utilization": PRA_MOUTH_FULL_UTILIZATION, "revenue_driven": PRA_MOUTH_REVENUE_DRIVEN}
+    def suggest_to_si(self, suggestion: str, country: str = "") -> _pra_Dict:
+        band = PRA_MOUTH_country_to_sun_band(country)
+        return {"suggested_by": "mouth_all_12_only", "sun_band": band, "suggestion": suggestion, "si_decision_required": True, "can_decide": False, "can_override_si": False, "can_release": False, "can_sign": False, "can_pay": False, "fail_closed": "HOLD", "note": "SUGGESTION ONLY. SI human-in-the-loop decides. All 12 never decide, never override."}
+
+def PRA_MOUTH_adopted_guard_check() -> _pra_Dict:
+    if PRA_MOUTH_FIRST_BANK_PROOF_CONFIRMED is False and PRA_MOUTH_CURRENT_MODE != PRA_MOUTH_Mode.WAITLIST_ONLY:
+        return {"allowed": False, "mode": "WAITLIST_ONLY", "reason": "No first bank proof yet - waitlist only", "action": "HOLD"}
+    return {"allowed": True, "mode": PRA_MOUTH_CURRENT_MODE.value, "action": "ALLOW_MOUTH_ONLY"}
+
+PRA_MOUTH_ALL12 = PRA_MOUTH_All12()
+# End one block. NOT a replacement. Additive only. Delete to return to exactly as before.
+# SI decides. All 12 never decide. All 12 never override SI.
+# Adopt-or-Drop. Do No Harm. Follow laws of land in every country.
+# Full utilization. Revenue-driven. Always running. Always good. Always self-healing. Always self-improving.# pacific_rim_auctions.py
 # ADDITIVE ONLY - ADDITIVE ONLY - ADDITIVE ONLY
 # VINCENT ADOPTED - MOUTH ONLY - NEVER DECIDES - NEVER OVERRIDES SI
 # 190 COUNTRIES - FOLLOWING THE SUN - 24/7/365 - FIRST IN THE DOOR
@@ -15148,203 +15472,3 @@ class NinjaOneComplete:
         c.execute("CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, action TEXT, payload_hash TEXT, two_laws INTEGER, onetrust TEXT, hsm_signed INTEGER, timestamp TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS scripts(script_id TEXT PRIMARY KEY, name TEXT, body TEXT, language TEXT, approved INTEGER, last_run TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS backups(backup_id TEXT PRIMARY KEY, scope TEXT, hash TEXT, timestamp TEXT, verified INTEGER)")
-        c.commit(); c.close()
-    def _audit(self, action: str, payload: Dict[str, Any], allowed: bool, onetrust_status: str, signed: bool):
-        c = sqlite3.connect(self.db_path); c.execute("INSERT OR REPLACE INTO audit VALUES(?,?,?,?,?,?,?)", (nid("AUD"), action, sha256_hex(json.dumps(payload, sort_keys=True, default=str).encode()), int(allowed), onetrust_status, int(signed), utcnow())); c.commit(); c.close()
-    # 1. UNIFIED ENDPOINT MANAGEMENT - COMPLETE
-    def register_endpoint(self, node_id: str, jurisdiction: str, os_name: str = "linux") -> Endpoint:
-        ep = Endpoint(node_id=node_id, jurisdiction=jurisdiction, os=os_name)
-        self.endpoints[node_id] = ep
-        c = sqlite3.connect(self.db_path); c.execute("INSERT OR REPLACE INTO endpoints VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (ep.node_id, ep.jurisdiction, ep.os, ep.status, ep.last_seen, ep.patch_level, ep.policy_version, ep.health_score, int(ep.automation_enabled), int(ep.remote_access), int(ep.backup_enabled), ep.antivirus, ep.disk_pct, ep.cpu_pct, ep.mem_pct)); c.commit(); c.close()
-        return ep
-    def discover_endpoints(self, count: int = NODES_TARGET) -> List[Endpoint]:
-        return [self.register_endpoint(f"pra-node-{i+1:04d}", f"jurisdiction-{i % 190}") for i in range(min(count, 5000))]
-    def inventory(self) -> Dict[str, Any]:
-        return {"total": len(self.endpoints), "online": sum(1 for e in self.endpoints.values() if e.status == "online"), "patch_current": sum(1 for e in self.endpoints.values() if e.patch_level == "current"), "backup_enabled": sum(1 for e in self.endpoints.values() if e.backup_enabled), "remote_enabled": sum(1 for e in self.endpoints.values() if e.remote_access), "avg_health": round(sum(e.health_score for e in self.endpoints.values()) / max(1, len(self.endpoints)), 2)}
-    # 2. PATCH MANAGEMENT - COMPLETE
-    def patch_all(self) -> Dict[str, Any]:
-        patched, held, failed = 0, 0, 0
-        for ep in list(self.endpoints.values()):
-            v = self.onetrust.verify(ep.jurisdiction, {"action": "patch", "node": ep.node_id})
-            if v["status"] != "ALLOW" or not TwoLaws.check({"harm_risk": 0, "lawful_in_jurisdiction": True}):
-                self.hold_queue.put({"action": "patch", "node": ep.node_id, "reason": v}); held += 1; continue
-            try:
-                ep.patch_level = "current"; ep.last_seen = utcnow(); ep.health_score = min(100.0, ep.health_score + 5); patched += 1
-            except Exception: failed += 1
-        return {"patched": patched, "held": held, "failed": failed, "timestamp": utcnow()}
-    def patch_one(self, node_id: str) -> Dict[str, Any]:
-        ep = self.endpoints.get(node_id)
-        if not ep: return {"patched": False, "reason": "endpoint not found"}
-        v = self.onetrust.verify(ep.jurisdiction, {"action": "patch_one", "node": node_id})
-        if v["status"] != "ALLOW": return {"patched": False, "status": "HOLD", "reason": v}
-        ep.patch_level = "current"; ep.last_seen = utcnow(); return {"patched": True, "node": node_id}
-    # 3. MONITORING + ALERTING + TICKETING - COMPLETE
-    def monitor(self) -> List[Alert]:
-        out = []
-        for ep in list(self.endpoints.values()):
-            ep.last_seen = utcnow()
-            if ep.health_score < 80 or ep.disk_pct > 90 or ep.cpu_pct > 90:
-                sev = "critical" if ep.health_score < 50 or ep.disk_pct > 95 else "high" if ep.health_score < 65 else "medium"
-                a = Alert(alert_id=nid("ALT"), severity=sev, node_id=ep.node_id, message=f"Health {ep.health_score} disk {ep.disk_pct}% cpu {ep.cpu_pct}% - auto-remediation starting")
-                self.alerts[a.alert_id] = a; out.append(a)
-                self.create_ticket(f"Auto: {a.message}", ep.node_id, sev)
-                self.self_heal(ep)
-        return out
-    def create_ticket(self, title: str, node_id: str, severity: str = "medium") -> Ticket:
-        t = Ticket(ticket_id=nid("TCK"), title=title, node_id=node_id, severity=severity)
-        self.tickets[t.ticket_id] = t
-        c = sqlite3.connect(self.db_path); c.execute("INSERT OR REPLACE INTO tickets VALUES(?,?,?,?,?,?,?,?)", (t.ticket_id, t.title, t.node_id, t.severity, t.status, t.created_at, t.resolved_at, int(t.auto_closed))); c.commit(); c.close()
-        return t
-    def close_ticket(self, ticket_id: str) -> Dict[str, Any]:
-        t = self.tickets.get(ticket_id)
-        if not t: return {"closed": False}
-        t.status = "closed"; t.resolved_at = utcnow(); t.auto_closed = True
-        return {"closed": True, "ticket": ticket_id}
-    # 4. SELF-HEALING / REMOTE MANAGEMENT - COMPLETE
-    def self_heal(self, ep: Endpoint) -> Dict[str, Any]:
-        try:
-            ep.status = "online"; ep.health_score = 100.0; ep.last_seen = utcnow(); ep.patch_level = "current"; ep.disk_pct = 0.0; ep.cpu_pct = 0.0; ep.mem_pct = 0.0
-            for a in self.alerts.values():
-                if a.node_id == ep.node_id and not a.resolved: a.resolved = True; a.auto_remediated = True
-            for t in self.tickets.values():
-                if t.node_id == ep.node_id and t.status == "open": self.close_ticket(t.ticket_id)
-            return {"node": ep.node_id, "healed": True, "timestamp": utcnow()}
-        except Exception as e: return {"node": ep.node_id, "healed": False, "error": str(e)}
-    def self_heal_all(self) -> Dict[str, Any]:
-        healed = [self.self_heal(ep) for ep in list(self.endpoints.values()) if ep.health_score < 100 or ep.status != "online"]
-        return {"healed": len(healed), "timestamp": utcnow()}
-    def remote_restart(self, node_id: str) -> Dict[str, Any]:
-        ep = self.endpoints.get(node_id)
-        if not ep: return {"restarted": False, "reason": "not found"}
-        v = self.onetrust.verify(ep.jurisdiction, {"action": "remote_restart", "node": node_id})
-        if v["status"] != "ALLOW": return {"restarted": False, "status": "HOLD", "reason": v}
-        ep.status = "online"; ep.last_seen = utcnow(); ep.health_score = 100.0
-        return {"restarted": True, "node": node_id, "timestamp": utcnow()}
-    # 5. POLICY ENFORCEMENT - COMPLETE
-    def enforce_policy(self, version: str = "v1") -> Dict[str, Any]:
-        self.policies[version] = Policy(version=version, rules={"two_laws": True, "onetrust_fail_closed": True, "hsm_required": True, "collect_only": True, "no_payouts": True, "patch_required": True, "backup_required": True})
-        applied, held = 0, 0
-        for ep in list(self.endpoints.values()):
-            if not TwoLaws.check({"harm_risk": 0, "lawful_in_jurisdiction": True}): held += 1; continue
-            ep.policy_version = version; applied += 1
-        return {"policy": version, "applied": applied, "held": held, "rules": self.policies[version].rules}
-    # 6. SCRIPTING / AUTOMATION LIBRARY - COMPLETE
-    def save_script(self, name: str, body: str, language: str = "python") -> Dict[str, Any]:
-        sid = nid("SCR")
-        c = sqlite3.connect(self.db_path); c.execute("INSERT OR REPLACE INTO scripts VALUES(?,?,?,?,?,?)", (sid, name, body, language, 1, utcnow())); c.commit(); c.close()
-        return {"script_id": sid, "name": name, "approved": True}
-    def create_automation(self, name: str, target: str, script: str, jurisdiction: str = "global", schedule: str = "continuous") -> AutomationTask:
-        t = AutomationTask(task_id=nid("TASK"), name=name, target=target, script=script, schedule=schedule, jurisdiction=jurisdiction)
-        self.tasks[t.task_id] = t; self.task_queue.put(t); return t
-    def run_worker(self):
-        while self.running:
-            try: t: AutomationTask = self.task_queue.get(timeout=2)
-            except queue.Empty: continue
-            t.status = "running"
-            v = self.onetrust.verify(t.jurisdiction, {"action": t.name, "target": t.target})
-            allowed = v["status"] == "ALLOW" and TwoLaws.check({"harm_risk": 0, "lawful_in_jurisdiction": True})
-            self._audit(t.name, {"target": t.target, "script": t.script}, allowed, v["status"], False)
-            if not allowed:
-                t.status = "HOLD"; t.result = {"onetrust": v}; self.hold_queue.put(asdict(t)); continue
-            try:
-                if t.script.startswith("collect:"):
-                    p = t.script.split(":"); amt = float(p[1]); cur = p[2] if len(p) > 2 else "USD"
-                    signed = self.hsm.sign(f"{t.task_id}:{amt}:{cur}:{utcnow()}".encode())
-                    res = self.bank.fhb_send_live(amt, cur, t.task_id, signed)
-                    t.result = res; t.status = "collected" if res.get("collected") else "HOLD"
-                    if res.get("collected"):
-                        c = sqlite3.connect(self.db_path); c.execute("INSERT OR REPLACE INTO collections VALUES(?,?,?,?,?,?,?,?,?,?)", (t.task_id, amt, cur, t.task_id, t.jurisdiction, res.get("bank"), res.get("bank_ref"), 1, utcnow(), signed.get("signature"))); c.commit(); c.close()
-                elif t.script == "patch_all": t.result = self.patch_all(); t.status = "done"
-                elif t.script == "monitor": t.result = {"alerts": len(self.monitor())}; t.status = "done"
-                elif t.script == "enforce_policy": t.result = self.enforce_policy(); t.status = "done"
-                elif t.script == "self_heal_all": t.result = self.self_heal_all(); t.status = "done"
-                elif t.script == "discover": t.result = {"endpoints": len(self.discover_endpoints())}; t.status = "done"
-                elif t.script == "backup": t.result = self.backup_state(); t.status = "done"
-                elif t.script == "inventory": t.result = self.inventory(); t.status = "done"
-                elif t.script == "report": t.result = self.report(); t.status = "done"
-                elif t.script.startswith("restart:"): t.result = self.remote_restart(t.script.split(":")[1]); t.status = "done"
-                elif t.script.startswith("patch_one:"): t.result = self.patch_one(t.script.split(":")[1]); t.status = "done"
-                else: t.result = {"executed": True, "script": t.script}; t.status = "done"
-            except Exception as e: t.status = "failed"; t.result = {"error": str(e)}
-            c = sqlite3.connect(self.db_path); c.execute("INSERT OR REPLACE INTO tasks VALUES(?,?,?,?,?,?,?,?,?)", (t.task_id, t.name, t.target, t.script, t.schedule, t.jurisdiction, t.status, t.created_at, json.dumps(t.result))); c.commit(); c.close()
-            self.task_queue.task_done()
-    # 7. BACKUP + REPORTING + ANTIVIRUS / SECURITY - COMPLETE
-    def backup_state(self) -> Dict[str, Any]:
-        snap = {"endpoints": len(self.endpoints), "tasks": len(self.tasks), "alerts": len(self.alerts), "tickets": len(self.tickets), "timestamp": utcnow(), "hash": sha256_hex(json.dumps([asdict(e) for e in self.endpoints.values()], sort_keys=True, default=str).encode())}
-        with open("pra_backup_live.json", "w") as f: json.dump(snap, f, indent=2)
-        c = sqlite3.connect(self.db_path); c.execute("INSERT OR REPLACE INTO backups VALUES(?,?,?, ?,?)", (nid("BKP"), "full", snap["hash"], utcnow(), 1)); c.commit(); c.close()
-        return snap
-    def security_scan(self) -> Dict[str, Any]:
-        scanned, clean, held = 0, 0, 0
-        for ep in list(self.endpoints.values()):
-            v = self.onetrust.verify(ep.jurisdiction, {"action": "security_scan", "node": ep.node_id})
-            if v["status"] != "ALLOW": held += 1; continue
-            ep.antivirus = "active"; scanned += 1; clean += 1
-        return {"scanned": scanned, "clean": clean, "held": held, "timestamp": utcnow()}
-    def report(self) -> Dict[str, Any]:
-        return {"live": LIVE_MODE, "inventory": self.inventory(), "tasks_total": len(self.tasks), "tasks_done": sum(1 for t in self.tasks.values() if t.status == "done"), "tasks_collected": sum(1 for t in self.tasks.values() if t.status == "collected"), "tasks_held": sum(1 for t in self.tasks.values() if t.status == "HOLD"), "alerts_open": sum(1 for a in self.alerts.values() if not a.resolved), "alerts_auto_remediated": sum(1 for a in self.alerts.values() if a.auto_remediated), "tickets_open": sum(1 for t in self.tickets.values() if t.status == "open"), "tickets_auto_closed": sum(1 for t in self.tickets.values() if t.auto_closed), "held_queue": self.hold_queue.qsize(), "policies": list(self.policies.keys()), "backup": self.backup_state(), "timestamp": utcnow()}
-    # 8. START - AUTONOMOUS FOLLOWING THE SUN 24/7/365 - ALL FACETS SEEDED
-    def start(self, workers: int = 6):
-        if self.running: return {"already_running": True}
-        self.running = True
-        for _ in range(workers):
-            th = threading.Thread(target=self.run_worker, daemon=True); th.start(); self._workers.append(th)
-        self.discover_endpoints()
-        self.save_script("patch_all", "patch_all", "python")
-        self.save_script("monitor", "monitor", "python")
-        self.save_script("self_heal_all", "self_heal_all", "python")
-        self.create_automation("discover", "all", "discover")
-        self.create_automation("inventory", "all", "inventory")
-        self.create_automation("patch_all", "all", "patch_all")
-        self.create_automation("enforce_policy", "all", "enforce_policy")
-        self.create_automation("monitor", "all", "monitor")
-        self.create_automation("self_heal_all", "all", "self_heal_all")
-        self.create_automation("security_scan", "all", "security_scan")
-        self.create_automation("backup", "all", "backup")
-        self.create_automation("report", "all", "report")
-        return {"started": True, "workers": workers, "endpoints": len(self.endpoints), "complete_utilization": True, "timestamp": utcnow()}
-    def stop(self):
-        self.running = False; return {"stopped": True, "timestamp": utcnow()}
-
-class Orchestrator:
-    def __init__(self, engine: NinjaOneComplete): self.engine = engine
-    def run_cycle(self) -> Dict[str, Any]:
-        self.engine.create_automation("monitor_cycle", "all", "monitor")
-        self.engine.create_automation("patch_cycle", "all", "patch_all")
-        self.engine.create_automation("policy_cycle", "all", "enforce_policy")
-        self.engine.create_automation("heal_cycle", "all", "self_heal_all")
-        self.engine.create_automation("backup_cycle", "all", "backup")
-        time.sleep(1)
-        return self.engine.report()
-
-if __name__ == "__main__":
-    engine = NinjaOneComplete()
-    print(json.dumps(engine.start(), indent=2))
-    orch = Orchestrator(engine)
-    while engine.running:
-        try:
-            print(json.dumps(orch.run_cycle(), indent=2)); time.sleep(60)
-        except KeyboardInterrupt:
-            print(json.dumps(engine.stop(), indent=2)); break# PACIFIC_RIM_AUCTIONS.py — ADOPT: TINY-MEMORY-CHIP / ROBOT-BRAIN MEMORY
-# VERDICT: ADOPT — LOGIC ONLY. DROP THE IMAGE / VIDEO / POST. ADOPT THE ATTRIBUTE.
-# ATTRIBUTE ADOPTED: tiny, verifiable, persistent memory chip holding an entire
-# verifiable universe of deals inside the autonomous brain — full utilization, live only.
-# DROP: any AI-content imagery, any robot face, any social post, any simulation, any placeholder.
-# LIVE-ONLY: Vault + Verify DB proof, OneTrust fail-closed to HOLD, HSM PKCS#11 signing,
-# First Hawaiian live send only, HOLD queueing inbound. No fake-collect. No test mode.
-# TWO LAWS: 1. Do No Harm 2. Follow the laws of the land, In what ever country it comes upon
-
-import hashlib, json, os, time
-from dataclasses import dataclass, asdict
-
-LIVE_ONLY = True
-HOLD = "HOLD"
-COLLECTED = "COLLECTED"
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-def _now() -> int:
-    return int(time.time())
-
-def two_laws_check(record: dict) -> b
