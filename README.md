@@ -1,4 +1,123 @@
 # pacific_rim_auctions.py
+# Pacific Rim Auctions - SI - 48 Legal AI Tools - Live Only - Acting Custodian / Guardianship
+# Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
+# 190 Countries. Trigger 3 years, History back to 1845 for SEARCH ONLY - not for taking.
+# Custodian / Guardian = COURT APPOINTED ONLY. No self-appointment. No law manipulation.
+# Marketplace = 3-5% broker. Acquired Property = 100% ONLY after title transfer via court / state auction.
+# Collect-only to First Hawaiian Bank, ISO 20022. Fail-closed to HOLD.
+# SI = Synthetic Intelligence, Human-in-the-Loop. User out of operational loop.
+
+import hashlib, json, datetime
+from typing import Dict, Any, List
+from pydantic import BaseModel, Field, ValidationError
+
+LIVE_MODE = True
+RAIL_PRIMARY = "First Hawaiian Bank"
+TWO_LAWS = ["1 Do no harm", "2 Follow the laws of the land in each country entered"]
+TRIGGER_YEARS = 3.0
+SEARCH_BACK_TO = 1845  # Search history only - does NOT create ownership
+
+# YOUR 48 - VERIFIED ONE BY ONE BELOW IN verify_all_48()
+TOOLS_48 = [
+ {"rank": 1, "name": "Lexis+ AI", "attribute": "01_jurisdiction_law", "check": "Jurisdiction law found for country"},
+ {"rank": 2, "name": "Thomson Reuters CoCounsel", "attribute": "02_precedent_custodian", "check": "Precedent for court-appointed custodian exists"},
+ {"rank": 3, "name": "Vincent AI by Clio / vLex", "attribute": "03_statute_escheatment", "check": "Escheatment statute checked"},
+ {"rank": 4, "name": "Harvey AI", "attribute": "04_multi_jurisdiction_reasoning", "check": "Multi-jurisdiction reasoning passed"},
+ {"rank": 5, "name": "Bloomberg Law AI", "attribute": "05_holder_probate_docket", "check": "Holder / probate docket checked"},
+ {"rank": 6, "name": "Legora", "attribute": "06_due_diligence_owner_heir", "check": "Due diligence - owner + heir search done"},
+ {"rank": 7, "name": "Luminance", "attribute": "07_title_lien_review", "check": "Title + lien review passed"},
+ {"rank": 8, "name": "LuMay AI", "attribute": "08_cross_border_treaty", "check": "Cross-border treaty checked"},
+ {"rank": 9, "name": "Noxtua", "attribute": "09_eu_civil_gdpr", "check": "EU civil + GDPR checked"},
+ {"rank": 10, "name": "Doctrine", "attribute": "10_france_eu_case", "check": "France/EU case law checked"},
+ {"rank": 11, "name": "Lexroom", "attribute": "11_italy_eu_civil", "check": "Italy/EU civil checked"},
+ {"rank": 12, "name": "HAQQ Legal AI", "attribute": "12_gcc_latam_heir", "check": "GCC/LATAM heir rules checked"},
+ {"rank": 13, "name": "RuleX", "attribute": "13_latam_spain_statute", "check": "LATAM/Spain statute checked"},
+ {"rank": 14, "name": "Newcode", "attribute": "14_nordics_succession", "check": "Nordics succession checked"},
+ {"rank": 15, "name": "eLaw", "attribute": "15_brazil_probate", "check": "Brazil probate checked"},
+ {"rank": 16, "name": "Ironclad AI", "attribute": "16_custodian_agreement", "check": "Custodian agreement tracked"},
+ {"rank": 17, "name": "Kira / Litera Lito", "attribute": "17_extraction_deed", "check": "Deed / lien / tax extracted"},
+ {"rank": 18, "name": "Spellbook", "attribute": "18_petition_drafting", "check": "Petition drafted - no false citations"},
+ {"rank": 19, "name": "DocuSign IAM", "attribute": "19_signed_proof", "check": "Signed proof + HSM signature"},
+ {"rank": 20, "name": "ContractPodAi Leah", "attribute": "20_fee_transparency", "check": "Fee clear: 3-5% broker, 100% only if own title"},
+ {"rank": 21, "name": "Evisort", "attribute": "21_reclaim_appeal_terms", "check": "Reclaim + appeal terms extracted"},
+ {"rank": 22, "name": "Ivo", "attribute": "22_conflict_risk", "check": "Conflict + risk checked"},
+ {"rank": 23, "name": "Robin AI", "attribute": "23_scope_manage_not_own", "check": "Scope = manage, not own, unless title transfers"},
+ {"rank": 24, "name": "LinkSquares", "attribute": "24_record_preservation", "check": "Records preserved"},
+ {"rank": 25, "name": "Juro AI", "attribute": "25_government_filing", "check": "Government filing done"},
+ {"rank": 26, "name": "Genie AI", "attribute": "26_petition_template", "check": "Petition template by country"},
+ {"rank": 27, "name": "Zip", "attribute": "27_intake_triage", "check": "Intake triage done"},
+ {"rank": 28, "name": "Relativity aiR", "attribute": "28_discovery_owner_docs", "check": "Discovery - owner docs found / searched"},
+ {"rank": 29, "name": "Everlaw AI", "attribute": "29_probate_review", "check": "Probate review done"},
+ {"rank": 30, "name": "DISCO Cecilia", "attribute": "30_claim_review", "check": "Claim review done"},
+ {"rank": 31, "name": "Lex Machina", "attribute": "31_court_analytics", "check": "Court analytics - correct court selected"},
+ {"rank": 32, "name": "Pre/Dicta", "attribute": "32_judge_analytics", "check": "Judge / federal court checked"},
+ {"rank": 33, "name": "Clearbrief", "attribute": "33_cite_check", "check": "Cite-check passed - no hallucinated cases"},
+ {"rank": 34, "name": "StrongSuit", "attribute": "34_draft_no_false", "check": "Draft - no false citations"},
+ {"rank": 35, "name": "PatentPal", "attribute": "35_ip_check", "check": "IP check - patent / IP assets"},
+ {"rank": 36, "name": "Clio Work / Duo / Grow", "attribute": "36_case_management", "check": "Case managed in Clio - 130+ countries"},
+ {"rank": 37, "name": "Fastcase", "attribute": "37_us_research", "check": "US research done"},
+ {"rank": 38, "name": "Ask iManage", "attribute": "38_doc_management", "check": "Docs managed"},
+ {"rank": 39, "name": "NetDocuments ndMAX", "attribute": "39_doc_search", "check": "Doc search across deeds"},
+ {"rank": 40, "name": "AI Lawyer", "attribute": "40_multi_jurisdiction_quick", "check": "Multi-jurisdiction quick check"},
+ {"rank": 41, "name": "Descrybe.ai", "attribute": "41_us_opinions", "check": "US opinions on custodianship checked"},
+ {"rank": 42, "name": "JUPUS", "attribute": "42_germany_dach", "check": "Germany/DACH checked"},
+ {"rank": 43, "name": "Lawmatics", "attribute": "43_claimant_intake", "check": "Claimant / heir intake done"},
+ {"rank": 44, "name": "DoNotPay", "attribute": "44_claimant_rights", "check": "Claimant rights disclosed"},
+ {"rank": 45, "name": "Anthropic Claude", "attribute": "45_understanding_docs", "check": "Understanding - wills / probate understood"},
+ {"rank": 46, "name": "OpenAI ChatGPT", "attribute": "46_reasoning_synthesis", "check": "Reasoning - 48 tools synthesized"},
+ {"rank": 47, "name": "Google Gemini", "attribute": "47_localization_language", "check": "Localization - local language"},
+ {"rank": 48, "name": "Microsoft 365 Copilot Researcher", "attribute": "48_regulator_research", "check": "Regulator research - regulator notified"},
+]
+
+class Asset(BaseModel):
+    asset_id: str
+    country: str
+    asset_type: str
+    value: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    years_unclaimed: float = Field(ge=0)
+    year_abandoned: int = Field(ge=1845, le=2026)
+    # Court appointment - REQUIRED
+    judicial_proceeding_filed: bool = False
+    court_name: str = ""
+    court_order_id: str = ""
+    custodian_appointed: bool = False
+    guardian_appointed: bool = False
+    guardianship_order_id: str = ""
+    title_transferred_to_us: bool = False
+    title_deed_hash: str = ""
+    # 48 checks - all must be True for LEGAL_COLLECT
+    checks_48: Dict[str, bool] = Field(default_factory=dict)
+    si_approved: bool = False
+    hsm_signed: bool = False
+
+def hsm_sign_live(p: dict) -> str:
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode() + b"HSM-LIVE").hexdigest()
+
+def audit_log(e: dict) -> dict:
+    e["timestamp"] = datetime.datetime.utcnow().isoformat()
+    e["hash"] = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+    e["signature"] = hsm_sign_live(e)
+    return e
+
+def verify_all_48(a: Asset) -> List[str]:
+    # Verify each of the 48 one by one - returns list of failures
+    fails = []
+    for tool in TOOLS_48:
+        attr = tool["attribute"]
+        if not a.checks_48.get(attr, False):
+            fails.append(f"{tool['rank']:02d} {tool['name']} - {attr} - FAILED: {tool['check']}")
+    return fails
+
+def run_engine(d: dict) -> Dict[str, Any]:
+    if not LIVE_MODE:
+        return {"status": "HOLD", "reason": "Not live - live only"}
+    try:
+        a = Asset(**d)
+    except ValidationError as e:
+        return {"status": "HOLD", "reason": "Pydantic validation", "error": str(e)}
+    if a.years_unclaimed < TRIGGER_YEARS:
+        return {"status": "HOLD", "reason": "Under 3# pacific_rim_auctions.py
 # Pacific Rim Auctions - SI - Acting Custodian / Acting Ownership - LEGAL ONLY
 # Law: Custodian appointed ONLY by COURT in judicial proceeding
 # HRS 414-413, FL 607.1432 - "A court may appoint one or more custodians to manage"
@@ -18411,37 +18530,4 @@ RENDER = {
     "engine": "Render runs the platform live across 190 countries",
     "live": "Live only - no sandbox, no demo, no simulation",
     "always_on": "24/7/365 - follows the sun - never sleeps - Live",
-    "auto_deploy": " 【entity-GitHub¦canonical_name=GITHUB】 push = Render live",
-    "self_healing": "Self-heals, auto-scales - Live",
-    "push": "Render pushes collected live revenue COLLECTIVELY to Bank Of Rails - from all 190 countries",
-}
-
-# ------------------------------------------------------------
-# BANK OF RAILS - LIVE ANCHOR DESTINATION
-# Primary Anchor: First Hawaiian Bank - ISO 20022 - Collect Only
-# Failover Anchor: Kauai Federal Credit Union - Automatic Backup
-# Stripe + 【entity-PayPal¦canonical_name=PayPal】 EXCLUDED - Direct to Bank Of Rails only
-# ------------------------------------------------------------
-BANK_PRIMARY_URL = os.environ.get("FIRST_HAWAIIAN_RAIL_URL", "")
-BANK_FAILOVER_URL = os.environ.get("KAUAI_FEDERAL_RAIL_URL", "")
-BANK_API_KEY = os.environ.get("BANK_RAIL_API_KEY", "")
-
-ANCHOR_BANKS = {
-    "PRIMARY_ANCHOR": "FIRST_HAWAIIAN_BANK",
-    "PRIMARY_RAIL": "ISO_20022",
-    "FAILOVER_ANCHOR": "KAUAI_FEDERAL_CREDIT_UNION",
-    "MODE": "COLLECT_ONLY_INBOUND_ONLY_LIVE_190_COUNTRIES",
-}
-
-# ------------------------------------------------------------
-# 190 COUNTRIES - FOLLOWING THE SUN - LIVE
-# Sun rises in Pacific, moves west to east, returns to Hawaii
-# Platform is first in the door as soon as doors open, sometimes before sunrise
-# ------------------------------------------------------------
-TOTAL_COUNTRIES = 190
-
-SUN_ZONES_190 = [
-    {"zone": "ZONE 1 - PACIFIC / HAWAII / OCEANIA", "covers": "Hawaii, Fiji, Tonga, Samoa, New Zealand, Australia, Papua New Guinea, Pacific Islands - Doors open first"},
-    {"zone": "ZONE 2 - ASIA / EAST ASIA", "covers": "Japan, South Korea, China, Taiwan, Philippines, Vietnam, Thailand, Malaysia, Singapore, Indonesia - Doors open next"},
-    {"zone": "ZONE 3 - SOUTH ASIA / INDIA / MIDDLE EAST", "covers": "India, Pakistan, Bangladesh, Sri Lanka, Nepal, UAE, Saudi Arabia, Qatar, Kuwait, Israel, Turkey - Doors open next"},
-    {"zon
+    "auto_deploy": " 【ent
