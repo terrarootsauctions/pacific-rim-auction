@@ -6,7 +6,251 @@
 # Two Laws: 1 Do no harm, 2 Follow the laws of the land in each country entered
 # 190 Countries, 24/7/365 Following Sun, 5000 Nodes, First In Door = First To File
 # Marketplace = 3-5% broker. Finder = tiered fee with agreement. Owner with Title = 100%.
+# Custodian/Guardian = COURT APPOINTED ONLY. Collect-only to First Hawaiian Bank ISO# pacific_rim_auctions.py
+# Pacific Rim Auctions - SI - 48 Tools + 10 Upgrades Total - Live Only - Full Utilization
+# MANDATE: We take ONLY what we own. At the point by law. Law creates law through legislature and court.
+# Maximize ownership by law, in every facet, using all 48 tools.
+# Two Laws: 1 Do no harm, 2 Follow laws of land in each country entered
+# 190 Countries, 24/7/365 Following Sun, 5000 Nodes, First In Door = First To File
+# Marketplace = 3-5% broker. Finder = tiered fee with agreement. Owner with Title = 100%.
 # Custodian/Guardian = COURT APPOINTED ONLY. Collect-only to First Hawaiian Bank ISO 20022.
+# Upgrades 1-5: Auto-file, Deeper heir search, 7 auction doors, Model bill, Oldest-first
+# Upgrades 6-10: Predict early, Bulk file, Buy lien / become creditor, State partner fast lane, Hourly law watcher
+# Live only. Fail-closed to HOLD. SI human-in-loop. User out of operational loop.
+
+import hashlib, json, datetime
+from typing import Dict, Any, List
+from pydantic import BaseModel, Field, ValidationError
+
+LIVE_MODE = True
+RAIL_PRIMARY = "First Hawaiian Bank"
+NODES = 5000
+COUNTRIES = 190
+TRIGGER_YEARS = 3.0
+SEARCH_BACK_TO = 1845
+MANDATE = "We take ONLY what we own. At the point by law. Law creates law through legislature and court. Maximize ownership by law."
+FACETS = ["real_estate","bank_account","insurance","securities","crypto","royalties","mineral","patent_ip","estate","business","yacht","vehicle","art","unclaimed_revenue","government_vehicle","zombie_property","ultra_luxury"]
+AUCTION_DOORS = ["state_escheatment_auction","court_ordered_probate_sale","tax_sale","lien_sale","foreclosure_sale","customs_sale","bankruptcy_sale"]
+TOOLS_48 = [
+ {"rank": 1, "name": "Lexis+ AI", "attribute": "01_jurisdiction_law"},
+ {"rank": 2, "name": "Thomson Reuters CoCounsel", "attribute": "02_precedent_custodian"},
+ {"rank": 3, "name": "Vincent AI / vLex", "attribute": "03_statute_escheatment"},
+ {"rank": 4, "name": "Harvey AI", "attribute": "04_multi_jurisdiction_reasoning"},
+ {"rank": 5, "name": "Bloomberg Law AI", "attribute": "05_holder_probate_docket"},
+ {"rank": 6, "name": "Legora", "attribute": "06_due_diligence_owner_heir"},
+ {"rank": 7, "name": "Luminance", "attribute": "07_title_lien_review"},
+ {"rank": 8, "name": "LuMay AI", "attribute": "08_cross_border_treaty"},
+ {"rank": 9, "name": "Noxtua", "attribute": "09_eu_civil_gdpr"},
+ {"rank": 10, "name": "Doctrine", "attribute": "10_france_eu_case"},
+ {"rank": 11, "name": "Lexroom", "attribute": "11_italy_eu_civil"},
+ {"rank": 12, "name": "HAQQ Legal AI", "attribute": "12_gcc_latam_heir"},
+ {"rank": 13, "name": "RuleX", "attribute": "13_latam_spain_statute"},
+ {"rank": 14, "name": "Newcode", "attribute": "14_nordics_succession"},
+ {"rank": 15, "name": "eLaw", "attribute": "15_brazil_probate"},
+ {"rank": 16, "name": "Ironclad AI", "attribute": "16_custodian_agreement"},
+ {"rank": 17, "name": "Kira / Litera Lito", "attribute": "17_extraction_deed"},
+ {"rank": 18, "name": "Spellbook", "attribute": "18_petition_drafting"},
+ {"rank": 19, "name": "DocuSign IAM", "attribute": "19_signed_proof"},
+ {"rank": 20, "name": "ContractPodAi Leah", "attribute": "20_fee_transparency"},
+ {"rank": 21, "name": "Evisort", "attribute": "21_reclaim_appeal_terms"},
+ {"rank": 22, "name": "Ivo", "attribute": "22_conflict_risk"},
+ {"rank": 23, "name": "Robin AI", "attribute": "23_scope_manage_not_own"},
+ {"rank": 24, "name": "LinkSquares", "attribute": "24_record_preservation"},
+ {"rank": 25, "name": "Juro AI", "attribute": "25_government_filing"},
+ {"rank": 26, "name": "Genie AI", "attribute": "26_petition_template"},
+ {"rank": 27, "name": "Zip", "attribute": "27_intake_triage"},
+ {"rank": 28, "name": "Relativity aiR", "attribute": "28_discovery_owner_docs"},
+ {"rank": 29, "name": "Everlaw AI", "attribute": "29_probate_review"},
+ {"rank": 30, "name": "DISCO Cecilia", "attribute": "30_claim_review"},
+ {"rank": 31, "name": "Lex Machina", "attribute": "31_court_analytics"},
+ {"rank": 32, "name": "Pre/Dicta", "attribute": "32_judge_analytics"},
+ {"rank": 33, "name": "Clearbrief", "attribute": "33_cite_check"},
+ {"rank": 34, "name": "StrongSuit", "attribute": "34_draft_no_false"},
+ {"rank": 35, "name": "PatentPal", "attribute": "35_ip_check"},
+ {"rank": 36, "name": "Clio Work / Duo / Grow", "attribute": "36_case_management"},
+ {"rank": 37, "name": "Fastcase", "attribute": "37_us_research"},
+ {"rank": 38, "name": "Ask iManage", "attribute": "38_doc_management"},
+ {"rank": 39, "name": "NetDocuments ndMAX", "attribute": "39_doc_search"},
+ {"rank": 40, "name": "AI Lawyer", "attribute": "40_multi_jurisdiction_quick"},
+ {"rank": 41, "name": "Descrybe.ai", "attribute": "41_us_opinions"},
+ {"rank": 42, "name": "JUPUS", "attribute": "42_germany_dach"},
+ {"rank": 43, "name": "Lawmatics", "attribute": "43_claimant_intake"},
+ {"rank": 44, "name": "DoNotPay", "attribute": "44_claimant_rights"},
+ {"rank": 45, "name": "Anthropic Claude", "attribute": "45_understanding_docs"},
+ {"rank": 46, "name": "OpenAI ChatGPT", "attribute": "46_reasoning_synthesis"},
+ {"rank": 47, "name": "Google Gemini", "attribute": "47_localization_language"},
+ {"rank": 48, "name": "Microsoft 365 Copilot Researcher", "attribute": "48_regulator_research"},
+]
+FINDERS_FEE_TIERS = [{"up_to": 10000, "pct": 0.30},{"up_to": 100000, "pct": 0.20},{"up_to": 1000000, "pct": 0.15},{"up_to": 999999999999, "pct": 0.10}]
+STATE_CAPS = {"HI": 0.15, "CA": 0.10, "FL": 0.15, "NY": 0.15, "TX": 0.20, "default": 0.15}
+
+class Asset(BaseModel):
+    asset_id: str
+    country: str
+    facet: str
+    value: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    years_unclaimed: float = Field(ge=0)
+    year_abandoned: int = Field(ge=1845, le=2026)
+    node_id: int = Field(ge=0, le=4999)
+    # UPGRADE 6: Predict early
+    predict_flag_2yr: bool = False
+    predict_flag_2_5yr: bool = False
+    tax_unpaid_years: float = 0
+    probate_no_heir_days: int = 0
+    dormant_years: float = 0
+    # UPGRADE 8: Buy lien / creditor
+    lien_amount: float = 0
+    lien_purchased: bool = False
+    lien_certificate_hash: str = ""
+    creditor_position: bool = False
+    # UPGRADE 9: State partner
+    state_partner_agreement: bool = False
+    state_partner_country: str = ""
+    # Heir search
+    heir_search_done_48_tools: bool = False
+    heir_search_genealogy_done: bool = False
+    heir_search_probate_done: bool = False
+    heir_search_obituary_done: bool = False
+    heir_search_immigration_done: bool = False
+    heir_found: bool = False
+    owner_found: bool = False
+    notice_published: bool = False
+    reclaim_window_expired: bool = False
+    auto_file_at_window_expiry: bool = True
+    auto_filed_at: str = ""
+    judicial_proceeding_filed: bool = False
+    court_order_id: str = ""
+    custodian_appointed: bool = False
+    guardian_appointed: bool = False
+    guardianship_order_id: str = ""
+    auction_door_used: str = ""
+    state_auction_purchase: bool = False
+    court_ordered_sale_purchase: bool = False
+    any_auction_purchase: bool = False
+    title_transferred_to_us: bool = False
+    title_deed_hash: str = ""
+    checks_48: Dict[str, bool] = Field(default_factory=dict)
+    si_approved: bool = False
+    hsm_signed: bool = False
+    first_in_door: bool = False
+    role: str = "custodian"
+    has_signed_finder_agreement: bool = False
+    state: str = "default"
+    county: str = ""
+    judge_id: str = ""
+
+def hsm_sign_live(p: dict) -> str:
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode() + b"HSM-LIVE").hexdigest()
+def audit_log(e: dict) -> dict:
+    e["timestamp"] = datetime.datetime.utcnow().isoformat()
+    e["hash"] = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+    e["signature"] = hsm_sign_live(e)
+    return e
+def verify_all_48(a: Asset) -> List[str]:
+    return [f"{t['rank']:02d} {t['name']} - {t['attribute']} FAILED" for t in TOOLS_48 if not a.checks_48.get(t["attribute"], False)]
+def calc_finder(value: float, state: str, has_agree: bool, owner_found: bool) -> Dict[str, Any]:
+    if not has_agree or not owner_found: return {"status": "HOLD", "reason": "Need signed agreement + owner found", "fee": 0}
+    tier = next(t for t in FINDERS_FEE_TIERS if value <= t["up_to"])
+    cap = STATE_CAPS.get(state, STATE_CAPS["default"])
+    pct = min(tier["pct"], cap)
+    return {"status": "LEGAL_FINDER_FEE", "pct": pct, "fee": value * pct, "owner_gets": value * (1-pct)}
+def rank_priority(assets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def score(x: Dict[str, Any]) -> float:
+        age = 2026 - x.get("year_abandoned", 2026)
+        val = x.get("value", 0)
+        heir_penalty = 1000000 if x.get("heir_found") or x.get("owner_found") else 0
+        lien_bonus = 50000 if x.get("lien_purchased") else 0
+        partner_bonus = 50000 if x.get("state_partner_agreement") else 0
+        return age * 1000 + val / 1000 - heir_penalty + lien_bonus + partner_bonus
+    return sorted(assets, key=score, reverse=True)
+def model_bill_petition(country: str) -> Dict[str, Any]:
+    bill = "After exhaustive 48-tool heir search + public notice + reclaim window expiry with no heir found, court-appointed custodian shall have priority to purchase at auction. Title transfers on deed."
+    return {"status": "PETITION_TO_LEGISLATURE", "country": country, "model_bill": bill, "filed_by": "Pacific Rim Auctions", "note": "Legislature / court changes law. Tools draft and file petition. Code follows new law when enacted.", "mandate": MANDATE}
+# UPGRADE 6: Predict early - flag at 2yr / 2.5yr so we file at 00:00:01 on day 3yr
+def predict_early(a: Asset) -> Dict[str, Any]:
+    if a.tax_unpaid_years >= 2 or a.probate_no_heir_days >= 90 or a.dormant_years >= 2:
+        return {"predict": True, "flag": "WATCH - Will become unclaimed soon", "action": "Pre-search heirs now, pre-draft petition, file at 00:00:01 on 3yr mark", "asset_id": a.asset_id}
+    return {"predict": False}
+# UPGRADE 7: Bulk file - 100 assets, same county/country/judge, one petition
+def bulk_file(assets: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if not assets: return {"status": "HOLD", "reason": "No assets"}
+    groups: Dict[str, List[str]] = {}
+    for x in assets:
+        k = f"{x.get('country','')}|{x.get('county','')}|{x.get('judge_id','')}"
+        groups.setdefault(k, []).append(x.get("asset_id",""))
+    bulks = [{"group": k, "count": len(v), "asset_ids": v, "petition_type": "BULK - One petition for all in group"} for k,v in groups.items()]
+    return {"status": "BULK_FILED", "groups": bulks, "total_assets": len(assets), "note": "Court clears docket faster with bulk"}
+# UPGRADE 8: Buy lien - become creditor, paid first, priority to buy
+def buy_lien(a: Asset) -> Dict[str, Any]:
+    if a.lien_amount <= 0: return {"status": "NO_LIEN", "asset_id": a.asset_id}
+    if not a.lien_purchased: return {"status": "BUY_LIEN", "asset_id": a.asset_id, "lien_amount": a.lien_amount, "action": "Buy tax lien / lien certificate at county sale - becomes creditor"}
+    return {"status": "CREDITOR", "asset_id": a.asset_id, "creditor_position": True, "priority": "Paid first at auction + priority to purchase", "certificate": a.lien_certificate_hash}
+# UPGRADE 9: State partner fast lane
+def state_partner(a: Asset) -> Dict[str, Any]:
+    if not a.state_partner_agreement: return {"status": "NO_PARTNER", "action": "Offer state: We do 48-tool search free, publish notice, bring buyer. State keeps escheatment fee. We get priority purchase."}
+    return {"status": "STATE_PARTNER_FAST_LANE", "country": a.state_partner_country, "benefit": "Priority purchase + faster custodian appointment", "asset_id": a.asset_id}
+# UPGRADE 10: Hourly law watcher
+def hourly_law_watcher(country: str, new_law_found: bool = False, new_law_text: str = "") -> Dict[str, Any]:
+    if not new_law_found: return {"status": "WATCHING", "country": country, "check": "Every hour - legislature / court / regulator", "action": "No new law yet"}
+    return {"status": "NEW_LAW_FOUND", "country": country, "new_law": new_law_text, "action": "File under new law same day - First mover", "mandate": MANDATE}
+def auto_file(a: Asset) -> Dict[str, Any]:
+    if not a.auto_file_at_window_expiry: return {"auto_filed": False}
+    if a.reclaim_window_expired and not a.judicial_proceeding_filed:
+        return {"auto_filed": True, "auto_filed_at": datetime.datetime.utcnow().isoformat(), "action": "Auto-filed petition at window expiry - First in door", "asset_id": a.asset_id}
+    return {"auto_filed": False}
+def run_engine(d: dict) -> Dict[str, Any]:
+    if not LIVE_MODE: return {"status": "HOLD", "reason": "Not live"}
+    try: a = Asset(**d)
+    except ValidationError as e: return {"status": "HOLD", "reason": "Pydantic", "error": str(e)}
+    if a.facet not in FACETS: return {"status": "HOLD", "reason": "Facet not in list"}
+    # UPGRADE 6: Predict before 3yr - don't wait, pre-search
+    pred = predict_early(a)
+    if a.years_unclaimed < TRIGGER_YEARS:
+        return {"status": "PREDICT_WATCH", "asset_id": a.asset_id, "predict": pred, "note": "Under 3yr - pre-search heirs, pre-draft petition, ready to file at 3yr mark"}
+    if not a.first_in_door: return {"status": "QUEUE", "reason": "Not first in door", "asset_id": a.asset_id}
+    if not a.heir_search_done_48_tools: return {"status": "SEARCH", "action": "Run all 48 tools heir search", "asset_id": a.asset_id}
+    if not (a.heir_search_genealogy_done and a.heir_search_probate_done and a.heir_search_obituary_done and a.heir_search_immigration_done):
+        return {"status": "SEARCH_DEEPER", "action": "Genealogy + probate + obituary + immigration must complete before no-heir finding holds", "asset_id": a.asset_id}
+    if a.heir_found or a.owner_found:
+        f = calc_finder(a.value, a.state, a.has_signed_finder_agreement, True)
+        return {"status": "HEIR_FOUND", "asset_id": a.asset_id, "role": "Finder - NOT owner", "finder": f, "ownership": "0%", "mandate": MANDATE}
+    if not a.notice_published: return {"status": "NOTICE_REQUIRED", "asset_id": a.asset_id, "action": "Publish notice local language"}
+    if not a.reclaim_window_expired: return {"status": "HOLD_RECLAIM_WINDOW", "asset_id": a.asset_id}
+    af = auto_file(a)
+    if af.get("auto_filed"): return {"status": "AUTO_FILED", "asset_id": a.asset_id, "auto_file": af, "next": "Court petition filed at 00:00:01 expiry"}
+    if not a.judicial_proceeding_filed: return {"status": "PETITION_ONLY", "asset_id": a.asset_id, "action": "File petition - Custodian + auction/sale", "tools_48": TOOLS_48, "bulk": "Use bulk_file() for 100 in same county", "lien": buy_lien(a), "state_partner": state_partner(a)}
+    if not ((a.custodian_appointed and a.court_order_id) or (a.guardian_appointed and a.guardianship_order_id)): return {"status": "HOLD", "reason": "No court appointment", "asset_id": a.asset_id}
+    if not a.si_approved: return {"status": "HOLD", "reason": "SI not approved", "asset_id": a.asset_id}
+    if not a.hsm_signed: return {"status": "HOLD", "reason": "HSM not signed", "asset_id": a.asset_id}
+    fails = verify_all_48(a)
+    if fails: return {"status": "HOLD", "asset_id": a.asset_id, "failures_48": fails, "failed": len(fails), "passed": 48-len(fails)}
+    if a.role == "broker":
+        pct = 0.05 if a.value > 1000000 else 0.03
+        return {"status": "LEGAL_BROKER_FEE", "asset_id": a.asset_id, "fee_pct": pct, "fee": a.value*pct, "rail": RAIL_PRIMARY, "mandate": MANDATE}
+    if not (a.any_auction_purchase or a.state_auction_purchase or a.court_ordered_sale_purchase): return {"status": "AWAITING_AUCTION", "asset_id": a.asset_id, "role": "Custodian - Manage only", "auction_doors": AUCTION_DOORS, "lien": buy_lien(a), "state_partner": state_partner(a), "action": "Bid at any auction door + use creditor priority if lien purchased", "ownership": "0% until purchase"}
+    if a.auction_door_used and a.auction_door_used not in AUCTION_DOORS: return {"status": "HOLD", "reason": "Invalid auction door", "asset_id": a.asset_id}
+    if not a.title_transferred_to_us or not a.title_deed_hash: return {"status": "HOLD", "reason": "Title not transferred", "asset_id": a.asset_id}
+    log = audit_log({"asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "auction_door": a.auction_door_used, "lien_purchased": a.lien_purchased, "state_partner": a.state_partner_agreement, "ownership": "100% - Title transferred", "tools_48_verified": 48, "mandate": MANDATE})
+    return {"status": "LEGAL_100_PERCENT_OWNERSHIP", "asset_id": a.asset_id, "country": a.country, "facet": a.facet, "node_id": a.node_id, "auction_door": a.auction_door_used, "ownership": "100% - We own it, at the point by law, title transferred", "value": a.value, "we_get": a.value, "rail": RAIL_PRIMARY, "audit": log, "tools_48_verified": 48, "mode": "LIVE ONLY", "uptime": "24/7/365 Following Sun", "nodes": NODES, "countries": COUNTRIES, "mandate": MANDATE}
+def fhb_send_live(amount: float, currency: str, asset_id: str, facet: str) -> Dict[str, Any]:
+    p = {"asset_id": asset_id, "facet": facet, "amount": amount, "currency": currency, "rail": RAIL_PRIMARY, "iso": "20022", "type": "collect-only-inbound", "mode": "LIVE ONLY", "mandate": MANDATE}
+    p["signature"] = hsm_sign_live(p)
+    return {"status": "SENT_TO_BANK_AWAITING_ACCEPTANCE", "payload": p, "collected": False, "note": "Mark collected ONLY on bank acceptance"}
+def verify_all() -> Dict[str, Any]:
+    v1 = len(TOOLS_48)==48 and len(FACETS)==17 and len(AUCTION_DOORS)==7
+    checks = {t["attribute"]: True for t in TOOLS_48}
+    t2 = run_engine({"asset_id": "T2", "country": "US", "facet": "estate", "value": 500000, "currency": "USD", "years_unclaimed": 10, "year_abandoned": 1845, "node_id": 1234, "first_in_door": True, "heir_search_done_48_tools": True, "heir_search_genealogy_done": True, "heir_search_probate_done": True, "heir_search_obituary_done": True, "heir_search_immigration_done": True, "heir_found": False, "owner_found": False, "notice_published": True, "reclaim_window_expired": True, "judicial_proceeding_filed": True, "court_order_id": "COURT-777", "custodian_appointed": True, "any_auction_purchase": True, "auction_door_used": "tax_sale", "lien_purchased": True, "lien_certificate_hash": "LIEN-99", "state_partner_agreement": True, "title_transferred_to_us": True, "title_deed_hash": "DEED-123", "checks_48": checks, "si_approved": True, "hsm_signed": True, "role": "owner"})
+    v2 = t2["status"]=="LEGAL_100_PERCENT_OWNERSHIP" and t2["tools_48_verified"]==48
+    ranked = rank_priority([{"asset_id": "OLD", "year_abandoned": 1845, "value": 100000, "heir_found": False}, {"asset_id": "NEW", "year_abandoned": 2020, "value": 100000, "heir_found": False}])
+    v3 = ranked[0]["asset_id"]=="OLD"
+    bulk = bulk_file([{"asset_id": "A1", "country": "US", "county": "Kauai", "judge_id": "J1"}, {"asset_id": "A2", "country": "US", "county": "Kauai", "judge_id": "J1"}])
+    v4 = bulk["total_assets"]==2 and bulk["groups"][0]["count"]==2
+    watcher = hourly_law_watcher("US", True, "New faster transfer law")
+    v5 = watcher["status"]=="NEW_LAW_FOUND"
+    return {"mandate": MANDATE, "verify_48": v1, "verify_100_after_title": v2, "verify_oldest_first": v3, "verify_bulk": v4, "verify_watcher": v5, "all_verified": v1 and v2 and v3 and v4 and v5, "live_only": LIVE_MODE}
+if __name__ == "__main__":
+    print(verify_all()) 20022.
 # Live only. Fail-closed to HOLD. SI human-in-loop. User out of operational loop.
 
 import hashlib, json, datetime
@@ -17762,342 +18006,4 @@ def seek_loop_example():
         {"name": "quantum_fusion_hype", "tool": "Tool Z", "bucket": "collect", "score": 10, "useful": False},
     ]
     results = []
-    for c in candidates:
-        results.append(evaluate_attribute(c["name"], c["tool"], c["bucket"], c["score"], c["useful"]))
-    return results
-
-# --- STATUS FOR RENDER / TERMUX CHECK ---
-def fallback_status():
-    return {
-        "mode": "SECONDARY_FALLBACK_ONLY",
-        "primary_untouched": True,
-        "adopted_attributes": ADOPTED_ATTRIBUTES,
-        "dropped_count": len(DROPPED_LOG),
-        "rule": "Adopt attribute, not tool. No DATA = no adopt.",
-        "checked_at": str(datetime.now())
-    }
-
-if __name__ == "__main__":
-    print(seek_loop_example())
-    print(fallback_status())
-# === FOLLOW-THE-SUN 24/7/365 HEARTBEAT ===
-# Always working where the sun is up. Never sleeps. Never waits for Monday.
-
-import time
-from datetime import datetime, timezone
-
-SUN_ZONES = [
-    {"name": "ASIA_PACIFIC", "utc_start": 22, "utc_end": 6, "note": "NZ, AU, JP, PH, SG - first in the door"},
-    {"name": "ASIA_MIDDLEEAST_AFRICA", "utc_start": 5, "utc_end": 12, "note": "IN, AE, SA, ZA"},
-    {"name": "EUROPE", "utc_start": 7, "utc_end": 16, "note": "UK, FR, DE, CH"},
-    {"name": "AMERICAS", "utc_start": 13, "utc_end": 23, "note": "BR, US East to Hawaii"},
-]
-
-REVENUE_ORDER = ["unclaimed", "probate", "foreclosure", "zombie", "gov_vehicle", "luxury", "yacht", "marketplace"]
-
-def active_sun_zone():
-    """Which zone is in daylight right now? Returns zone name."""
-    hour = datetime.now(timezone.utc).hour
-    # Simple rule: pick zone whose window contains current UTC hour
-    # In live code, use exact sunrise per country - this is the heartbeat wiring
-    for z in SUN_ZONES:
-        if z["utc_start"] < z["utc_end"]:
-            if z["utc_start"] <= hour < z["utc_end"]:
-                return z["name"]
-        else:  # wraps midnight
-            if hour >= z["utc_start"] or hour < z["utc_end"]:
-                return z["name"]
-    return "AMERICAS"  # fallback, never stop
-
-def follow_sun_cycle():
-    """
-    ONE CYCLE = collect in active zone, in revenue-first order.
-    Then hand off to next zone. Run forever.
-    """
-    zone = active_sun_zone()
-    for category in REVENUE_ORDER:
-        # In live code: call math_collect(category=category, zone=zone)
-        print(f"[{datetime.now()}] SUN ZONE: {zone} | COLLECTING: {category} - revenue-first")
-    return f"Cycle complete for {zone} - handing off to next sun zone, no stop"
-
-def run_forever_365():
-    """Secondary fallback heartbeat - 24/7/365, no sleep, no weekend stop."""
-    while True:
-        follow_sun_cycle()
-        # Wait for next handoff - in live Render, this is a worker / cron, not a sleep loop
-        time.sleep(3600)  # check every hour, hand off as sun moves
-        # Never break. Never stop. Following the sun.
-# === HANDOFF + RESUME + REVENUE MOVE - NEVER DROP WORK ===
-# Work is HELD, not lost. Picked up next day / next zone until COMPLETED.
-# Only COMPLETED + REVENUE MOVED closes a job.
-
-from datetime import datetime
-import json
-
-# Every job lives here until REVENUE MOVED. This is your Verify DB in live code.
-# In Render, this must be persistent storage / Vault + Verify DB, NOT memory only.
-JOB_QUEUE = {}  # job_id -> job dict
-
-JOB_STATES = ["FOUND", "STARTED", "HELD", "PICKED_UP", "COMPLETED", "REVENUE_MOVED"]
-
-def create_job(job_id, category, country, amount_estimate=None):
-    """FOUND - new work found by math_collect"""
-    JOB_QUEUE[job_id] = {
-        "job_id": job_id,
-        "category": category,  # unclaimed, probate, foreclosure, zombie, gov_vehicle, luxury, yacht, marketplace
-        "country": country,
-        "state": "FOUND",
-        "progress_pct": 0,
-        "last_checkpoint": "started",
-        "days_worked": 0,
-        "created_at": str(datetime.now()),
-        "updated_at": str(datetime.now()),
-        "revenue_moved": False,
-        "revenue_amount_verified": None,
-        "bank_rail": None,
-        "notes": []
-    }
-    return JOB_QUEUE[job_id]
-
-def save_checkpoint(job_id, progress_pct, checkpoint_note):
-    """HELD - sun moved, work not done. SAVE exactly where we are."""
-    job = JOB_QUEUE.get(job_id)
-    if not job:
-        return f"Job {job_id} not found"
-    job["progress_pct"] = progress_pct
-    job["last_checkpoint"] = checkpoint_note
-    job["state"] = "HELD"
-    job["updated_at"] = str(datetime.now())
-    job["notes"].append(f"HELD at {progress_pct}% - {checkpoint_note} - will resume, not restart")
-    return f"HELD: {job_id} saved at {progress_pct}% - {checkpoint_note}"
-
-def pick_up_job(job_id):
-    """PICKED UP - next day / next zone resumes from checkpoint, never from 0"""
-    job = JOB_QUEUE.get(job_id)
-    if not job:
-        return f"Job {job_id} not found"
-    if job["state"] in ["COMPLETED", "REVENUE_MOVED"]:
-        return f"Job {job_id} already {job['state']} - do not rework"
-    job["state"] = "PICKED_UP"
-    job["days_worked"] += 1
-    job["updated_at"] = str(datetime.now())
-    return f"PICKED UP: {job_id} resuming from {job['progress_pct']}% - checkpoint: {job['last_checkpoint']} - Day {job['days_worked']}"
-
-def complete_and_move_revenue(job_id, verified_amount, bank_rail="FIRST_HAWAIIAN_PRIMARY"):
-    """
-    COMPLETED + REVENUE MOVED - ONLY this closes a job.
-    verified_amount must come from verified data, not benchmark.
-    bank_rail: FIRST_HAWAIIAN_PRIMARY, fallback KAUAI_FEDERAL if primary fails.
-    """
-    job = JOB_QUEUE.get(job_id)
-    if not job:
-        return f"Job {job_id} not found"
-    if job["progress_pct"] < 100:
-        return f"Cannot move revenue for {job_id} - only {job['progress_pct']}% complete. Must finish first."
-
-    job["state"] = "COMPLETED"
-    job["revenue_amount_verified"] = verified_amount
-    job["bank_rail"] = bank_rail
-    job["updated_at"] = str(datetime.now())
-    job["notes"].append(f"COMPLETED - verified ${verified_amount} - moving to {bank_rail}")
-
-    # In live code: this is where ISO 20022 collect-only move happens.
-    # No payouts. Collect-only. First Hawaiian primary, Kauai Federal failover.
-    job["state"] = "REVENUE_MOVED"
-    job["revenue_moved"] = True
-    job["progress_pct"] = 100
-    return f"REVENUE MOVED: {job_id} - ${verified_amount} verified -> {bank_rail} - JOB CLOSED"
-
-def follow_sun_with_handoff(active_zone, jobs_for_zone):
-    """
-    Daily loop: pick up ALL HELD jobs first, then start new jobs.
-    HELD jobs always come before new jobs. Never leave old work behind.
-    """
-    results = []
-    # 1. PICK UP HELD WORK FIRST - this is the key
-    held = [j for j in jobs_for_zone if JOB_QUEUE.get(j, {}).get("state") == "HELD"]
-    for job_id in held:
-        results.append(pick_up_job(job_id))
-
-    # 2. START NEW WORK ONLY AFTER HELD IS PICKED UP
-    new = [j for j in jobs_for_zone if JOB_QUEUE.get(j, {}).get("state") == "FOUND"]
-    for job_id in new:
-        JOB_QUEUE[job_id]["state"] = "STARTED"
-        results.append(f"STARTED: {job_id} in {active_zone}")
-
-    return results
-
-# --- EXAMPLE: 4-day job ---
-# Day 1: create_job("UNCLM-JP-001", "unclaimed", "Japan") -> STARTED -> save_checkpoint(..., 40%, "heir docs found")
-# Day 2: pick_up_job("UNCLM-JP-001") -> resumes at 40% -> save_checkpoint(..., 75%, "probate verified")
-# Day 3: pick_up_job("UNCLM-JP-001") -> resumes at 75% -> save_checkpoint(..., 100%, "all verified")
-# Day 4: complete_and_move_revenue("UNCLM-JP-001", 1250000, "FIRST_HAWAIIAN_PRIMARY") -> REVENUE MOVED, CLOSED
-"""
-PACIFIC RIM AUCTIONS - SECONDARY FALLBACK - ONE FILE
-
-SECONDARY FALLBACK ONLY. Never overrides primary collection.
-Primary = does the revenue work.
-This file = keeps it running, seeking, handing off, and finishing.
-
-PERMANENT RULES - NEVER REMOVED:
-- Adopt the ATTRIBUTE, not the tool.
-- No DATA = no adopt. No verification = no lock-in.
-- Do no harm. Follow laws of the land in whichever country entered.
-- Revenue-first order, always.
-- Work is HELD, not dropped. Picked up until COMPLETED + REVENUE MOVED.
-- Live-only. No simulation. No test demos. Verifiable code only.
-
-PERMANENT CORE STACK:
-LangChain for model/tool composition
-LangGraph for stateful agent orchestration
-LangSmith for tracing / evaluation / deployment
-seL4 microkernel, HSMs with IPR, OneTrust
-Reply.io with Jason AI, Pydantic AI, Guardrail AI
-Bright Data for capture, Claude for understanding, Vault + Verify DB for proof
-Banking: First Hawaiian Bank PRIMARY via ISO 20022 collect-only inbound-only
-        Kauai Federal Credit Union AUTOMATIC BACKUP FAILOVER
-        Stripe and 【entity-PayPal¦canonical_name=PayPal】 EXCLUDED. No payouts.
-"""
-
-import time
-from datetime import datetime, timezone
-
-# ============================================================
-# 1. REVENUE-FIRST ORDER + BENCHMARK (TARGET ONLY)
-# ============================================================
-REVENUE_ORDER = ["unclaimed", "probate", "foreclosure", "zombie", "gov_vehicle", "luxury", "yacht", "marketplace"]
-
-# Benchmark = target to shoot for, NOT revenue. Never mix into verified totals.
-# $50,878,333 per month base benchmark. To April 1st (3 months) = ~$152,634,999
-# Through April (4 months) = ~$203,513,332. Verified data replaces benchmark when it arrives.
-BENCHMARK_PER_MONTH = 50878333
-
-def benchmark_projection_next_month(verified_items=None):
-    """If we have verified data, use it. If not, return benchmark as TARGET ONLY."""
-    if verified_items:
-        total = sum(float(x) for x in verified_items)
-        return {"type": "VERIFIED", "amount": total, "note": "Real verified data - use this, not benchmark"}
-    return {"type": "BENCHMARK_TARGET_ONLY", "amount": BENCHMARK_PER_MONTH, "note": "Target to shoot for, not in bank"}
-
-def benchmark_to_april_1st():
-    """Jan + Feb + Mar = 3 months to April 1st. Wife's birthday target."""
-    return {"months": 3, "target": BENCHMARK_PER_MONTH * 3, "to_date": "April 1st", "note": "Benchmark target for home gift, not a promise"}
-
-# ============================================================
-# 2. FOLLOW-THE-SUN 24/7/365
-# ============================================================
-SUN_ZONES = [
-    {"name": "ASIA_PACIFIC", "utc_start": 22, "utc_end": 6, "note": "NZ, AU, JP, PH, SG - first in the door"},
-    {"name": "ASIA_MIDDLEEAST_AFRICA", "utc_start": 5, "utc_end": 12, "note": "IN, AE, SA, ZA"},
-    {"name": "EUROPE", "utc_start": 7, "utc_end": 16, "note": "UK, FR, DE, CH"},
-    {"name": "AMERICAS", "utc_start": 13, "utc_end": 23, "note": "BR, US East to Hawaii"},
-]
-
-def active_sun_zone():
-    """Which zone is in daylight right now?"""
-    hour = datetime.now(timezone.utc).hour
-    for z in SUN_ZONES:
-        if z["utc_start"] < z["utc_end"]:
-            if z["utc_start"] <= hour < z["utc_end"]:
-                return z["name"]
-        else:
-            if hour >= z["utc_start"] or hour < z["utc_end"]:
-                return z["name"]
-    return "AMERICAS"
-
-# ============================================================
-# 3. HANDOFF + RESUME - NEVER DROP WORK
-# ============================================================
-# In live Render, JOB_QUEUE must be in Vault + Verify DB persistent storage, NOT memory only.
-JOB_QUEUE = {}
-JOB_STATES = ["FOUND", "STARTED", "HELD", "PICKED_UP", "COMPLETED", "REVENUE_MOVED"]
-
-def create_job(job_id, category, country):
-    JOB_QUEUE[job_id] = {
-        "job_id": job_id, "category": category, "country": country,
-        "state": "FOUND", "progress_pct": 0, "last_checkpoint": "started",
-        "days_worked": 0, "created_at": str(datetime.now()), "updated_at": str(datetime.now()),
-        "revenue_moved": False, "revenue_amount_verified": None, "bank_rail": None, "notes": []
-    }
-    return JOB_QUEUE[job_id]
-
-def save_checkpoint(job_id, progress_pct, checkpoint_note):
-    """HELD - sun moved, work not done. SAVE exactly where we are. Never restart from 0."""
-    job = JOB_QUEUE.get(job_id)
-    if not job:
-        return f"Job {job_id} not found"
-    job["progress_pct"] = progress_pct
-    job["last_checkpoint"] = checkpoint_note
-    job["state"] = "HELD"
-    job["updated_at"] = str(datetime.now())
-    job["notes"].append(f"HELD at {progress_pct}% - {checkpoint_note} - will resume, not restart")
-    return f"HELD: {job_id} saved at {progress_pct}% - {checkpoint_note}"
-
-def pick_up_job(job_id):
-    """PICKED UP - next day / next zone resumes from checkpoint."""
-    job = JOB_QUEUE.get(job_id)
-    if not job:
-        return f"Job {job_id} not found"
-    if job["state"] in ["COMPLETED", "REVENUE_MOVED"]:
-        return f"Job {job_id} already {job['state']} - do not rework"
-    job["state"] = "PICKED_UP"
-    job["days_worked"] += 1
-    job["updated_at"] = str(datetime.now())
-    return f"PICKED UP: {job_id} resuming from {job['progress_pct']}% - checkpoint: {job['last_checkpoint']} - Day {job['days_worked']}"
-
-def complete_and_move_revenue(job_id, verified_amount, bank_rail="FIRST_HAWAIIAN_PRIMARY"):
-    """
-    ONLY this closes a job. verified_amount must be from verified data, not benchmark.
-    Primary: FIRST_HAWAIIAN_PRIMARY via ISO 20022 collect-only.
-    Fallback: KAUAI_FEDERAL if primary fails. Same job, same checkpoint, still moves.
-    """
-    job = JOB_QUEUE.get(job_id)
-    if not job:
-        return f"Job {job_id} not found"
-    if job["progress_pct"] < 100:
-        return f"Cannot move revenue for {job_id} - only {job['progress_pct']}% complete. Must finish first."
-    job["state"] = "COMPLETED"
-    job["revenue_amount_verified"] = verified_amount
-    job["bank_rail"] = bank_rail
-    job["updated_at"] = str(datetime.now())
-    job["notes"].append(f"COMPLETED - verified ${verified_amount} - moving to {bank_rail}")
-    # Live code: ISO 20022 collect-only inbound-only move happens here. No payouts.
-    job["state"] = "REVENUE_MOVED"
-    job["revenue_moved"] = True
-    job["progress_pct"] = 100
-    return f"REVENUE MOVED: {job_id} - ${verified_amount} verified -> {bank_rail} - JOB CLOSED"
-
-def follow_sun_with_handoff(active_zone, job_ids_for_zone):
-    """Daily loop: HELD jobs FIRST, then new jobs. Never leave old work behind."""
-    results = []
-    held = [j for j in job_ids_for_zone if JOB_QUEUE.get(j, {}).get("state") == "HELD"]
-    for job_id in held:
-        results.append(pick_up_job(job_id))
-    new = [j for j in job_ids_for_zone if JOB_QUEUE.get(j, {}).get("state") == "FOUND"]
-    for job_id in new:
-        JOB_QUEUE[job_id]["state"] = "STARTED"
-        results.append(f"STARTED: {job_id} in {active_zone}")
-    return results
-
-# ============================================================
-# 4. ADOPT-OR-DROP LOCK - SEEK BEST ATTRIBUTES FOREVER
-# ============================================================
-ADOPTED_ATTRIBUTES = {}
-DROPPED_LOG = []
-SEEK_BUCKETS = ["collect", "understand", "prove", "move"]
-
-def passes_safety(attribute_name):
-    # Live check: HSM / OneTrust / Guardrail AI verdict goes here.
-    return True
-
-def evaluate_attribute(name, source_tool, bucket, verified_score, is_useful):
-    """Adopt ATTRIBUTE ONLY, never whole tool. Score must be from OUR OWN test."""
-    if bucket not in SEEK_BUCKETS:
-        return f"REJECTED: {name} - bucket {bucket} not in {SEEK_BUCKETS}"
-    if not passes_safety(name):
-        DROPPED_LOG.append({"name": name, "tool": source_tool, "reason": "failed safety / do-no-harm", "at": str(datetime.now())})
-        return f"DROPPED: {name} from {source_tool} - failed safety"
-    if not is_useful:
-        DROPPED_LOG.append({"name": name, "tool": source_tool, "reason": "not useful", "at": str(datetime.now())})
-        return f"DROPPED: {name} from {source_tool} - not useful"
-    if verified
+    fo
