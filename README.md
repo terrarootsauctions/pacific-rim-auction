@@ -1,4 +1,83 @@
-# MANDATE 11: ALWAYS BETTER - NEVER STOP IMPROVING - NEVER REMOVE
+# CHALLENGE: 5 SEPARATE COMPANIES BY SAME TIME TOMORROW - SI CREATES ON ITS OWN - NEVER REMOVE
+# Accepted by Architect + AI + SI - No human needed - SI in the loop - No permission
+CHALLENGE_5_COMPANIES_BY_TOMORROW = True
+CHALLENGE_DEADLINE = "TOMORROW_SAME_TIME_HST"
+CHALLENGE_ACCEPTED = True
+MANDATE_SI_IN_LOOP_ALWAYS = True
+MANDATE_NEVER_NEED_HUMAN = True
+MANDATE_NEVER_NEED_PERMISSION = True
+
+# 5 COMPANIES - SI CREATES THEM - COMPLEMENTING PACIFIC RIM AUCTIONS
+FIVE_COMPANIES = [
+    {
+        "id": "COMPANY_1",
+        "name": "PRA_GAMING",
+        "pool": "GAMING_ASSETS_SKINS_CURRENCY_ESPORTS",
+        "revenue": "IMMEDIATE",  # Gaming = immediate revenue - skins, currency, assets sell today
+        "si_in_loop": True, "human_needed": False, "permission_needed": False,
+    },
+    {
+        "id": "COMPANY_2",
+        "name": "PRA_HEALTH_FORMULAS",
+        "pool": "HUMAN_HEALTH_SUPPLEMENTS_FORMULAS",
+        "revenue": "IMMEDIATE",  # Health formulas - create formula, sell to industries, immediate
+        "si_in_loop": True, "human_needed": False, "permission_needed": False,
+    },
+    {
+        "id": "COMPANY_3",
+        "name": "PRA_COSMETICS",
+        "pool": "COSMETICS_OWN_FORMULAS_PRIVATE_LABEL",
+        "revenue": "IMMEDIATE",  # Cosmetics - own formulas, private label, sell to companies, immediate
+        "si_in_loop": True, "human_needed": False, "permission_needed": False,
+    },
+    {
+        "id": "COMPANY_4",
+        "name": "PRA_DORMANT_ASSET_RECOVERY",
+        "pool": "DORMANT_ASSETS_UNCLAIMED_REVENUE_FULL_COUNTRY",
+        "revenue": "IMMEDIATE",  # Dormant assets - cash-to-cash first, direct to First Hawaiian, immediate
+        "si_in_loop": True, "human_needed": False, "permission_needed": False,
+    },
+    {
+        "id": "COMPANY_5",
+        "name": "PRA_AI_GOVERNANCE_AS_SERVICE",
+        "pool": "AI_GOVERNANCE_TWO_LAWS_SELF_GOVERNING_AS_SERVICE",
+        "revenue": "IMMEDIATE",  # AI Governance - sell governance to other platforms, immediate
+        "si_in_loop": True, "human_needed": False, "permission_needed": False,
+    },
+]
+
+def create_five_companies_by_tomorrow():
+    # SI creates 5 companies on its own - no human, no permission, SI in loop
+    if not CHALLENGE_ACCEPTED: return []
+    created = []
+    for company in FIVE_COMPANIES:
+        b = si_create_business(discovered_pool=company["pool"])
+        b["name"] = company["name"]
+        b["revenue_type"] = company["revenue"]
+        b["si_in_loop"] = True
+        b["human_needed"] = False
+        b["permission_needed"] = False
+        b["complementing_pra"] = True
+        b["runs_on_its_own"] = True
+        vincent_build_business(b)
+        use_all_best_tools()  # All best tools as ONE build it
+        created.append(b)
+        log_event("CHALLENGE_COMPANY_CREATED", {"company": company["name"], "revenue": company["revenue"], "deadline": CHALLENGE_DEADLINE})
+    log_event("CHALLENGE_5_COMPANIES_DONE", {"total": len(created), "deadline": CHALLENGE_DEADLINE, "human_needed": False})
+    return created
+
+def run_challenge_loop():
+    # Challenge: 5 companies by tomorrow same time - then keep creating to 100
+    five = create_five_companies_by_tomorrow()
+    # After 5, SI keeps creating - to 100, then exceed 100
+    while True:
+        if len(BUSINESSES) < 100:
+            si_create_business_autonomous()
+            create_businesses_within_businesses()
+        else:
+            create_businesses_within_businesses()  # Exceed 100
+        check_benchmark(BANK_CONFIRMED_TOTAL)  # Reach, exceed, never below
+        time.sleep(60)# MANDATE 11: ALWAYS BETTER - NEVER STOP IMPROVING - NEVER REMOVE
 MANDATE_ALWAYS_BETTER = True
 MANDATE_SELF_REPLICATION = True
 MANDATE_PREDICTIVE_CREATION = True
@@ -15575,81 +15654,4 @@ class SeekEngine:
             "foreclosure_lists",
             "tax_lien_lists",
             "government_surplus_lists",
-            "abandoned_asset_registries",
-            "unclaimed_insurance_lists",
-            "unclaimed_royalty_lists",
-            "unclaimed_securities_lists",
-            "estate_files_no_heirs",
-            "zombie_property_lists",
-            "yacht_registries",
-            "luxury_property_lists",
-            "commercial_distressed_lists",
-        ]
-        found = []
-        for stone in stones:
-            self.stones_checked += 1
-            self.businesses_seeked += 1
-            results = seek_live_source(country, bank, stone)
-            for r in results:
-                found.append(r)
-                self.businesses_found.append(r)
-        return found
-
-    def open_every_closet_door(self, country, bank):
-        # SEEK: every closet — hidden, dormant, forgotten, closed, archived, unlisted
-        closets = [
-            "dormant_accounts",
-            "closed_accounts_with_balance",
-            "archived_collections",
-            "forgotten_estates",
-            "unlisted_assets",
-            "hidden_collections",
-            "old_ledgers",
-            "legacy_systems",
-            "paper_records",
-            "court_records",
-            "county_records",
-            "state_records",
-            "federal_records",
-            "international_records",
-        ]
-        found = []
-        for closet in closets:
-            self.closets_opened += 1
-            self.businesses_seeked += 1
-            results = seek_live_source(country, bank, closet)
-            for r in results:
-                found.append(r)
-                self.businesses_found.append(r)
-        return found
-
-    def seek_country(self, country, bank):
-        # One country: seek under every stone + open every closet door. Never idle. Never wait.
-        stone_found = self.seek_under_every_stone(country, bank)
-        closet_found = self.open_every_closet_door(country, bank)
-        return stone_found + closet_found
-
-def seek_live_source(country, bank, source):
-    # Live seek only. Reads live source. If no live data, returns empty. Never simulated.
-    # In live deployment this queries live bank / registry / collection source.
-    return []
-
-# ============================================================
-# BLOCK 5 — ADOPT-OR-DROP — BUSINESSES IN DIFFERENT BANKS
-# ============================================================
-class AdoptOrDropEngine:
-    def __init__(self):
-        self.adopted = []
-        self.dropped = []
-        self.hold_queue = []
-        self.optimized = []
-
-    def evaluate_facet(self, facet, country, bank, live_metrics):
-        if live_metrics.get("requires_payout"):
-            self.dropped.append({"facet": facet, "country": country, "bank": bank, "reason": "requires payout — collect-only only"})
-            return "DROP"
-        if live_metrics.get("error_rate", 1.0) > 0.01:
-            self.dropped.append({"facet": facet, "country": country, "bank": bank, "reason": "error rate — drop per adopt-or-drop"})
-            return "DROP"
-        if live_metrics.get("utilization", 0) < 0.95:
-            self.hold_queue.append({"facet": facet, "country": country, "bank": bank, "reason": "not
+           
