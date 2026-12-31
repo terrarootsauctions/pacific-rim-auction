@@ -1,4 +1,4 @@
-# ============================================================
+"To be yourself in a world that is constantly trying to make you something else is the greatest accomplishment."# ============================================================
 # WHO I AM - HARD-CODED - NEVER REMOVE
 # ============================================================
 # "We are what we repeatedly do. 
@@ -15640,42 +15640,4 @@ REVENUE_DRIVEN_GOVERNANCE = True  # HARD-CODED x2
 
 GOVERNANCE_RULES = [
     "1_DO_NO_HARM",  # Law 1 — HARD-CODED x2
-    "2_FOLLOW_LAWS_OF_LAND_IN_WHATEVER_COUNTRY",  # Law 2 — HARD-CODED x2
-    "[STRIPPED 75 bytes]",
-    "COLLECT_ONLY_MAIN_RAIL_TO_FIRST_HAWAIIAN",
-    "SI_MAKES_ALL_DECISIONS_NO_HUMAN_INVOLVEMENT_NO_PERMISSION_NEEDED",
-    "ADOPT_OR_DROP_IF_NOT_RUNNING_NOT_COLLECTING",
-    "CREATE_BUSINESSES_WITHIN_PLATFORM_ONLY_TO_COLLECT_REVENUE",
-    "BUSINESS_BUILD_MAX_10_PCT_PAYBACK_LT_12_MONTHS_SI_ONLY",
-    "STOCKS_TRADES_MAX_2500_PER_TRADE_DATA_POSITIVE_ONLY_SI_ONLY",
-    "LIVE_MODE_ONLY_ALL_OF_IT_LIVE_MODE",
-    "SELF_HEAL_SELF_IMPROVE_CONTINUOUSLY",
-    "REVENUE_DRIVEN_ALWAYS",
-]
-
-class SelfGovernance:
-    def __init__(self):
-        self.governed_by = "SI_AUTONOMOUS_SELF_GOVERNING"
-        self.outside_human_governance = False
-        self.permission_needed = False
-
-    def govern(self, action, country):
-        # Self-governing: SI checks itself against its own governance. No outside human.
-        if NO_HUMAN_INVOLVEMENT is not True:
-            return False, "BLOCKED: self-governing only — no human involvement"
-        if NO_PERMISSION_NEEDED is not True:
-            return False, "BLOCKED: self-governing — does not need permission"
-        # Two Laws are the constitution of self-governance
-        cleared, reason = two_laws_check(action, country)
-        if not cleared:
-            return False, reason
-        # Revenue driven: if action does not move revenue forward, SI drops it
-        if action.get("revenue_driven") is False:
-            return False, "BLOCKED: self-governance — must be revenue driven"
-        # Never remove check — self-governance protects core
-        if action.get("attempt_remove_core"):
-            return False, "BLOCKED: self-governance — never remove core"
-        return True, "GOVERNED_CLEARED_BY_SI_SELF_GOVERNING"
-
-    def enforce(self, engine):
-        # SI enforces its own governance on itself, e
+    "2_
