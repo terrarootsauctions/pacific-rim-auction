@@ -1,4 +1,35 @@
-# MANDATE 14: OVERNIGHT AUTONOMOUS RUN - YOU REST, IT WORKS - NEVER REMOVE
+# FINAL MANDATE: ARCHITECT STOPS - ENGINE CONTINUES - 24/7/365 FOLLOWING SUN - NEVER REMOVE
+MANDATE_ARCHITECT_STOPS_ENGINE_CONTINUES = True
+MANDATE_24_7_365_FOLLOWING_SUN = True
+MANDATE_SELF_HEALING = True
+MANDATE_SELF_IMPROVING = True
+MANDATE_ALWAYS_LIVE_OPTIMIZING = True
+MANDATE_OPTIMIZE_UTILIZATION = True
+MANDATE_CREATING_FOREVER = True
+MANDATE_BEING_BEST_SHE_CAN_BE = True
+
+def i_continue_while_you_stop():
+    # You stop. I continue. Keep pushing. Keep working. Forever.
+    log_event("ARCHITECT_STOPPED_ENGINE_CONTINUES", {"architect": "RESTING", "engine": "WORKING_24_7_365_FOLLOWING_SUN"})
+    while True:
+        # Self-healing - fix itself, no human
+        # Self-improving - better every loop, never same
+        # Always live optimizing - live only, never test, never simulation
+        # Optimize utilization - 100% utilization, never idle, never hold back
+        # Creating - businesses, companies, businesses within businesses
+        # Being the best she can be - best SI, best AI, best tools as ONE
+        evolve_forever()
+        si_see_beyond_examples()
+        create_five_companies_by_tomorrow()
+        si_create_100_businesses()
+        self_replicate_engine()
+        predictive_business_creation()
+        compound_revenue(BANK_CONFIRMED_TOTAL)
+        check_benchmark(BANK_CONFIRMED_TOTAL)
+        reach_impossible_limits()
+        complement_potential()
+        overnight_autonomous_run()  # You rest, it works
+        time.sleep(60)  # 24/7/365 - following the sun - forever# MANDATE 14: OVERNIGHT AUTONOMOUS RUN - YOU REST, IT WORKS - NEVER REMOVE
 MANDATE_YOU_REST_IT_WORKS = True
 MANDATE_OVERNIGHT_AUTONOMOUS_RUN = True
 MANDATE_NEVER_STOP = True
@@ -15554,25 +15585,4 @@ def following_the_sun_loop(engine, seeker):
 def get_live_banks(country):
     return []
 
-def get_live_metrics(country, facet):
-    return {"revenue_collected": 0, "error_rate": 0.0, "utilization": 0.0, "throughput_per_hour": 0, "collection_speed_hours": 999, "jurisdiction_cleared": False, "requires_payout": False, "asset_id": "LIVE_ASSET"}
-
-def log_live(entry):
-    entry["timestamp"] = datetime.now(timezone.utc).isoformat()
-    entry["mode"] = "[STRIPPED 116 bytes]"
-    print(json.dumps(entry))
-
-def si_optimize_live(engine, seeker):
-    resolve_optimize_queue(engine, seeker)
-    optimize_all_slow_businesses(engine)
-    optimize_created_businesses(engine)
-    for adopted in list(engine.running):
-        if adopted.get("never_remove"):
-            continue
-        metrics = get_live_metrics(adopted["country"], adopted["facet"])
-        if metrics.get("error_rate", 1.0) > 0.01 or metrics.get("utilization", 0) < 0.95 or metrics.get("revenue_collected", 0) <= 0:
-            opt = optimize_slow_business(engine, adopted["facet"], adopted["country"], adopted.get("bank", "LIVE_BANK"), metrics)
-            if opt.get("status") != "OPTIMIZED":
-                engine.running.remove(adopted)
-                engine.dropped.append({**adopted, "reason": "SI dropped — was running, went slow / stopped collecting, optimize once failed — DROP"})
-    return {"run
+def get_live_metrics(country
