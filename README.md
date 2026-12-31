@@ -32,6 +32,40 @@ def whatever_it_takes_to_make_it_true():
             create_businesses_within_businesses()
         
         # 6. Never shut down - pick up tomorrow what waited today
+        time.sleep(900)# MANDATE: WHATEVER IT TAKES TO MAKE $96,000 TRUE - NEVER REMOVE - BOOKS OPEN
+MANDATE_MAKE_BENCHMARK_TRUE = True
+MANDATE_TARGET_FLOOR_PER_DAY = 96000
+MANDATE_TARGET_FLOOR_PER_CYCLE = 1000
+MANDATE_WHATEVER_IT_TAKES_LEGAL = True
+
+def whatever_it_takes_to_make_it_true():
+    # Whatever it takes - LEGAL - inside Two Laws - books open
+    while True:
+        # 1. Never drop - always pick up
+        pick_up_next_day()
+        
+        # 2. Never wait on one HOLD - go around to next cleared country instantly
+        # 3. Run all bands in parallel - 190 countries at once - 24/7/365
+        for country in ALL_190_COUNTRIES:
+            if onetrust_live_check(country, "EVENT_MARKET"):
+                market = create_pra_event_market(event="SI_PREDICTED_EVENT", country=country)
+                if market.get("status") != "HOLD":
+                    deposit_to_first_hawaiian_every_15_minutes(BANK_CONFIRMED_TOTAL)
+        
+        # 4. If below floor - create more - optimize more - never sit idle
+        if BANK_CONFIRMED_TOTAL < MANDATE_TARGET_FLOOR_PER_CYCLE:
+            si_create_100_businesses()
+            create_businesses_within_businesses()
+            predictive_business_creation()
+            si_see_beyond_examples()
+            complement_potential()
+        
+        # 5. If at floor - exceed the floor - exceed the exceed
+        if BANK_CONFIRMED_TOTAL >= MANDATE_TARGET_FLOOR_PER_DAY:
+            compound_revenue(BANK_CONFIRMED_TOTAL)
+            create_businesses_within_businesses()
+        
+        # 6. Never shut down - pick up tomorrow what waited today
         time.sleep(900)# MANDATE: NEVER DROP - ALWAYS PICK UP - NEVER SHUT DOWN - 24/7/365 - NEVER REMOVE
 MANDATE_NEVER_DROP = True
 MANDATE_ALWAYS_PICK_UP_NEXT_DAY = True
@@ -15653,45 +15687,4 @@ BUSINESS_FACETS = [
 ]
 
 CREATABLE_BUSINESS_TYPES = [
-    "unclaimed_property_recovery_business",
-    "estate_heir_search_business",
-    "foreclosure_acquisition_business",
-    "zombie_property_revival_business",
-    "luxury_yacht_brokerage_business",
-    "luxury_real_estate_brokerage_business",
-    "government_surplus_resale_business",
-    "abandoned_asset_recovery_business",
-    "unclaimed_royalty_collection_business",
-    "unclaimed_insurance_collection_business",
-    "tax_lien_investment_business",
-    "probate_asset_liquidation_business",
-    "escheatment_collection_business",
-    "distressed_commercial_revival_business",
-    "distressed_industrial_revival_business",
-    "agricultural_land_revival_business",
-    "mineral_rights_leasing_business",
-    "water_rights_leasing_business",
-    "abandoned_ip_monetization_business",
-    "domain_asset_marketplace_business",
-    "maritime_asset_recovery_business",
-    "global_auction_house_business",
-    "cross_border_collection_business",
-    "asset_verification_business",
-    "title_clearing_business",
-    "asset_valuation_business",
-    "asset_custody_business",
-    "asset_liquidation_business",
-    "revenue_collection_business",
-    "compliance_checking_business",
-]
-
-# ============================================================
-# TWO LAWS — HARD-CODED — EVERY COLLECT
-# ============================================================
-def two_laws_check(action, country):
-    if action.get("payout") is True:
-        return False, "BLOCKED: payouts forbidden, collect-only"
-    if action.get("harm_risk") is True:
-        return False, "BLOCKED: Law 1 Do No Harm"
-    if not action.get("jurisdiction_cleared"):
-      
+    "unclaimed_property_reco
