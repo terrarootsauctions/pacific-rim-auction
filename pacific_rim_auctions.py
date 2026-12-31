@@ -17,4 +17,25 @@ log = logging.getLogger("pra")
 FHB_ENDPOINT = os.environ.get("FHB_ENDPOINT", "")
 FHB_API_KEY = os.environ.get("FHB_API_KEY", "")
 FHB_ACCOUNT = os.environ.get("FHB_ACCOUNT", "")
-KF
+KF# Pacific Rim Auctions - pacific_rim_auctions.py
+# Headless. No front end.
+# Live-only status service. No auto-claim. No auto-collect. No bank sends.
+
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/")
+def status():
+    return {
+        "service": "pacific-rim-auctions",
+        "mode": "headless",
+        "status": "live",
+        "auto_claim": False,
+        "auto_collect": False,
+        "bank_send": False,
+    }
+
+@app.get("/health")
+def health():
+    return {"ok": True}
