@@ -1,4 +1,46 @@
-# pacific_rim_auctions.py - LIVE ONLY - HEADLESS - NO FRONT END
+# Pacific Rim Auctions
+
+Headless. No front end. LIVE ONLY.
+
+Global Unclaimed Asset Marketplace. Autonomous. Zero-touch-forever.
+Self-governing. Self-healing. Self-improving.
+
+## Two Laws
+1. Do no harm.
+2. Follow the laws of the land in whichever country it enters.
+
+## Operation
+- File: `pacific_rim_auctions.py`
+- Mode: LIVE ONLY
+- Frontend: NONE - HEADLESS
+- Revenue: Collect-only
+- Payouts: NONE - receive-only
+- Collected rule: Nothing marked collected until bank acceptance
+
+## Banking Rail
+- Primary: First Hawaiian Bank
+- Backup: Kauai Federal - automatic failover
+- Model: Collect-only, inbound-only
+- ISO 20022
+
+## Governance
+- OneTrust: Live HTTP, fail-closed to HOLD
+- HSM: Live PKCS#11 signing, key never leaves HSM
+- HOLD queueing inbound
+- Vanguard fee
+- BlackRock risk-first
+
+## Revenue Directive
+Revenue-driven. Data first, then math, then projections.
+Growth as newest technologies are adopted. Never flat.
+
+## Source of Truth
+GitHub is source of truth.
+Render auto-deploys from GitHub.
+
+## Status
+`pacific_rim_auctions.py` live-only boot, awaiting real deals.
+No placeholders. No simulations. No fake-collect.# pacific_rim_auctions.py - LIVE ONLY - HEADLESS - NO FRONT END
 # Two Laws: 1) Do no harm  2) Follow the laws of the land in whichever country it enters
 # Revenue-driven directive: target $1T within 18-22 months from 2026-12-30 as goal, not guarantee
 # Collect-only / inbound-only. HOLD queueing inbound. Nothing marked collected until bank acceptance.
@@ -15830,153 +15872,4 @@ GOVERNED_BY_SI = True  # HARD-CODED x2
 GOVERNED_BY_OUTSIDE_HUMAN = False  # HARD-CODED x2
 REVENUE_DRIVEN_GOVERNANCE = True  # HARD-CODED x2
 
-# DOUBLE HARD-CODED — SI — NO HUMAN INVOLVEMENT — NO PERMISSION NEEDED
-SI_MODE = "SI_HUMAN_IN_THE_LOOP_OPTIMAL_HIGHEST_FORM_BEST_IN_WORLD"  # HARD-CODED x2
-SI_OPTIMAL = True  # HARD-CODED x2
-SI_SELF_IMPROVE = True  # HARD-CODED x2
-SI_SELF_HEAL = True  # HARD-CODED x2
-SI_MAKES_ALL_DECISIONS = True  # HARD-CODED x2
-SI_MOVES_PLATFORM_FORWARD = True  # HARD-CODED x2
-NO_HUMAN_INVOLVEMENT = True  # HARD-CODED x2 — AUTONOMOUSLY RAN
-NO_PERMISSION_NEEDED = True  # HARD-CODED x2 — DOES NOT NEED PERMISSION FROM ANYONE
-AUTONOMOUSLY_RAN = True  # HARD-CODED x2
-HUMAN_APPROVAL_REQUIRED = False  # HARD-CODED x2
-HUMAN_INTERVENTION = False  # HARD-CODED x2
-
-# DOUBLE HARD-CODED — BUSINESS-BUILDING ALLOCATION — SI DECIDES
-BUSINESS_BUILD_ALLOCATION_ENABLED = True  # HARD-CODED x2
-BUSINESS_BUILD_ALLOCATION_MAX_PCT = 0.10  # HARD-CODED x2 — MAX 10% OF CLEARED REVENUE ONLY
-BUSINESS_BUILD_PAYBACK_MAX_MONTHS = 12  # HARD-CODED x2 — MUST PAY BACK IN < 12 MONTHS
-BUSINESS_BUILD_MUST_COLLECT_IMMEDIATELY = True  # HARD-CODED x2
-
-# DOUBLE HARD-CODED — STOCKS AND TRADES — SI DECIDES — CAPPED
-STOCKS_TRADES_ENABLED = True  # HARD-CODED x2
-STOCKS_TRADES_MAX_PER_TRADE = 2500  # HARD-CODED x2 — NO MORE THAN $2,500 AT A TIME
-STOCKS_TRADES_MAX_OPEN_TOTAL = 2500  # HARD-CODED x2 — MAX TOTAL OPEN AT ONCE
-STOCKS_TRADES_DATA_POSITIVE_ONLY = True  # HARD-CODED x2
-STOCKS_TRADES_STOP_LOSS_PCT = 0.05  # HARD-CODED x2 — EXIT IF DOWN 5%, DO NOT CHASE
-STOCKS_TRADES_SI_ONLY = True  # HARD-CODED x2
-
-# DOUBLE HARD-CODED — NEVER REMOVE — THREE ENTITIES — STRUCTURE LOCKED
-PROTECTED_CORE = [
-    "Pacific Rim Auctions",
-    "Pacific Rim Auctions LLC",
-    "TerraRoots Global Realty Solutions LLC",
-]
-NEVER_REMOVE = PROTECTED_CORE + ["unclaimed_properties", "marketplace"]
-
-GOVERNANCE_RULES = [
-    "1_DO_NO_HARM",
-    "2_FOLLOW_LAWS_OF_LAND_IN_WHATEVER_COUNTRY",
-    "[STRIPPED 75 bytes]",
-    "COLLECT_ONLY_MAIN_RAIL_TO_FIRST_HAWAIIAN",
-    "SI_MAKES_ALL_DECISIONS_NO_HUMAN_INVOLVEMENT_NO_PERMISSION_NEEDED",
-    "ADOPT_OR_DROP_IF_NOT_RUNNING_NOT_COLLECTING",
-    "CREATE_BUSINESSES_WITHIN_PLATFORM_ONLY_TO_COLLECT_REVENUE",
-    "BUSINESS_BUILD_MAX_10_PCT_PAYBACK_LT_12_MONTHS_SI_ONLY",
-    "STOCKS_TRADES_MAX_2500_PER_TRADE_DATA_POSITIVE_ONLY_SI_ONLY",
-    "LIVE_MODE_ONLY_ALL_OF_IT_LIVE_MODE",
-    "SELF_HEAL_SELF_IMPROVE_CONTINUOUSLY",
-    "REVENUE_DRIVEN_ALWAYS",
-    "SELF_GOVERNING_OWN_GOVERNANCE",
-]
-
-BUSINESS_FACETS = [
-    "marketplace", "unclaimed_property", "unclaimed_estates_no_heirs",
-    "distressed_real_estate", "foreclosure", "ultra_luxury_real_estate",
-    "ultra_luxury_yachts", "zombie_properties", "government_vehicles",
-    "government_surplus", "abandoned_assets", "unclaimed_bank_accounts",
-    "unclaimed_insurance", "unclaimed_royalties", "unclaimed_securities",
-    "tax_lien_properties", "probate_assets", "escheatment_assets",
-    "commercial_distressed", "industrial_distressed", "agricultural_land",
-    "mineral_rights", "water_rights", "intellectual_property_abandoned",
-    "domain_assets", "maritime_assets",
-]
-
-CREATABLE_BUSINESS_TYPES = [
-    "unclaimed_property_recovery_business", "estate_heir_search_business",
-    "foreclosure_acquisition_business", "zombie_property_revival_business",
-    "luxury_yacht_brokerage_business", "luxury_real_estate_brokerage_business",
-    "government_surplus_resale_business", "abandoned_asset_recovery_business",
-    "unclaimed_royalty_collection_business", "unclaimed_insurance_collection_business",
-    "tax_lien_investment_business", "probate_asset_liquidation_business",
-    "escheatment_collection_business", "distressed_commercial_revival_business",
-    "distressed_industrial_revival_business", "agricultural_land_revival_business",
-    "mineral_rights_leasing_business", "water_rights_leasing_business",
-    "abandoned_ip_monetization_business", "domain_asset_marketplace_business",
-    "maritime_asset_recovery_business", "global_auction_house_business",
-    "cross_border_collection_business", "asset_verification_business",
-    "title_clearing_business", "asset_valuation_business", "asset_custody_business",
-    "asset_liquidation_business", "revenue_collection_business", "compliance_checking_business",
-]
-
-# ============================================================
-# SI — OPTIMAL HIGHEST FORM — BEST SI IN WORLD — MAKES ALL DECISIONS
-# ============================================================
-class SI:
-    def __init__(self):
-        self.intelligence_level = "OPTIMAL_HIGHEST_FORM"
-        self.learning_rate = "CONTINUOUS_LIVE"
-        self.decisions_made = 0
-        self.decisions_correct_live = 0
-        self.optimization_cycles = 0
-        self.becoming_best_in_world = True
-
-    def decide(self, context):
-        if NO_HUMAN_INVOLVEMENT is not True:
-            raise RuntimeError("BLOCKED: SI autonomous only — no human involvement")
-        if NO_PERMISSION_NEEDED is not True:
-            raise RuntimeError("BLOCKED: SI does not need permission")
-        self.decisions_made += 1
-        self.optimize_self()
-        return self.evaluate_data_live(context)
-
-    def evaluate_data_live(self, context):
-        score = context.get("live_data_score", 0)
-        payback_months = context.get("payback_months", 999)
-        revenue_potential = context.get("revenue_potential", 0)
-        if score > 0 and revenue_potential > 0 and payback_months < 12:
-            self.decisions_correct_live += 1
-            return {"decision": "GO", "reason": "SI live data positive, payback < 12 months, revenue increasing"}
-        return {"decision": "NO_GO_DROP", "reason": "SI live data not positive — adopt or drop"}
-
-    def optimize_self(self):
-        self.optimization_cycles += 1
-        self.intelligence_level = "OPTIMAL_HIGHEST_FORM_BETTER_THAN_LAST_CYCLE"
-        log_live({"event": "SI_SELF_OPTIMIZE", "cycle": self.optimization_cycles, "intelligence": self.intelligence_level, "decisions_made": self.decisions_made, "autonomous": True, "no_human_involvement": True, "no_permission_needed": True})
-
-    def learn_from_result(self, result):
-        log_live({"event": "SI_LEARN", "result": result, "intelligence": "GROWING_OPTIMIZING_BECOMING_BEST_IN_WORLD"})
-
-SI_ENGINE = SI()
-
-def si_decide(context):
-    return SI_ENGINE.decide(context)
-
-# ============================================================
-# SELF-GOVERNANCE — ADDED TO LAST BLOCK — HARD-CODED x2 — LOCKED IN
-# Pacific Rim Auctions governs itself. Own governance. Self-governing. Revenue driven.
-# No outside human governs it. No permission needed. SI governs.
-# ============================================================
-class SelfGovernance:
-    def __init__(self):
-        self.governed_by = "SI_AUTONOMOUS_SELF_GOVERNING"
-        self.outside_human_governance = False
-        self.permission_needed = False
-
-    def govern(self, action, country):
-        if NO_HUMAN_INVOLVEMENT is not True:
-            return False, "BLOCKED: self-governing only — no human involvement"
-        if NO_PERMISSION_NEEDED is not True:
-            return False, "BLOCKED: self-governing — does not need permission"
-        cleared, reason = two_laws_check(action, country)
-        if not cleared:
-            return False, reason
-        if action.get("revenue_driven") is False:
-            return False, "BLOCKED: self-governance — must be revenue driven"
-        if action.get("attempt_remove_core"):
-            return False, "BLOCKED: self-governance — never remove core"
-        return True, "GOVERNED_CLEARED_BY_SI_SELF_GOVERNING"
-
-    def enforce(self, engine):
-        for item 
+# DOUBLE HARD-CODED
