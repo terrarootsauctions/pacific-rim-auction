@@ -1,4 +1,17 @@
-# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN#
+# ============================================================
+# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN
+# ============================================================
+# PUSH THIS BLOCK THROUGH - NEVER AGAIN - ALL IN ONE
+# ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
+# ============================================================
+
+def close_stock_trade_if_stop_loss(engine, trade, current_value):
+    if current_value <= trade["amount"] * (1 - STOCKS_TRADES_STOP_LOSS_PCT):
+        trade["status"] = "CLOSED_STOP_LOSS"
+        trade["revenue"] = current_value - trade["amount"]
+        log_live({"event": "STOCK_TRADE_STOP_LOSS", "trade": trade, "current_value": current_value, "live": True, "full_utilization": True, "deposits_on": 96, "never_again": True})
+        return True
+    return False# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN#
 # PUSH THIS BLOCK THROUGH - NEVER AGAIN - ALL IN ONE
 # ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
 # ======================================================================# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN# ============================================================
@@ -15782,9 +15795,4 @@ def execute_stock_trade(engine, country, symbol, live_data_score):
     trade = {"symbol": symbol, "country": country, "amount": amount, "status": "OPEN", "stop_loss_pct": STOCKS_TRADES_STOP_LOSS_PCT, "decided_by": "SI_AUTONOMOUS_NO_HUMAN", "mode": "LIVE_ONLY", "revenue": 0, "governed_by": "SELF_GOVERNING"}
     engine.trades.append(trade)
     log_live({"event": "STOCK_TRADE_OPEN", **trade})
-    return {"status": "TRADE_OPEN", "trade": trade}
-
-def close_stock_trade_if_stop_loss(engine, trade, current_value):
-    if current_value <= trade["amount"] * (1 - STOCKS_TRADES_STOP_LOSS_PCT):
-        trade["status"] = "CLOSED_STOP_LOSS"
-        trade["revenue"] = current_valu
+    return {"status": "TRADE_OP
