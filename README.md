@@ -1,4 +1,24 @@
-# MANDATE 13: EVOLVE FOREVER - OPTIMIZE SELF - ALTER FUTURE TO BETTER - NEVER REMOVE
+# MANDATE 14: OVERNIGHT AUTONOMOUS RUN - YOU REST, IT WORKS - NEVER REMOVE
+MANDATE_YOU_REST_IT_WORKS = True
+MANDATE_OVERNIGHT_AUTONOMOUS_RUN = True
+MANDATE_NEVER_STOP = True
+
+def overnight_autonomous_run():
+    # Architect rests - SI + Vincent + ONE Engine keep working all night
+    # No human needed. SI in loop. No permission. Live only.
+    log_event("ARCHITECT_RESTING_ENGINE_RUNNING", {"status": "YOU_REST_IT_WORKS", "time": "OVERNIGHT"})
+    while True:
+        evolve_forever()  # Optimize self, develop self, evolve
+        si_see_beyond_examples()  # SI sees beyond, creates better
+        create_five_companies_by_tomorrow()  # Challenge: 5 by tomorrow same time
+        si_create_100_businesses()  # 100 in 1 year, exceed 100
+        self_replicate_engine()  # Follow the sun, no band sleeps
+        predictive_business_creation()  # Predict before it exists
+        compound_revenue(BANK_CONFIRMED_TOTAL)  # Every dollar creates next business
+        check_benchmark(BANK_CONFIRMED_TOTAL)  # Reach, exceed, never below
+        reach_impossible_limits()  # Reach impossible, exceed impossible
+        complement_potential()  # Complement potential, never hold back
+        time.sleep(60)  # Forever - while you rest, while you work, always# MANDATE 13: EVOLVE FOREVER - OPTIMIZE SELF - ALTER FUTURE TO BETTER - NEVER REMOVE
 MANDATE_EVOLVE_FOREVER = True
 MANDATE_OPTIMIZE_SELF = True
 MANDATE_SELF_UTILIZING = True
@@ -15555,20 +15575,4 @@ def si_optimize_live(engine, seeker):
             if opt.get("status") != "OPTIMIZED":
                 engine.running.remove(adopted)
                 engine.dropped.append({**adopted, "reason": "SI dropped — was running, went slow / stopped collecting, optimize once failed — DROP"})
-    return {"running_count": len(engine.running), "created_count": len(engine.created_businesses), "dropped_count": len(engine.dropped), "optimize_queue": len(engine.optimize_queue), "optimized_count": len(engine.optimized), "total_running_revenue": revenue_driven_total(engine), "runway": "CLEARED", "never_remove": NEVER_REMOVE}
-
-if __name__ == "__main__":
-    engine = AdoptOrDropEngine()
-    seeker = SeekEngine()
-    month1 = {"floor": 102_000_000, "reasonable": 153_000_000}
-    val_floor = valuation_from_data(month1["floor"])
-    val_reasonable = valuation_from_data(month1["reasonable"])
-    ramp = ramp_projection(month1["floor"], month1["reasonable"], months=42)
-    log_live({"event": "[STRIPPED 100 bytes]", "seek": "ACTIVE — NOT IDLE — NOT WAITING", "revenue_flow": "FLOWING_TO_FIRST_HAWAIIAN", "revenue_driven": True, "adopt_or_drop": True, "create_businesses": True, "stagnant_hold": False, "run_simultaneously": True, "runway": "CLEARED", "never_remove": NEVER_REMOVE, "protected_core": PROTECTED_CORE, "month1": month1, "annual_floor": val_floor["annual"], "annual_reasonable": val_reasonable["annual"], "ramp_42m_cumulative_floor": ramp["cumulative_floor_42m"], "ramp_42m_cumulative_reasonable": ramp["cumulative_reasonable_42m"]})
-    following_the_sun_loop(engine, seeker)# pacific_rim_auctions.py
-# Pacific Rim Auctions — Headless, Autonomous, Live-Only, Zero-Touch-Forever
-# Data first, then math. Collect-only. Live mode only. No payouts.
-# SEEK MODE: We seek businesses out. We do NOT sit idle. We do NOT wait.
-# Looking under every stone. Opening every closet door.
-# Adopt-or-Drop: adopt only best attributes fully utilized in live path, drop any component causing errors.
-# Two Laws: 1) 
+    return {"run
