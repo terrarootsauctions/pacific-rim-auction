@@ -71,7 +71,40 @@ KENSHI_HARDCODED = {
 # Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
 # SI synthetic intelligence is human-in-the-loop. User is out of operational loop.
 # KENSHI BUSINESS - created from Kenshi Security best attributes. Adopt-or-drop. No vendor. No buy.
-# Runs in perfect form. Optimal utilization. 365 days a year. 24 hours a day. 7 days a week. Following the sun.
+# Runs in perfect form. Optimal utilization. 365 days a year. 24 hours a day. 7 days a week. Following the sun.# MAGNIFY - LEDGER THAT REMEMBERS - COPY AND PASTE THIS WHOLE BLOCK
+import json, os, time
+
+LEDGER_FILE = "pra_ledger.json"
+LEDGER = {"countries": {}, "self_heal_count": 0, "last_daily": ""}
+
+def ledger_load():
+    global LEDGER
+    try:
+        if os.path.exists(LEDGER_FILE):
+            with open(LEDGER_FILE, "r") as f:
+                LEDGER = json.load(f)
+            print("LEDGER_LOADED", flush=True)
+    except Exception as e:
+        print(f"LEDGER_HOLD load_failed={e}", flush=True)
+
+def ledger_save():
+    try:
+        with open(LEDGER_FILE, "w") as f:
+            json.dump(LEDGER, f, indent=2)
+        print("LEDGER_SAVED", flush=True)
+    except Exception as e:
+        print(f"LEDGER_HOLD save_failed={e}", flush=True)
+
+def ledger_put(country, citation):
+    if not citation:
+        print(f"CACHE_DROP country={country} reason=no_citation", flush=True)
+        return
+    LEDGER["countries"][country] = {"citation": citation, "ts": int(time.time())}
+    ledger_save()
+    print(f"CACHE_SAVED country={country}", flush=True)
+
+# LOAD ON START - DO NOT START FROM ZERO
+ledger_load()
 # Self-heal. Self-improve. Live-only. No simulation. No sandbox. No fake-collect.
 
 import time
