@@ -1,4 +1,13 @@
-# pacific_rim_auctions.py
+# # REVENUE CHALLENGE - HARD CODED - LIVE ONLY
+CHALLENGE_CYCLES = 96
+CHALLENGE_INTERVAL_SECONDS = 900  # 15 minutes
+CHALLENGE_TARGET_24H = 960000
+CHALLENGE_PER_CYCLE = CHALLENGE_TARGET_24H // CHALLENGE_CYCLES  # 10000
+REVENUE_GOAL_18_22_MONTHS = 1_000_000_000_000
+PRIMARY_RAIL = "First Hawaiian Bank"
+BACKUP_RAIL = "Kauai Federal Credit Union"
+COLLECT_MODE = "collect-only-inbound-only"
+BANKING_RAIL = PRIMARY_RAIL
 # Pacific Rim Auctions - headless, live-only, revenue-driven
 # Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
 # SI synthetic intelligence is human-in-the-loop. User is out of operational loop.
