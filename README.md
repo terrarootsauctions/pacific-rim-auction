@@ -1,4 +1,41 @@
-# pacific_rim_auctions.py - HARD-CODED - LIVE ONLY - COPY PASTE PUSH NOW
+# MANDATE: BANK MUST EXCEED PROJECTION - NEVER BELOW - NEVER EQUAL - ALWAYS EXCEED - NEVER REMOVE
+MANDATE_BANK_MUST_EXCEED_PROJECTION = True
+MANDATE_OPTIMIZE_BEYOND_CAPABILITIES = True
+MANDATE_BOOKS_ALWAYS_OPEN = True
+MANDATE_BINDERS_NEVER_CLOSE = True
+MANDATE_COVERS_ALWAYS_OPEN = True
+
+# Benchmark is floor - SI must beat it - then beat the beat
+BENCHMARK_FLOOR_PER_CYCLE = 1000  # $1,000 per 15-min cycle - mid benchmark from math model - floor only
+BENCHMARK_FLOOR_PER_DAY = 96000  # $96,000 per day at that pace - floor only
+
+def si_exceed_projection(bank_confirmed, benchmark_floor):
+    # Bank amounts must exceed what is projected - push beyond capabilities
+    if bank_confirmed <= benchmark_floor:
+        # Not enough - SI must optimize more, create more, exceed
+        log_event("BELOW_BENCHMARK_OPTIMIZE_MORE", {"bank": bank_confirmed, "floor": benchmark_floor, "action": "CREATE_MORE_MARKETS_OPTIMIZE_UTILIZATION"})
+        si_create_100_businesses()
+        create_businesses_within_businesses()
+        predictive_business_creation()
+        si_see_beyond_examples()
+        return {"status": "OPTIMIZING_TO_EXCEED", "target": "EXCEED_FLOOR"}
+    # Exceeded - keep pushing - never stop - exceed the exceed
+    log_event("BENCHMARK_EXCEEDED_KEEP_PUSHING", {"bank": bank_confirmed, "floor": benchmark_floor, "action": "EXCEED_THE_EXCEED"})
+    compound_revenue(bank_confirmed)
+    create_businesses_within_businesses()
+    return {"status": "EXCEEDED_KEEP_PUSHING_BEYOND_LIMITS"}
+
+def run_forever_with_exceed():
+    while True:
+        evolve_forever()
+        market = create_pra_event_market(event="SI_PREDICTED_EVENT", country="SI_CLEARED_COUNTRY")
+        if market.get("status") != "HOLD":
+            deposit_to_first_hawaiian_every_15_minutes(BANK_CONFIRMED_TOTAL)
+            si_exceed_projection(BANK_CONFIRMED_TOTAL, BENCHMARK_FLOOR_PER_CYCLE)
+        complement_potential()
+        check_benchmark(BANK_CONFIRMED_TOTAL)
+        reach_impossible_limits()
+        time.sleep(900)# pacific_rim_auctions.py - HARD-CODED - LIVE ONLY - COPY PASTE PUSH NOW
 # Pacific Rim Auctions - Business Name: Pacific Rim Auctions
 # PRA EVENT MARKETS - Best of 【entity-Kalshi¦canonical_name=Kalshi】 as ONE - Outperform Origin
 # Two Laws: 1) Do No Harm 2) Follow laws of the land - OneTrust fail-closed to HOLD
@@ -15669,99 +15706,4 @@ class SeekEngine:
         for stone in stones:
             self.stones_checked += 1
             self.businesses_seeked += 1
-            for r in seek_live_source(country, bank, stone):
-                found.append(r)
-                self.businesses_found.append(r)
-        return found
-
-    def open_every_closet_door(self, country, bank):
-        closets = ["dormant_accounts", "closed_accounts_with_balance", "archived_collections", "forgotten_estates", "unlisted_assets", "hidden_collections", "old_ledgers", "legacy_systems", "paper_records", "court_records", "county_records", "state_records", "federal_records", "international_records", "hidden_business_opportunities", "uncreated_businesses", "dormant_markets"]
-        found = []
-        for closet in closets:
-            self.closets_opened += 1
-            self.businesses_seeked += 1
-            for r in seek_live_source(country, bank, closet):
-                found.append(r)
-                self.businesses_found.append(r)
-        return found
-
-    def seek_country(self, country, bank):
-        return self.seek_under_every_stone(country, bank) + self.open_every_closet_door(country, bank)
-
-def seek_live_source(country, bank, source):
-    return get_live_seek_results(country, bank, source)
-
-def get_live_seek_results(country, bank, source):
-    return []
-
-# ============================================================
-# CREATE BUSINESSES WITHIN PLATFORM — HARD-CODED — LIVE ONLY
-# ============================================================
-def create_business_within_platform(engine, business_type, country, bank):
-    cleared, _ = onetrust_live_check(country)
-    if not cleared:
-        return {"status": "NOT_CREATED", "reason": "Law 2 jurisdiction not cleared", "business_type": business_type, "country": country}
-    live_metrics = get_live_metrics(country, business_type)
-    if live_metrics.get("requires_payout"):
-        return {"status": "NOT_CREATED", "reason": "requires payout — collect-only only", "business_type": business_type, "country": country}
-    new_business = {"business_type": business_type, "country": country, "bank": bank, "revenue": live_metrics.get("revenue_collected", 0), "utilization": live_metrics.get("utilization", 0), "status": "CREATED_RUNNING_FULLY_LIVE_COLLECTING", "created_in_platform": True, "purpose": "COLLECT_REVENUE_ONLY", "mode": "LIVE_ONLY"}
-    engine.created_businesses.append(new_business)
-    log_live({"event": "BUSINESS_CREATED_IN_PLATFORM", "business_type": business_type, "country": country, "bank": bank, "status": "CREATED_RUNNING", "purpose": "COLLECT_REVENUE_ONLY"})
-    return {"status": "CREATED_RUNNING", "business": new_business}
-
-def create_all_businesses_for_country(engine, country, bank):
-    created = []
-    for business_type in CREATABLE_BUSINESS_TYPES:
-        already = any(b["business_type"] == business_type and b["country"] == country for b in engine.created_businesses)
-        if already:
-            continue
-        result = create_business_within_platform(engine, business_type, country, bank)
-        if result.get("status") == "CREATED_RUNNING":
-            created.append(result["business"])
-    return created
-
-def optimize_created_businesses(engine):
-    results = []
-    for biz in list(engine.created_businesses):
-        metrics = get_live_metrics(biz["country"], biz["business_type"])
-        if metrics.get("utilization", 1.0) < 0.95 or metrics.get("error_rate", 1.0) > 0.005 or metrics.get("revenue_collected", 0) <= 0:
-            opt = optimize_slow_business(engine, biz["business_type"], biz["country"], biz["bank"], metrics)
-            results.append(opt)
-            if opt.get("status") != "OPTIMIZED":
-                engine.created_businesses.remove(biz)
-                engine.dropped.append({**biz, "reason": "created business did not run / collect — optimize once failed — DROP"})
-    return results
-
-# ============================================================
-# ADOPT OR DROP — HARD-CODED — RUNNING, NOT STAGNANT
-# ============================================================
-class AdoptOrDropEngine:
-    def __init__(self):
-        self.running = []
-        self.dropped = []
-        self.optimize_queue = []
-        self.optimized = []
-        self.created_businesses = []
-
-    def is_already_running(self, facet, country, bank):
-        for a in self.running:
-            if a["facet"] == facet and a["country"] == country and a["bank"] == bank:
-                return True
-        return False
-
-    def evaluate_facet(self, facet, country, bank, live_metrics):
-        if self.is_already_running(facet, country, bank):
-            return "RUNNING"
-        if is_never_remove(facet):
-            if live_metrics.get("revenue_collected", 0) <= 0 or live_metrics.get("utilization", 0) < 0.95:
-                self.optimize_queue.append({"facet": facet, "country": country, "bank": bank, "reason": "NEVER REMOVE core — optimize to running, never drop", "timestamp": time.time(), "never_remove": True})
-                return "OPTIMIZE_NEVER_DROP"
-            self.running.append({"facet": facet, "country": country, "bank": bank, "revenue": live_metrics["revenue_collected"], "utilization": live_metrics["utilization"], "status": "RUNNING_FULLY_LIVE_COLLECTING", "never_remove": True})
-            return "ADOPT_RUNNING"
-        if live_metrics.get("requires_payout"):
-            self.dropped.append({"facet": facet, "country": country, "bank": bank, "reason": "requires payout — collect-only only", "timestamp": time.time()})
-            return "DROP"
-        if live_metrics.get("error_rate", 1.0) > 0.01 or live_metrics.get("utilization", 0) < 0.95 or not live_metrics.get("jurisdiction_cleared") or live_metrics.get("revenue_collected", 0) <= 0:
-            self.optimize_queue.append({"facet": facet, "country": country, "bank": bank, "reason": "not fully live / not collecting — optimize once then adopt or drop", "timestamp": time.time()})
-            return "OPTIMIZE_ONCE"
-        self.running.append({"facet": facet, "country": country, "bank": bank, "revenue": live_metrics["revenue_collected"], "utilization": live_metrics["utilization"], "stat
+            for r in seek_live_source(country, b
