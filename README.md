@@ -1,4 +1,48 @@
-# MANDATE: BANK MUST EXCEED PROJECTION - NEVER BELOW - NEVER EQUAL - ALWAYS EXCEED - NEVER REMOVE
+# MANDATE: NEVER DROP - ALWAYS PICK UP - NEVER SHUT DOWN - 24/7/365 - NEVER REMOVE
+MANDATE_NEVER_DROP = True
+MANDATE_ALWAYS_PICK_UP_NEXT_DAY = True
+MANDATE_NEVER_SHUT_DOWN = True
+MANDATE_RUNS_EVERY_SINGLE_DAY = True
+MANDATE_UNTIL_REVENUE_MOVES_TO_FHB = True
+
+# HOLD queue - never dropped - always picked up
+HOLD_QUEUE = []  # Everything that has to wait goes here - nothing is lost
+
+def hold_and_pick_up(item, country, reason):
+    # If we have to wait, we HOLD it, we do NOT drop it
+    HOLD_QUEUE.append({"item": item, "country": country, "reason": reason, "status": "WAITING_TO_PICK_UP"})
+    log_event("HOLD_NOT_DROPPED", {"country": country, "reason": reason, "action": "WILL_PICK_UP_NEXT_DAY"})
+    return {"status": "HELD_NOT_DROPPED", "will_pick_up": True}
+
+def pick_up_next_day():
+    # Next day - pick it ALL up from where we left it
+    picked_up = []
+    while HOLD_QUEUE:
+        item = HOLD_QUEUE.pop(0)
+        # Try again - if cleared now, move it. If not, HOLD again - still not dropped.
+        if onetrust_live_check(item["country"], "EVENT_MARKET"):
+            market = create_pra_event_market(event=item["item"], country=item["country"])
+            picked_up.append(market)
+            log_event("PICKED_UP_AND_MOVED", {"country": item["country"], "status": "MOVED_TO_FHB_QUEUE"})
+        else:
+            HOLD_QUEUE.append(item)  # Still waiting - still not dropped - pick up again tomorrow
+            log_event("STILL_WAITING_STILL_NOT_DROPPED", {"country": item["country"]})
+    return picked_up
+
+def run_forever_never_stop():
+    while True:  # 24/7/365 - never stops
+        evolve_forever()
+        # 1. Pick up everything from yesterday that had to wait
+        pick_up_next_day()
+        # 2. Create new for today
+        market = create_pra_event_market(event="SI_PREDICTED_EVENT", country="SI_CLEARED_COUNTRY")
+        if market.get("status") == "HOLD":
+            hold_and_pick_up(item="SI_PREDICTED_EVENT", country="SI_CLEARED_COUNTRY", reason="NOT_CLEARED_YET")
+        else:
+            deposit_to_first_hawaiian_every_15_minutes(BANK_CONFIRMED_TOTAL)
+            si_exceed_projection(BANK_CONFIRMED_TOTAL, BENCHMARK_FLOOR_PER_CYCLE)
+        # 3. Never shut down - keep going - there is always another day
+        time.sleep(900)# MANDATE: BANK MUST EXCEED PROJECTION - NEVER BELOW - NEVER EQUAL - ALWAYS EXCEED - NEVER REMOVE
 MANDATE_BANK_MUST_EXCEED_PROJECTION = True
 MANDATE_OPTIMIZE_BEYOND_CAPABILITIES = True
 MANDATE_BOOKS_ALWAYS_OPEN = True
@@ -15669,41 +15713,4 @@ def ramp_projection(month1_floor, month1_reasonable, months=42):
     monthly_growth = weekly_growth ** 0.25
     floor_series = []
     reasonable_series = []
-    floor = month1_floor
-    reasonable = month1_reasonable
-    for m in range(1, months + 1):
-        if m == 1:
-            floor_series.append(floor)
-            reasonable_series.append(reasonable)
-        else:
-            floor = floor * monthly_growth
-            reasonable = reasonable * monthly_growth
-            floor_series.append(floor)
-            reasonable_series.append(reasonable)
-    return {"months": months, "floor_monthly_series": floor_series, "reasonable_monthly_series": reasonable_series, "cumulative_floor_42m": sum(floor_series), "cumulative_reasonable_42m": sum(reasonable_series), "month_42_floor": floor_series[-1], "month_42_reasonable": reasonable_series[-1]}
-
-def revenue_driven_total(engine):
-    total = 0
-    for item in engine.running:
-        total += item.get("revenue", 0)
-    for item in engine.created_businesses:
-        total += item.get("revenue", 0)
-    return total
-
-# ============================================================
-# SEEK — HARD-CODED — FIRST IN THE DOOR
-# ============================================================
-class SeekEngine:
-    def __init__(self):
-        self.stones_checked = 0
-        self.closets_opened = 0
-        self.businesses_found = []
-        self.businesses_seeked = 0
-
-    def seek_under_every_stone(self, country, bank):
-        stones = ["bank_ledgers", "bank_collections", "bank_unclaimed_accounts", "bank_escheatment_lists", "bank_surplus_lists", "probate_files", "foreclosure_lists", "tax_lien_lists", "government_surplus_lists", "abandoned_asset_registries", "unclaimed_insurance_lists", "unclaimed_royalty_lists", "unclaimed_securities_lists", "estate_files_no_heirs", "zombie_property_lists", "yacht_registries", "luxury_property_lists", "commercial_distressed_lists", "new_business_opportunities", "unserved_markets", "slow_businesses_to_optimize"]
-        found = []
-        for stone in stones:
-            self.stones_checked += 1
-            self.businesses_seeked += 1
-            for r in seek_live_source(country, b
+    floor = month1_flo
