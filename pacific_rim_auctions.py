@@ -2,6 +2,33 @@
 # Pacific Rim Auctions - headless, live-only, revenue-driven
 # Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
 # SI synthetic intelligence is human-in-the-loop. User is out of operational loop.
+# KENSHI BUSINESS - created from Kenshi Security best attributes. Adopt-or-drop. No vendor. No buy.
+# Runs in perfect form. Optimal utilization. 365 days a year. 24 hours a day. 7 days a week. Following the sun.
+# Self-heal. Self-improve. Live-only. No simulation. No sandbox. No fake-collect.
+
+import time
+import hashlib
+import hmac
+import json
+
+# --- KENSHI BUSINESS - HARD-CODED ---
+KENSHI_BUSINESS = {
+    "name": "KENSHI",
+    "parent": "Pacific Rim Auctions",
+    "form": "PERFECT_FORM",
+    "utilization": "OPTIMAL_UTILIZATION",
+    "uptime": "365_DAYS_A_YEAR_24_7",
+    "mode": "FOLLOWING_THE_SUN",
+    "self_heal": True,
+    "self_improve": True,
+    "self_govern": True,
+    "live_only": True,
+    "two_laws": "1-Do-no-harm 2-Follow-laws-of-land",
+    "collect_only": True,
+    "bank_rail": "First Hawaiian Bank - ISO 20022 - Primary# pacific_rim_auctions.py
+# Pacific Rim Auctions - headless, live-only, revenue-driven
+# Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
+# SI synthetic intelligence is human-in-the-loop. User is out of operational loop.
 # Kenshi Security attributes adopted - best attributes only. No vendor. No buy. No permission.
 # Adopt it or drop it. If any attribute is not useful, drop it. If useful, use it fully in live path.
 
