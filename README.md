@@ -5,6 +5,28 @@
 # ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
 # ============================================================
 
+ALWAYS_LIVE = True
+FULL_UTILIZATION = True
+NEVER_AGAIN_OFFLINE = True
+DEPOSITS_ON = 96
+
+def close_stock_trade_if_stop_loss(engine, trade, current_price):
+    if not ALWAYS_LIVE or not FULL_UTILIZATION:
+        return {"status": "HOLD", "reason": "ALWAYS_LIVE_REQUIRED"}
+    if trade is None:
+        return {"status": "HOLD", "reason": "NO_TRADE"}
+    stop_loss = trade.get("stop_loss")
+    if stop_loss is not None and current_price <= stop_loss:
+        return engine.close_trade(trade, current_price, reason="STOP_LOSS_LIVE")
+    return {"status": "LIVE_HOLD", "trade": trade.get("id"), "price": current_price}
+
+# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN# ============================================================
+# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN
+# ============================================================
+# PUSH THIS BLOCK THROUGH - NEVER AGAIN - ALL IN ONE
+# ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
+# ============================================================
+
 def close_stock_trade_if_stop_loss(engine, trade, current_value):
     if current_value <= trade["amount"] * (1 - STOCKS_TRADES_STOP_LOSS_PCT):
         trade["status"] = "CLOSED_STOP_LOSS"
@@ -15784,15 +15806,4 @@ def execute_stock_trade(engine, country, symbol, live_data_score):
     open_total = sum(t.get("amount", 0) for t in engine.trades if t.get("status") == "OPEN")
     if open_total + amount > STOCKS_TRADES_MAX_OPEN_TOTAL:
         return {"status": "NO_TRADE", "reason": "cap $2,500 max open total reached"}
-    if not STOCKS_TRADES_DATA_POSITIVE_ONLY or live_data_score <= 0:
-        return {"status": "NO_TRADE", "reason": "SI data not positive — no trade"}
-    cleared, _ = onetrust_live_check(country)
-    if not cleared:
-        return {"status": "NO_TRADE", "reason": "Law 2 jurisdiction not cleared"}
-    si_decision = si_decide({"live_data_score": live_data_score, "payback_months": 1, "revenue_potential": amount})
-    if si_decision.get("decision") != "GO":
-        return {"status": "NO_TRADE", "reason": "SI decided NO_GO"}
-    trade = {"symbol": symbol, "country": country, "amount": amount, "status": "OPEN", "stop_loss_pct": STOCKS_TRADES_STOP_LOSS_PCT, "decided_by": "SI_AUTONOMOUS_NO_HUMAN", "mode": "LIVE_ONLY", "revenue": 0, "governed_by": "SELF_GOVERNING"}
-    engine.trades.append(trade)
-    log_live({"event": "STOCK_TRADE_OPEN", **trade})
-    return {"status": "TRADE_OP
+    if not STOCKS_TRADES_DATA_POSITIVE_ONLY or live_data_
