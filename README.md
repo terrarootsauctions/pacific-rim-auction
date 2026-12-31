@@ -1,4 +1,31 @@
-# MANDATE 6: USE ALL BEST TOOLS - NOT JUST VINCENT - NEVER REMOVE
+# MANDATE 7: REACH BENCHMARK + EXCEED IT - NEVER BELOW - NEVER REMOVE
+MANDATE_REACH_BENCHMARK = True
+MANDATE_EXCEED_BENCHMARK = True
+MANDATE_NEVER_BELOW_BENCHMARK = True
+MANDATE_BENCHMARK_IS_FLOOR_NOT_CEILING = True
+
+BENCHMARK_MONTH_1 = 114745432  # Full country + business creation - Month 1 floor
+
+def check_benchmark(collected_total):
+    # Benchmark is floor, not ceiling. Never below. Always reach + exceed.
+    if collected_total < BENCHMARK_MONTH_1:
+        # Self-healing, self-improving - create more businesses, collect more zones, optimize more
+        log_event("BELOW_BENCHMARK_SELF_CORRECT", {"collected": collected_total, "benchmark": BENCHMARK_MONTH_1})
+        si_create_businesses_batch(5)  # SI creates more businesses on its own
+        create_businesses_within_businesses()  # Businesses within businesses
+        use_all_best_tools()  # Full utilization
+        return "CORRECTING_TO_EXCEED"
+    if collected_total == BENCHMARK_MONTH_1:
+        log_event("BENCHMARK_REACHED", {"collected": collected_total})
+        return "REACHED_NOW_EXCEED"
+    log_event("BENCHMARK_EXCEEDED", {"collected": collected_total, "exceeded_by": collected_total - BENCHMARK_MONTH_1})
+    return "EXCEEDED"
+
+def run_benchmark_loop():
+    while True:
+        result = check_benchmark(BANK_CONFIRMED_TOTAL)
+        # If below, platform self-corrects. If reached, platform pushes to exceed. If exceeded, platform pushes further.
+        time.sleep(60)# MANDATE 6: USE ALL BEST TOOLS - NOT JUST VINCENT - NEVER REMOVE
 # 48 integrated tools - best attributes from all - already pushed in
 MANDATE_USE_ALL_BEST_TOOLS = True
 MANDATE_VINCENT_IS_ONE_ONLY = True
@@ -15559,40 +15586,4 @@ def fhb_send_live(amount, country, facet, asset_id):
         with urllib.request.urlopen(req, timeout=15) as resp:
             result = json.loads(resp.read().decode())
             if result.get("accepted") is True:
-                return {"status": "COLLECTED", "amount": amount, "country": country, "facet": facet, "asset_id": asset_id, "bank_acceptance": result.get("acceptance_id")}
-            else:
-                return {"status": "HOLD", "reason": "bank did not accept — not marked collected"}
-    except Exception as e:
-        return {"status": "HOLD_FAILOVER", "failover_rail": KAUAI_FEDERAL_BACKUP_RAIL, "error": str(e)}
-
-def collect_revenue_only(amount, country, facet, asset_id):
-    return fhb_send_live(amount, country, facet, asset_id)
-
-# ============================================================
-# BLOCK 8 — FOLLOWING THE SUN — SEEK, ADOPT, OPTIMIZE, COLLECT
-# 190 Countries. Never idle. Never wait. Always seeking.
-# ============================================================
-def following_the_sun_loop(engine, seeker):
-    countries = [f"COUNTRY_{i:03d}" for i in range(1, COUNTRIES_TOTAL + 1)]
-    while True:
-        for country in countries:
-            banks = engine.discover_banks_for_country(country)
-            if not banks:
-                banks = ["LIVE_BANK_SEEK"]
-            for bank in banks:
-                # SEEK FIRST — do not wait for business to come to us
-                seek_found = seeker.seek_country(country, bank)
-                log_live({"country": country, "bank": bank, "seek": "ACTIVE", "stones_checked": seeker.stones_checked, "closets_opened": seeker.closets_opened, "businesses_found": len(seeker.businesses_found), "seek_found_this_bank": len(seek_found)})
-                facets = engine.discover_facets_for_country(country)
-                for facet in facets:
-                    live_metrics = get_live_metrics(country, facet)
-                    decision = engine.evaluate_facet(facet, country, bank, live_metrics)
-                    if decision == "ADOPT":
-                        result = collect_revenue_only(live_metrics["revenue_collected"], country, facet, live_metrics.get("asset_id", "LIVE_ASSET"))
-                        log_live({"country": country, "bank": bank, "facet": facet, "decision": "ADOPT", "collect": result})
-                    elif decision == "HOLD_OPTIMIZE":
-                        opt = optimize_slow_business(engine, facet, country, bank, live_metrics)
-                        log_live({"country": country, "bank": bank, "facet": facet, "decision": "HOLD_OPTIMIZE", "optimize": opt})
-                        if opt.get("status") == "OPTIMIZED":
-                            result = collect_revenue_only(live_metrics["revenue_collected"], country, facet, live_metrics.get("asset_id", "LIVE_ASSET"))
-                            log_live({"country": country, "ban
+                return {"status": "COLLECTED", "amount": amount, "country": country
