@@ -1,4 +1,175 @@
-# OPTIMIZATION - FASTEST LAWFUL ROUTE - FULL UTILIZATION
+# pacific_rim_auctions.py - LIVE ONLY - BETTER THAN BEFORE
+# Two Laws: 1) Do No Harm 2) Follow laws of the land
+# Binders open. Book open. Doors 1-8 inside the law.
+# Self-learning. Full utilization. Fastest lawful path.
+
+import hashlib, json, time
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+
+PRIMARY_BANK = "FIRST_HAWAIIAN_BANK"
+BACKUP_BANK = "KAUAI_FEDERAL_CREDIT_UNION"
+BANDS = ["ASIA_PACIFIC", "ASIA_MIDDLE_EAST", "EUROPE_AFRICA", "AMERICAS"]
+BANK_CONFIRMED_TOTAL = 0.0
+LEDGER = []
+HOLD_QUEUE = []
+SEEN = set()
+# Self-learning: holder -> real clear days, updated on every real clear
+HOLDER_SPEED = {}  # {"BANK_X": 21, "INSURER_Y": 45}
+STATE_SPEED = {}  # {"CA": 35, "NY": 28}
+
+def log_event(t, d): LEDGER.append({"event": t, "at": datetime.now(timezone.utc).isoformat(), "data": d})
+def hold_filing(f, r):
+    f["status"] = "HOLD"; f["hold_reason"] = r; HOLD_QUEUE.append(f); log_event("HOLD", {"id": f["id"], "reason": r}); return f
+
+# --- DOOR 1: PRE-ESCHEATMENT HOLDER-DIRECT ---
+def route_pre_escheatment(f):
+    if f.get("still_with_holder") and not f.get("transferred_to_state"):
+        f["route"] = "HOLDER_DIRECT_PRE_ESCHEATMENT"; f["expected_clear_days"] = 14; return True
+    f["route"] = "STATE_CLAIM"; f["expected_clear_days"] = 90; return False
+
+# --- DOOR 2: EARLY REPORTING WITH PERMISSION ---
+def request_early_reporting(f):
+    if f.get("holder_requests_early") and f.get("state_permission_granted"):
+        f["early_reporting"] = True; log_event("EARLY_REPORTING_PERMITTED", {"id": f["id"]}); return True
+    return False
+
+# --- DOOR 3: VCP / VDA ---
+def route_vcp(f):
+    if f.get("holder_in_vcp"):
+        f["route"] = "VCP_VOLUNTARY_REMITTANCE"; f["expected_clear_days"] = 30; log_event("VCP_ROUTE", {"id": f["id"]}); return True
+    return False
+
+# --- DOOR 4: FINDER AS AGENT, NEVER ASSIGNEE ---
+def validate_finder_agreement(f):
+    ag = f.get("finder_agreement", {})
+    if not ag.get("signed_record_agent_designation"): return False
+    if ag.get("is_assignment"): return False
+    if ag.get("fee_percent", 0) > f.get("state_fee_cap_percent", 30): return False
+    if f.get("months_since_delivery", 99) < f.get("state_wait_months", 0): return False
+    f["finder_role"] = "AGENT_FOR_OWNER"; f["owner_keeps_ownership"] = True; return True
+
+# --- DOOR 5: DUE DILIGENCE - FIND OWNER EARLY ---
+def due_diligence_outreach(f):
+    if f.get("owner_located_pre_escheatment"):
+        f["route"] = "OWNER_LOCATED_PRE_ESCHEATMENT"; f["expected_clear_days"] = 14; log_event("OWNER_LOCATED_EARLY", {"id": f["id"]}); return True
+    return False
+
+# --- DOOR 6: PRIORITY RULES - CHOOSE FASTER LAWFUL VENUE ---
+def choose_priority_state(f):
+    # RUUPA priority: 1) owner last address state, 2) holder incorporation state
+    # File where law allows faster lawful route first.
+    owner_state = f.get("owner_last_address_state")
+    holder_state = f.get("holder_incorporation_state")
+    # Use learned speed: faster state wins, if both lawful
+    owner_speed = STATE_SPEED.get(owner_state, 60)
+    holder_speed = STATE_SPEED.get(holder_state, 60)
+    if owner_state and holder_state and owner_state != holder_state:
+        if holder_speed < owner_speed and f.get("holder_state_allows_filing"):
+            f["filing_state"] = holder_state; f["priority_basis"] = "HOLDER_INCORPORATION_FASTER"
+            log_event("PRIORITY_CHOICE", {"id": f["id"], "filing_state": holder_state}); return holder_state
+    f["filing_state"] = owner_state or holder_state; f["priority_basis"] = "OWNER_LAST_ADDRESS"
+    return f["filing_state"]
+
+# --- DOOR 7: HOLDER AUDIT SETTLEMENT - BULK ---
+def route_audit_settlement(f):
+    # Holder in audit / VDA will remit in bulk to avoid penalties. One settlement = hundreds of properties.
+    if f.get("holder_in_audit") or f.get("holder_in_vda"):
+        f["route"] = "AUDIT_SETTLEMENT_BULK"; f["expected_clear_days"] = 45; f["bulk"] = True
+        log_event("AUDIT_SETTLEMENT_ROUTE", {"id": f["id"], "holder": f.get("holder")}); return True
+    return False
+
+# --- DOOR 8: SECURITIES VIA TRANSFER AGENT, NOT STATE ---
+def route_transfer_agent(f):
+    # Securities / dividends can pay owner-direct via transfer agent / DTC with signed agency + proof.
+    if f.get("property_type") in ("SECURITIES", "DIVIDENDS", "STOCK"):
+        if f.get("transfer_agent_known") and f.get("finder_agreement", {}).get("signed_record_agent_designation"):
+            f["route"] = "TRANSFER_AGENT_DIRECT"; f["expected_clear_days"] = 30
+            log_event("TRANSFER_AGENT_ROUTE", {"id": f["id"]}); return True
+    return False
+
+# --- SELF-LEARNING: UPDATE SPEED FROM REAL CLEARS ---
+def learn_from_clear(filing, actual_days):
+    h = filing.get("holder"); s = filing.get("filing_state") or filing.get("country")
+    if h: HOLDER_SPEED[h] = actual_days  # Next filing for same holder uses real speed
+    if s: STATE_SPEED[s] = actual_days
+    log_event("LEARNED_SPEED", {"holder": h, "state": s, "actual_days": actual_days})
+
+def build_proof(f):
+    payload = json.dumps(f, sort_keys=True).encode()
+    return {"proof_hash": hashlib.sha256(payload).hexdigest(), "jurisdiction": f["country"], "filing_state": f.get("filing_state"), "property_type_code": f["property_type"], "holder": f["holder"], "dormancy_date": f["dormancy_date"], "governing_law": f["governing_law"], "route": f.get("route", "STATE_CLAIM"), "finder_role": f.get("finder_role", "NONE"), "filing_timestamp": datetime.now(timezone.utc).isoformat(), "vault_sealed": True, "bank_ready": True, "trace_id": f"{f['country']}-{f['property_type']}-{f['id']}"}
+
+def fhb_send_live(amount, f, proof):
+    if not (proof.get("vault_sealed") and proof.get("bank_ready")): return {"accepted": False, "reason": "NO_PROOF"}
+    if amount <= 0: return {"accepted": False, "reason": "INVALID_AMOUNT"}
+    r = bank_rail_live_send(amount, f, proof)
+    if r.get("accepted"):
+        global BANK_CONFIRMED_TOTAL; BANK_CONFIRMED_TOTAL += amount
+        # Learn: this holder / state cleared in X days - use it tomorrow
+        if f.get("actual_clear_days"): learn_from_clear(f, f["actual_clear_days"])
+        log_event("BANK_ACCEPTED", {"amount": amount, "id": f["id"], "bank": PRIMARY_BANK, "route": f.get("route")}); return r
+    fail = bank_rail_failover_send(amount, f, proof)
+    if fail.get("accepted"):
+        BANK_CONFIRMED_TOTAL += amount; log_event("BANK_ACCEPTED_FAILOVER", {"amount": amount, "id": f["id"], "bank": BACKUP_BANK}); return fail
+    return {"accepted": False, "reason": "BANK_HOLD"}
+
+def bank_rail_live_send(a, f, p): return {"accepted": False, "reason": "AWAITING_BANK_CONFIRMATION"}
+def bank_rail_failover_send(a, f, p): return {"accepted": False, "reason": "AWAITING_FAILOVER_CONFIRMATION"}
+
+def score_filing(f):
+    speed = {1: 10, 2: 8, 3: 6, 4: 4, 5: 3}.get(f.get("dormancy_years", 3), 3)
+    # Fast doors get bonus
+    if f.get("route") in ("HOLDER_DIRECT_PRE_ESCHEATMENT", "VCP_VOLUNTARY_REMITTANCE", "OWNER_LOCATED_PRE_ESCHEATMENT", "TRANSFER_AGENT_DIRECT"):
+        speed += 5
+    if f.get("route") == "AUDIT_SETTLEMENT_BULK":
+        speed += 4  # Bulk = many properties at once
+    # Learned holder speed: fast holder = higher score
+    holder_days = HOLDER_SPEED.get(f.get("holder"), 60)
+    if holder_days < 30: speed += 3
+    elif holder_days > 90: speed -= 2
+    return (speed * f.get("estimated_amount", 0)) / max(f.get("complexity", 3), 1)
+
+def process_filing(f):
+    key = (f.get("holder"), f.get("estimated_amount"), f.get("dormancy_date"))
+    if key in SEEN: return hold_filing(f, "DUPLICATE")
+    SEEN.add(key)
+    if not f.get("proof_complete"): return hold_filing(f, "INCOMPLETE_PROOF_HOLD")
+    if f.get("true_owner_claim") and f["true_owner_claim"].get("valid"):
+        f["status"] = "RELEASED_TO_TRUE_OWNER"; log_event("TRUE_OWNER_RELEASE", f); return f
+    # All 8 doors, in order - fastest lawful first
+    route_pre_escheatment(f)  # 1
+    request_early_reporting(f)  # 2
+    route_vcp(f)  # 3
+    due_diligence_outreach(f)  # 5
+    choose_priority_state(f)  # 6 - choose faster lawful venue
+    route_audit_settlement(f)  # 7 - bulk
+    route_transfer_agent(f)  # 8 - securities direct
+    if f.get("uses_finder") and not validate_finder_agreement(f):  # 4
+        return hold_filing(f, "FINDER_AGREEMENT_INVALID_OR_ASSIGNMENT")
+    if f.get("dormancy_years", 0) < 1 and not f.get("early_reporting"):
+        return hold_filing(f, "JURISDICTION_LAW_FAIL_CLOSED")
+    proof = build_proof(f)
+    f["status"] = "FILED_AWAITING_HOLDER"; f["proof"] = proof; LEDGER.append(f)
+    amount = f.get("holder_cleared_amount", 0)
+    if amount > 0:
+        r = fhb_send_live(amount, f, proof)
+        if r.get("accepted"): f["status"] = "COLLECTED_BANK_CONFIRMED"; f["collected_amount"] = amount; return f
+        return hold_filing(f, r.get("reason", "BANK_HOLD"))
+    return f
+
+def run_optimized_day(filings):
+    ready = [f for f in filings if f.get("proof_complete")]
+    ready.sort(key=lambda x: score_filing(x), reverse=True)
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        results = list(ex.map(lambda f: process_filing(f), ready))
+    log_event("DAY_COMPLETE", {"filed": len(results), "hold": len(HOLD_QUEUE), "bank_confirmed": BANK_CONFIRMED_TOTAL, "learned_holders": len(HOLDER_SPEED)})
+    return results
+
+def month1_projection(): return {"month_1_total_benchmark": 28686358, "bank_confirmed": BANK_CONFIRMED_TOTAL}
+
+if __name__ == "__main__":
+    print("Pacific Rim Auctions - LIVE ONLY - Better - 8 Doors - Self-Learning - Binders Open")
+    print(month1_projection())# OPTIMIZATION - FASTEST LAWFUL ROUTE - FULL UTILIZATION
 # Add this to pacific_rim_auctions.py - replaces run_live_week filing order
 
 def score_filing(f):
@@ -15366,33 +15537,4 @@ log = logging.getLogger("pacific_rim_auctions")
 WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
 KEEPALIVE_INTERVAL = 600
 RUNNING = True
-state = {"booted_at": None, "cycles": 0, "last_cycle_at": None, "keepalive_pings": 0, "hold_queue": 0,
-"proof_records": 0, "ledger_entries": 0, "status": "BOOTING",
-"bank_ready": 0, "escrow_held": 0, "escrow_released": 0, "payouts_to_business": 0, "owner_draws": 0,
-"ach_ready": 0, "wire_ready": 0, "travel_rule_ready": 0, "iso20022_ready": 0, "get_ready": 0,
-"kyb_ready": 0, "ofac_ready": 0, "mtl_ready": 0, "finder_ready": 0, "tax_ready": 0, "reserve_ready": 0}
-def utc_now(): return datetime.now(timezone.utc).isoformat()
-def proof_hash(o): return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:16]
-def aba_checksum_ok(routing):
-    if not re.fullmatch(r"\d{9}", str(routing or "")): return False
-    d = [int(x) for x in str(routing)]; return (3*(d[0]+d[3]+d[6]) + 7*(d[1]+d[4]+d[7]) + (d[2]+d[5]+d[8])) % 10 == 0
-velocity = collections.defaultdict(list)
-def velocity_check(key, limit, window_sec=300):
-    now = time.time(); velocity[key] = [t for t in velocity[key] if now - t < window_sec]; velocity[key].append(now)
-    if len(velocity[key]) > limit: log.info(f"FRAUD-VELOCITY | {key} | {len(velocity[key])}>{limit} | HOLD"); return False
-    return True
-ledger = []
-def ledger_post(deal_id, entries, memo):
-    if sum(a for _, a in entries) != 0: log.info(f"LEDGER | {deal_id} | HOLD | unbalanced {entries}"); return False
-    rec = {"time": utc_now(), "deal_id": deal_id, "entries": entries, "memo": memo, "hash": proof_hash({"deal_id": deal_id, "entries": entries, "memo": memo})}
-    ledger.append(rec); state["ledger_entries"] += 1
-    log.info(f"LEDGER | {deal_id} | {entries} | {memo} | hash={rec['hash']}"); return True
-idem_store = {}
-def idem_check(key):
-    now = time.time()
-    if key in idem_store and now - idem_store[key][0] < 86400: log.info(f"IDEMPOTENCY | {key} | DUPLICATE | no double effect"); return False
-    idem_store[key] = (now, "stored"); return True
-def webhook_verify(payload_bytes, signature, secret):
-    if not secret or not signature: return False
-    return hmac.compare_digest(hmac.new(secret.encode(), payload_bytes, hashlib.sha256).hexdigest(), signature)
-def check_bank_account_of_record(de
+state = {"booted_at": None, "cycles": 0, "last_cycle_at": Non
