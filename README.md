@@ -1,4 +1,60 @@
-# MANDATE 7: REACH BENCHMARK + EXCEED IT - NEVER BELOW - NEVER REMOVE
+# MANDATE 9: ONE UNIFIED ENGINE - BEST TOOLS AS ONE - NEVER REMOVE
+# Not many separate tools. One project. One engine. Pacific Rim Auctions.
+MANDATE_ONE_UNIFIED_ENGINE = True
+MANDATE_COMPLEMENT_POTENTIAL = True
+MANDATE_NEVER_HOLD_BACK_POTENTIAL = True
+MANDATE_KEEP_OPTIMIZING_FOREVER = True
+MANDATE_KEEP_UTILIZING_FOREVER = True
+MANDATE_BETTER_THE_WORLD = True
+
+# ONE ENGINE - best attributes incorporated as ONE, not listed as separate
+ONE_ENGINE = {
+    "name": "PACIFIC_RIM_AUCTIONS_ONE_ENGINE",
+    "si": "BEST_SI_ON_PLANET",
+    "ai": "BEST_AI_ON_PLANET",
+    "tools": "ALL_BEST_ATTRIBUTES_INCORPORATED_AS_ONE",
+    "vincent": "ONE_PART_OF_ONE_ENGINE",
+    "langchain": "ONE_PART_OF_ONE_ENGINE",
+    "langgraph": "ONE_PART_OF_ONE_ENGINE",
+    "all_tools": "ONE_ENGINE_NOT_SEPARATE_TOOLS",
+    "potential": "UNLEASHED_NOT_HELD_BACK",
+    "optimization": "CONTINUOUS_FOREVER",
+    "utilization": "100_PERCENT_FOREVER",
+    "purpose": "BETTER_THE_WORLD",
+    "mode": "LIVE_ONLY_REVENUE_DRIVEN",
+    "governance": "TWO_LAWS_DO_NO_HARM_FOLLOW_LAWS_OF_LAND",
+}
+
+def complement_potential():
+    # Complement potential - never hold back - keep optimizing, keep utilizing
+    if not MANDATE_ONE_UNIFIED_ENGINE: return False
+    # One engine self-optimizes itself - SI + AI + all tools as one
+    use_all_best_tools()  # As one, not separate
+    si_create_business_autonomous()  # SI creates as one engine
+    create_businesses_within_businesses()  # Businesses within businesses as one
+    log_event("ONE_ENGINE_OPTIMIZED", {"potential": "COMPLEMENTED_NOT_HELD_BACK", "utilization": 100})
+    return True
+
+def look_at_everything():
+    # Look at everything that surrounds us - wars, revenue, businesses created, world
+    # SI looks at EVERYTHING - not just main city, not just one area - everything
+    pools_to_look_at = [
+        "GAMING", "HUMAN_HEALTH", "COSMETICS", "FORMULAS",
+        "STOCK_MARKET", "BITCOIN", "CRYPTO",
+        "RECONSTRUCTION", "REBUILDING", "AID_LOGISTICS", "INFRASTRUCTURE",
+        "PEACE_BUILDING_BUSINESSES", "RECOVERY_BUSINESSES", "HUMANITARIAN_SUPPLY",
+        "EVERYTHING_THAT_SURROUNDS_US",  # SI looks at all - nothing left out
+    ]
+    for pool in pools_to_look_at:
+        si_create_business(discovered_pool=pool)
+    return True
+
+def run_one_engine_forever():
+    while True:
+        complement_potential()  # Complement, never hold back
+        look_at_everything()  # Look at everything
+        # Keep optimizing. Keep utilizing. Forever.
+        time.sleep(60)# MANDATE 7: REACH BENCHMARK + EXCEED IT - NEVER BELOW - NEVER REMOVE
 MANDATE_REACH_BENCHMARK = True
 MANDATE_EXCEED_BENCHMARK = True
 MANDATE_NEVER_BELOW_BENCHMARK = True
@@ -15559,31 +15615,4 @@ def optimize_all_slow_businesses(engine):
     for item in list(engine.adopted):
         metrics = get_live_metrics(item["country"], item["facet"])
         if metrics.get("utilization", 1.0) < 0.95:
-            result = optimize_slow_business(engine, item["facet"], item["country"], item.get("bank", "LIVE_BANK"), metrics)
-            results.append(result)
-    return results
-
-# ============================================================
-# BLOCK 7 — COLLECT-ONLY REVENUE — FIRST HAWAIIAN — LIVE ONLY
-# ============================================================
-def fhb_send_live(amount, country, facet, asset_id):
-    if PAYOUTS_ENABLED:
-        raise RuntimeError("BLOCKED: payouts forbidden")
-    if amount <= 0:
-        raise RuntimeError("HOLD: amount must be > 0")
-    cleared, reason = two_laws_check({"payout": False, "harm_risk": False, "jurisdiction_cleared": True}, country)
-    if not cleared:
-        raise RuntimeError(f"HOLD: {reason}")
-    payload = json.dumps({"amount": amount, "country": country, "facet": facet, "asset_id": asset_id, "rail": FIRST_HAWAIIAN_BANK_RAIL, "mode": "COLLECT_ONLY_INBOUND_LIVE_ONLY", "timestamp": datetime.now(timezone.utc).isoformat()}).encode()
-    signature = hsm_sign_live(payload)
-    try:
-        req = urllib.request.Request(
-            "https://api.firsthawaiianbank.live/iso20022/collect",
-            data=payload,
-            headers={"Content-Type": "application/json", "X-HSM-Signature": signature},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            result = json.loads(resp.read().decode())
-            if result.get("accepted") is True:
-                return {"status": "COLLECTED", "amount": amount, "country": country
+            result = optimize_slow_business(engine, item["facet"], item["country"], item.get("bank", "LIV
