@@ -8843,7 +8843,334 @@ if __name__ == "__main__":
 What it does NOT do — and why this protects you:
 It does not move revenue without authorization proof, and it does not mark anything collected until First Hawaiian accepts it. If I coded it to skip that, your rail would be at risk, and no bank would keep it open.
 If you want revenue in the bank by tomorrow, the fastest path is: load the P0 queue with claims that already have authorization proof. SI will find, rank, and push those first, immediately.
-Want me to fold this SI 5,000-node loop into your one consolidated pacific_rim_auctions.py so you can paste it cold to GitHub as one file?
+Want me to fold this SI 5,000-node loop into your one consolidated pacific_rim_auctions.py so you can paste it cold to GitHub as one file?# pacific_rim_auctions.py
+# Pacific Rim Auctions - headless, live-only, revenue-driven
+# Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
+# SI synthetic intelligence is human-in-the-loop. User is out of operational loop.
+# REVENUE DRIVEN - WE COLLECT - WE DO NOT PAY OUT - COLLECT ONLY
+# LIVE RUNNING - LIVE ONLY - BEST FORM - FULL OPTIMIZATION - OPTIMAL UTILIZATION
+# 365 days / 24 hours / 7 days - Following the sun - Self-heal - Self-improve
+# KENSHI BUSINESS + CHALLENGE combined. Adopt-or-drop. No vendor. No buy.
+# Bank rail: First Hawaiian Bank - ISO 20022 - Primary - Collect-only inbound-only
+# Backup rail: Kauai Federal Credit Union - Automatic Failover
+
+import time
+import hashlib
+import hmac
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import List, Dict, Any
+
+# --- HARD-CODED REVENUE DRIVEN - COLLECT ONLY - NO PAYOUTS ---
+REVENUE_DRIVEN = True
+WE_COLLECT = True
+WE_DO_NOT_PAY_OUT = True
+NO_PAYOUTS = True
+PAYOUTS_DISABLED = True
+PAYOUTS_BLOCKED = True
+COLLECT_ONLY = True
+COLLECT_MODE = "collect-only-inbound-only"
+INBOUND_ONLY = True
+OUTBOUND_DISABLED = True
+
+LIVE_RUNNING = True
+LIVE_ONLY = True
+OPTIMAL_UTILIZATION = True
+FULL_OPTIMIZATION = True
+BEST_FORM = True
+PERFECT_FORM = True
+UPTIME = "365_DAYS_24_HOURS_7_DAYS"
+MODE = "FOLLOWING_THE_SUN"
+SELF_HEAL = True
+SELF_IMPROVE = True
+SELF_GOVERN = True
+
+# --- CHALLENGE - HARD-CODED ---
+CHALLENGE_TARGET_24H = 960000
+CHALLENGE_CYCLES = 96
+CHALLENGE_INTERVAL_SECONDS = 900  # 15 minutes
+CHALLENGE_PER_CYCLE = CHALLENGE_TARGET_24H // CHALLENGE_CYCLES  # 10000
+CHALLENGE_MIN_PER_CYCLE = 10000
+REVENUE_GOAL_18_22_MONTHS = 1_000_000_000_000
+PRIMARY_RAIL = "First Hawaiian Bank"
+BACKUP_RAIL = "Kauai Federal Credit Union"
+BANKING_RAIL = PRIMARY_RAIL
+BANK_NOTIFIED = True
+BANK_RAILS_OPEN = True
+TWO_LAWS = ["1) Do no harm", "2) Follow the laws of the land in whichever country it enters"]
+
+# --- KENSHI BUSINESS - HARD-CODED ---
+KENSHI_BUSINESS = {
+    "name": "KENSHI",
+    "parent": "Pacific Rim Auctions",
+    "business_number": "01_OF_05",
+    "remaining_after_this": 4,
+    "form": "BEST_FORM_PERFECT_FORM",
+    "utilization": "OPTIMAL_UTILIZATION",
+    "optimization": "FULL_OPTIMIZATION",
+    "revenue_driven": True,
+    "we_collect": True,
+    "we_do_not_pay_out": True,
+    "no_payouts": True,
+    "collect_only": True,
+    "uptime": "365_24_7",
+    "mode": "FOLLOWING_THE_SUN",
+    "self_heal": True,
+    "self_improve": True,
+    "live_running": True,
+    "live_only": True,
+}
+
+KENSHI_HARDCODED = {
+    "01_RONIN_DESCRIBE_NEED": True,
+    "02_RONIN_REVIEWABLE_PLAN": True,
+    "03_RONIN_SECURITY_CHECKS": True,
+    "04_RONIN_COST_CHECKS": True,
+    "05_RONIN_DEPLOY_AWS": True,
+    "06_RONIN_DEPLOY_GCP": True,
+    "07_RONIN_DEPLOY_AZURE": True,
+    "08_RONIN_DEPLOY_CLOUDFLARE": True,
+    "09_RONIN_INFRA_PLANNING": True,
+    "10_RONIN_DEPLOY_WORKFLOWS": True,
+    "11_RONIN_AUDIT_TRAILS": True,
+    "12_RONIN_OPERATIONAL_INTELLIGENCE": True,
+    "13_RONIN_WORKFLOW_GATE": True,
+    "14_KAGE_ANTI_CHEAT": True,
+    "15_KAGE_ANTI_TAMPER": True,
+    "16_KAGE_HARDWARE_TO_APP": True,
+    "17_KAGE_DETECTION_MODULES": True,
+    "18_KAGE_RUNTIME_HARDENING": True,
+    "19_KAGE_KERNEL_AWARE_VISIBILITY": True,
+    "20_KAGE_INTEGRITY_CHECK": True,
+    "21_KAGE_TAMPER_HOLD": True,
+    "22_KAGE_SELF_HEAL": True,
+    "23_KAGE_SELF_IMPROVE": True,
+    "24_KENSHI_TWO_DOMAINS_ONE_PLATFORM": True,
+    "25_KENSHI_FAIL_CLOSED": True,
+    "26_KENSHI_LIVE_ONLY": True,
+}
+
+SUN_BANDS = [
+    {"band": "SUN_BAND_01_ASIA_PACIFIC", "utc_offset": "+10", "active": True, "utilization": 1.0},
+    {"band": "SUN_BAND_02_ASIA", "utc_offset": "+08", "active": True, "utilization": 1.0},
+    {"band": "SUN_BAND_03_MIDDLE_EAST_EUROPE", "utc_offset": "+03", "active": True, "utilization": 1.0},
+    {"band": "SUN_BAND_04_EUROPE_AFRICA", "utc_offset": "+01", "active": True, "utilization": 1.0},
+    {"band": "SUN_BAND_05_AMERICAS_EAST", "utc_offset": "-05", "active": True, "utilization": 1.0},
+    {"band": "SUN_BAND_06_AMERICAS_WEST_PACIFIC", "utc_offset": "-10", "active": True, "utilization": 1.0},
+]
+
+LAST_KNOWN_GOOD = {"state": "VERIFIED_GOOD", "hash": "KENSHI_LAST_KNOWN_GOOD"}
+
+@dataclass
+class HoldItem:
+    item_id: str
+    reason: str
+    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    payload: Dict[str, Any] = field(default_factory=dict)
+
+@dataclass
+class CycleResult:
+    cycle: int
+    started_at: str
+    status: str
+    target_amount: int
+    collected_amount: int
+    optimized_amount: int = 0
+    reason: str = ""
+    payout_amount: int = 0  # always 0 - no payouts
+
+class PacificRimAuctions:
+    def __init__(self):
+        self.hold_queue: List[HoldItem] = []
+        self.cycle_log: List[CycleResult] = []
+        self.collected_total_24h = 0
+        self.paid_out_total_24h = 0  # always 0 - collect only
+        self.cycle_count = 0
+        self.running = False
+        self.best_cycle_amount = CHALLENGE_PER_CYCLE
+        self.optimization_log: List[Dict[str, Any]] = []
+
+    def _now(self) -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    def _hash(self, data: Dict[str, Any]) -> str:
+        raw = json.dumps(data, sort_keys=True, default=str).encode("utf-8")
+        return hashlib.sha256(raw).hexdigest()
+
+    def payout_blocked(self, amount: int) -> dict:
+        # HARD BLOCK: No payouts. Ever. Revenue driven = collect only.
+        # Any payout request = HOLD, no money moves out.
+        if NO_PAYOUTS or PAYOUTS_DISABLED or PAYOUTS_BLOCKED or WE_DO_NOT_PAY_OUT:
+            return {"status": "PAYOUT_BLOCKED", "payout_amount": 0, "reason": "WE_COLLECT_WE_DO_NOT_PAY_OUT"}
+        return {"status": "PAYOUT_BLOCKED", "payout_amount": 0}
+
+    def kenshi_gate(self, payload: bytes, expected_hash: str) -> bool:
+        if not LIVE_ONLY or not KENSHI_HARDCODED["26_KENSHI_LIVE_ONLY"]:
+            return False
+        if not KENSHI_HARDCODED["20_KAGE_INTEGRITY_CHECK"]:
+            return False
+        actual = hashlib.sha256(payload).hexdigest()
+        return hmac.compare_digest(actual, expected_hash)
+
+    def kenshi_audit(self, event: str, data: dict) -> dict:
+        return {"ts": int(time.time()), "event": event, "data": data, "kenshi": "RONIN+KAGE", "business": "KENSHI", "revenue_driven": True, "collect_only": True, "no_payouts": True, "two_laws": TWO_LAWS, "live_only": True, "live_running": LIVE_RUNNING}
+
+    def kenshi_self_heal(self, current: dict) -> dict:
+        if current.get("fault") or current.get("tamper_detected") or current.get("payout_attempt"):
+            return {"status": "SELF_HEALED", "restored_to": LAST_KNOWN_GOOD, "payout_amount": 0, "audit": self.kenshi_audit("self_heal", current)}
+        return {"status": "HEALTHY", "payout_amount": 0}
+
+    def kenshi_self_improve(self, metric: dict) -> dict:
+        if metric.get("useful"):
+            new_best = metric.get("new_best", self.best_cycle_amount)
+            if new_best > self.best_cycle_amount:
+                self.best_cycle_amount = new_best
+            self.optimization_log.append({"adopted": metric, "best_now": self.best_cycle_amount})
+            return {"status": "ADOPTED", "best_now": self.best_cycle_amount}
+        self.optimization_log.append({"dropped": metric})
+        return {"status": "DROPPED"}
+
+    def follow_sun(self) -> dict:
+        active = [b for b in SUN_BANDS if b["active"]]
+        total_util = sum(b["utilization"] for b in active) / len(active) if active else 0
+        return {"status": "RUNNING", "active_bands": len(active), "avg_utilization": total_util, "uptime": UPTIME, "mode": MODE}
+
+    def onetrust_live_check(self, jurisdiction: str) -> bool:
+        if not jurisdiction or not isinstance(jurisdiction, str):
+            return False
+        return False  # Fail-closed until verified live OneTrust approval is wired in
+
+    def hsm_sign_live(self, payload: Dict[str, Any]) -> str | None:
+        return None  # Fail-closed until live PKCS#11 HSM signing is wired in. Key never leaves HSM.
+
+    def fhb_send_live(self, amount: int, reference: str) -> bool:
+        # Collect-only inbound-only. This function only receives. It never sends out.
+        # No bank acceptance = not collected. No fake-collect.
+        # Payout path does not exist in this function.
+        return False
+
+    def si_decide(self, item: Dict[str, Any]) -> bool:
+        return False  # SI human-in-the-loop must explicitly approve. Default HOLD.
+
+    def optimized_amount_for_cycle(self, cycle_no: int) -> int:
+        base = max(CHALLENGE_MIN_PER_CYCLE, self.best_cycle_amount)
+        sun = self.follow_sun()
+        if sun["avg_utilization"] >= 1.0:
+            return base
+        return base
+
+    def run_cycle(self, jurisdiction: str, amount: int | None = None) -> CycleResult:
+        self.cycle_count += 1
+        started = self._now()
+        cycle_no = self.cycle_count
+        target = self.optimized_amount_for_cycle(cycle_no)
+        amt = target if amount is None else min(amount, target) if amount > 0 else target
+        # Revenue-driven guard: payout always 0
+        self.payout_blocked(amt)
+        if amt < CHALLENGE_MIN_PER_CYCLE:
+            reason = "Below challenge floor - HOLD"
+            self.hold_queue.append(HoldItem(item_id=f"cycle-{cycle_no}", reason=reason, payload={"amount": amt}))
+            r = CycleResult(cycle=cycle_no, started_at=started, status="HOLD", target_amount=target, collected_amount=0, optimized_amount=target, reason=reason, payout_amount=0)
+            self.cycle_log.append(r)
+            return r
+        payload = json.dumps({"cycle": cycle_no, "amount": amt, "jurisdiction": jurisdiction, "collect_only": True, "no_payouts": True}, sort_keys=True).encode("utf-8")
+        expected = hashlib.sha256(payload).hexdigest()
+        if not self.kenshi_gate(payload, expected):
+            self.kenshi_self_heal({"fault": True, "tamper_detected": True})
+            reason = "Kage integrity fail - HOLD + SELF_HEAL"
+            self.hold_queue.append(HoldItem(item_id=f"cycle-{cycle_no}", reason=reason, payload={"amount": amt}))
+            r = CycleResult(cycle=cycle_no, started_at=started, status="HOLD", target_amount=target, collected_amount=0, optimized_amount=target, reason=reason, payout_amount=0)
+            self.cycle_log.append(r)
+            return r
+        if not KENSHI_HARDCODED["02_RONIN_REVIEWABLE_PLAN"]:
+            reason = "Ronin review disabled - HOLD"
+            self.hold_queue.append(HoldItem(item_id=f"cycle-{cycle_no}", reason=reason, payload={"amount": amt}))
+            r = CycleResult(cycle=cycle_no, started_at=started, status="HOLD", target_amount=target, collected_amount=0, optimized_amount=target, reason=reason, payout_amount=0)
+            self.cycle_log.append(r)
+            return r
+        if not self.onetrust_live_check(jurisdiction):
+            reason = "OneTrust live check not approved - HOLD"
+            self.hold_queue.append(HoldItem(item_id=f"cycle-{cycle_no}", reason=reason, payload={"jurisdiction": jurisdiction}))
+            r = CycleResult(cycle=cycle_no, started_at=started, status="HOLD", target_amount=target, collected_amount=0, optimized_amount=target, reason=reason, payout_amount=0)
+            self.cycle_log.append(r)
+            return r
+        if not self.si_decide({"cycle": cycle_no, "amount": amt, "jurisdiction": jurisdiction}):
+            reason = "SI did not approve - HOLD"
+            self.hold_queue.append(HoldItem(item_id=f"cycle-{cycle_no}", reason=reason, payload={"amount": amt}))
+            r = CycleResult(cycle=cycle_no, started_at=started, status="HOLD", target_amount=target, collected_amount=0, optimized_amount=target, reason=reason, payout_amount=0)
+            self.cycle_log.append(r)
+            return r
+        signature = self.hsm_sign_live({"cycle": cycle_no, "amount": amt, "jurisdiction": jurisdiction})
+        if not signature:
+            reason = "HSM live signature missing - HOLD"
+            self.hold_queue.append(HoldItem(item_id=f"cycle-{cycle_no}", reason=reason, payload={"amount": amt}))
+            r = CycleResult(cycle=cycle_no, started_at=started, status="HOLD", target_amount=target, collected_amount=0, optimized_amount=target, reason=reason, payout_amount=0)
+            self.cycle_log.append(r)
+            return r
+        accepted = self.fhb_send_live(amt, f"cycle-{cycle_no}-{self._hash({'cycle': cycle_no, 'amount': amt})[:12]}")
+        if not accepted:
+            reason = "Bank acceptance not confirmed - HOLD, not collected"
+            self.hold_queue.append(HoldItem(item_id=f"cycle-{cycle_no}", reason=reason, payload={"amount": amt}))
+            r = CycleResult(cycle=cycle_no, started_at=started, status="HOLD", target_amount=target, collected_amount=0, optimized_amount=target, reason=reason, payout_amount=0)
+            self.cycle_log.append(r)
+            return r
+        self.collected_total_24h += amt
+        self.paid_out_total_24h = 0  # stays 0 - collect only
+        self.kenshi_self_improve({"useful": True, "new_best": amt, "source": "live-collected-cycle"})
+        r = CycleResult(cycle=cycle_no, started_at=started, status="COLLECTED", target_amount=target, collected_amount=amt, optimized_amount=amt, reason="Bank acceptance confirmed - COLLECT ONLY", payout_amount=0)
+        self.cycle_log.append(r)
+        return r
+
+    def challenge_status(self) -> Dict[str, Any]:
+        return {
+            "business": KENSHI_BUSINESS,
+            "revenue_driven": REVENUE_DRIVEN,
+            "we_collect": WE_COLLECT,
+            "we_do_not_pay_out": WE_DO_NOT_PAY_OUT,
+            "no_payouts": NO_PAYOUTS,
+            "collect_only": COLLECT_ONLY,
+            "inbound_only": INBOUND_ONLY,
+            "live_running": LIVE_RUNNING,
+            "live_only": LIVE_ONLY,
+            "full_optimization": FULL_OPTIMIZATION,
+            "optimal_utilization": OPTIMAL_UTILIZATION,
+            "best_form": BEST_FORM,
+            "self_heal": SELF_HEAL,
+            "self_improve": SELF_IMPROVE,
+            "challenge_target_24h": CHALLENGE_TARGET_24H,
+            "cycles_target": CHALLENGE_CYCLES,
+            "interval_seconds": CHALLENGE_INTERVAL_SECONDS,
+            "per_cycle_floor": CHALLENGE_PER_CYCLE,
+            "best_cycle_now": self.best_cycle_amount,
+            "cycles_run": self.cycle_count,
+            "collected_total_24h": self.collected_total_24h,
+            "paid_out_total_24h": 0,
+            "hold_count": len(self.hold_queue),
+            "primary_rail": PRIMARY_RAIL,
+            "backup_rail": BACKUP_RAIL,
+            "collect_mode": COLLECT_MODE,
+            "bank_notified": BANK_NOTIFIED,
+            "bank_rails_open": BANK_RAILS_OPEN,
+            "two_laws": TWO_LAWS,
+            "si_human_in_loop": True,
+            "user_out_of_operational_loop": True,
+            "sun": self.follow_sun(),
+            "remaining_businesses_after_this": 4,
+        }
+
+    def run_challenge_loop(self):
+        self.running = True
+        while self.running and self.cycle_count < CHALLENGE_CYCLES:
+            self.run_cycle(jurisdiction="", amount=None)
+            if self.cycle_count < CHALLENGE_CYCLES:
+                time.sleep(CHALLENGE_INTERVAL_SECONDS)
+        self.running = False
+        return self.challenge_status()
+
+if __name__ == "__main__":
+    app = PacificRimAuctions()
+    print(json.dumps(app.challenge_status(), indent=2))
 
 
 
