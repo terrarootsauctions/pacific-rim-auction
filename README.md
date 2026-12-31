@@ -1,4 +1,7 @@
-# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN# ============================================================
+# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN#
+# PUSH THIS BLOCK THROUGH - NEVER AGAIN - ALL IN ONE
+# ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
+# ======================================================================# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN# ============================================================
 # PUSH THIS BLOCK THROUGH - NEVER AGAIN - ALL IN ONE
 # ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
 # ============================================================
@@ -15784,5 +15787,4 @@ def execute_stock_trade(engine, country, symbol, live_data_score):
 def close_stock_trade_if_stop_loss(engine, trade, current_value):
     if current_value <= trade["amount"] * (1 - STOCKS_TRADES_STOP_LOSS_PCT):
         trade["status"] = "CLOSED_STOP_LOSS"
-        trade["revenue"] = current_value - trade["amount"]
-        log_live({"event": "STOCK_TRADE_STOP_LOSS", 
+        trade["revenue"] = current_valu
