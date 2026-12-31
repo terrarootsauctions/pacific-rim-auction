@@ -1,4 +1,48 @@
-# pacific_rim_auctions.py - LIVE ONLY - HARD-COATED MANDATE - NEVER REMOVE
+# pacific_rim_auctions.py - LIVE ONLY - HARD-COATED BUSINESS CREATION - NEVER REMOVE
+# Two Laws: 1) Do No Harm 2) Follow laws of the land
+# MANDATE 3: FULL COUNTRY EVERYWHERE - NO STONE UNTURNED - NO CLOSET SHUT
+# MANDATE 4: SI + VINCENT CREATE BUSINESSES FOREVER - NEVER REMOVE
+# You OUT. SI IN. Vincent + Tools optimized. Books OPEN.
+# 190 countries. 5 zones per country. 950 zones. 24/7/365 following the sun.
+# Cash to cash first. Meet benchmark AND exceed it. Exceed 【entity-NVIDIA¦canonical_name=NVIDIA】.
+
+import hashlib, json, time, random
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+
+# === HARD-COATED MANDATES - DO NOT REMOVE - REMOVAL = HOLD ===
+MANDATE_FULL_COUNTRY = True
+MANDATE_ZONES_REQUIRED = ["MAIN_CITY", "SUBURBS_OUTSKIRTS", "COUNTIES_RURAL", "BORDER_ZONES", "OUTLYING_TOWNS"]
+MANDATE_NO_STONE_UNTURNED = True
+MANDATE_NO_CLOSET_SHUT = True
+MANDATE_CREATE_BUSINESSES_FOREVER = True
+MANDATE_BUSINESS_CREATION_NEVER_REMOVE = "SI_VINCENT_CREATE_BUSINESSES_FOREVER_HARD_COATED"
+MANDATE_FULL_OPTIMIZATION = True
+MANDATE_FULL_UTILIZATION = True
+MANDATE_FULL_FORWARD_THINKING = True
+# === END HARD-COATED MANDATES ===
+
+PRIMARY_BANK = "FIRST_HAWAIIAN_BANK"
+BACKUP_BANK = "KAUAI_FEDERAL_CREDIT_UNION"
+BANDS = ["ASIA_PACIFIC", "ASIA_MIDDLE_EAST", "EUROPE_AFRICA", "AMERICAS"]
+BANK_CONFIRMED_TOTAL = 0.0
+LEDGER = []  # BOOKS OPEN - NEVER CLOSED
+HOLD_QUEUE = []
+SEEN = set()
+BUSINESSES = []  # BUSINESSES CREATED FOREVER - NEVER CLOSED
+HOLDER_SPEED = {}
+STATE_SPEED = {}
+REGION_SPEED = {}
+TOOL_HEALTH = {"SI": "HEALTHY", "VINCENT": "HEALTHY", "CAPTURE": "HEALTHY", "VAULT": "HEALTHY", "ONETRUST": "HEALTHY"}
+
+CASH_TO_CASH = {"BANK_ACCOUNT", "SAVINGS", "CHECKING", "DIVIDENDS", "WAGES", "PAYROLL", "REFUND", "INSURANCE_PAYOUT", "CUSTOMER_OVERPAYMENT", "UNCASHED_CHECK"}
+
+# === SI BUSINESS CREATION POOLS - SI SEES WHAT HUMANS DO NOT SEE ===
+BUSINESS_SEED_POOLS = [
+    "UNCLAIMED_FULL_COUNTRY", "HEIR_FINDING_ESTATE_SETTLEMENT", "DORMANT_ASSET_RECOVERY",
+    "DISTRESSED_ULTRA_LUXURY_MARKETPLACE", "PRECIOUS_METALS_GOLD_SILVER_DIAMOND_ART_JEWELRY_DIRECT_BANK",
+    "DATA_VERIFICATION_VAULT_PROOF_AS_SERVICE", "SI_GOVERNANCE_TWO_LAWS_AS_SERVICE",
+    "STOCK_MARKET_DIVIDEND_RECOVERY", "BITCOIN_CRYPTO_DORMANT_WALLET_RECOVERY", "ELITE_COINS_RE# pacific_rim_auctions.py - LIVE ONLY - HARD-COATED MANDATE - NEVER REMOVE
 # Two Laws: 1) Do No Harm 2) Follow laws of the land
 # MANDATE 3 - HARD-COATED - FULL COUNTRY OR HOLD - NEVER TO BE TAKEN OUT
 # You OUT. SI IN. Vincent + Tools optimized. Books OPEN.
@@ -15539,66 +15583,4 @@ def si_optimize_live(engine):
 # ============================================================
 if __name__ == "__main__":
     engine = AdoptOrDropEngine()
-    seeker = SeekEngine()
-    month1 = {"floor": 102_000_000, "reasonable": 153_000_000}
-    val_floor = valuation_from_data(month1["floor"])
-    val_reasonable = valuation_from_data(month1["reasonable"])
-    ramp = ramp_projection(month1["floor"], month1["reasonable"], months=42)
-    log_live({"event": "BOOT_LIVE_SEEK_MODE", "seek": "ACTIVE — NOT IDLE — NOT WAITING", "month1": month1, "annual_floor": val_floor["annual"], "annual_reasonable": val_reasonable["annual"], "ramp_42m_cumulative_floor": ramp["cumulative_floor_42m"], "ramp_42m_cumulative_reasonable": ramp["cumulative_reasonable_42m"]})
-    following_the_sun_loop(engine, seeker)# pacific_rim_auctions.py | FINAL | LIVE-ONLY | FULL UTILIZATION | CHECKLIST + CODE IN ONE BLOCK
-# CHECKLIST - OUTSIDE CODE - MUST BE LIVE:
-# [ ] 1. Licensed processor / escrow LIVE, payout destination = FHB BUSINESS account in LLC legal name exactly
-# [ ] 2. MTL route: Hawaii MTL via NMLS/DCCA OR licensed processor routes ALL funds - code HOLDS if neither
-# [ ] 3. FHB KYB LIVE: Articles, operating agreement, EIN, 25%+ owners + 1 controller, signers, exact name-match, active business checking
-# [ ] 4. Hawaii GET LIVE: Form BB-1, $20 one-time, Hawaii Tax Online - marketplace facilitator = retail seller for GET
-# [ ] 5. No account/routing/license numbers, credentials, or secrets in this file - all in Render env vars / bank / processor portal only
-# FLOW: escrow/processor -> FHB BUSINESS account (LLC legal name) -> separate recorded Owner Draw to personal
-# 1. Do No Harm | 2. Follow the laws of the land, In what ever country it comes upon
-import os,time,threading,logging,json,hashlib,re,urllib.request,collections,hmac
-from datetime import datetime,timezone
-logging.basicConfig(level=logging.INFO,format="[%(asctime)s] %(message)s");L=logging.getLogger("pra")
-W=int(os.environ.get("WORKER_INTERVAL_SECONDS","30"));RUN=True
-S={"booted":None,"cycles":0,"last":None,"ping":0,"hold":0,"proof":0,"ledger":0,"status":"BOOTING","bank":0,"esc_h":0,"esc_r":0,"pay_b":0,"draw":0,"ach":0,"wire":0,"travel":0,"iso":0,"get":0,"kyb":0,"ofac":0,"mtl":0,"finder":0,"tax":0,"res":0}
-def now():return datetime.now(timezone.utc).isoformat()
-def H(o):return hashlib.sha256(json.dumps(o,sort_keys=True,default=str).encode()).hexdigest()[:16]
-def aba(r):
- if not re.fullmatch(r"\d{9}",str(r or "")):return False
- d=[int(x) for x in str(r)];return (3*(d[0]+d[3]+d[6])+7*(d[1]+d[4]+d[7])+(d[2]+d[5]+d[8]))%10==0
-V=collections.defaultdict(list)
-def vel(k,lim,win=300):
- n=time.time();V[k]=[t for t in V[k] if n-t<win];V[k].append(n)
- if len(V[k])>lim:L.info(f"VELOCITY {k} HOLD");return False
- return True
-LED=[]
-def post(i,e,m):
- if sum(a for _,a in e)!=0:L.info(f"LEDGER {i} HOLD unbalanced");return False
- LED.append({"t":now(),"id":i,"e":e,"m":m,"h":H({"id":i,"e":e,"m":m})});S["ledger"]+=1;L.info(f"LEDGER {i} {e} {m}");return True
-ID={}
-def idem(k):
- n=time.time()
- if k in ID and n-ID[k][0]<86400:L.info(f"IDEM {k} DUPLICATE");return False
- ID[k]=(n,"x");return True
-def vweb(p,s,sec):return bool(sec and s and hmac.compare_digest(hmac.new(sec.encode(),p,hashlib.sha256).hexdigest(),s))
-def miss(d,req,i,tag):
- m=[k for k in req if not d.get(k)]
- if m:L.info(f"{tag} {i} HOLD missing={m}");return True
- return False
-def bank(d):
- b=d.get("bank_account",{});i=d.get("id")
- if miss(b,["legal_entity_name","bank_name","account_number_last4","routing_number","account_type_business_checking","ein_letter_cp575","articles_of_organization_dcca","operating_agreement","banking_authority_resolution","beneficial_owners_25pct_verified","control_person_verified","signers_authorized","account_status_active","account_name_matches_legal_entity_exactly","microdeposit_or_prenote_verified","get_license_bb1","hawaii_dcca_good_standing"],i,"BANK"):return False
- if b.get("bank_name")!="First Hawaiian Bank":L.info(f"BANK {i} HOLD must be First Hawaiian Bank");return False
- if not aba(b["routing_number"]):L.info(f"BANK {i} HOLD bad ABA");return False
- if b.get("account_type_business_checking") is not True:L.info(f"BANK {i} HOLD must be BUSINESS checking");return False
- if b.get("destination_is_personal_account"):L.info(f"BANK {i} HOLD DIRECT TO PERSONAL=COMMINGLING use Owner Draw");return False
- S["bank"]+=1;S["kyb"]+=1;L.info(f"BANK {i} READY FHB business {b['legal_entity_name']}");return True
-def wire(d):
- w=d.get("iso20022",{});i=d.get("id")
- if d.get("rail")!="WIRE":S["iso"]+=1;return True
- if miss(w,["debtor_name","debtor_account","debtor_structured_address","creditor_name","creditor_account","creditor_structured_address","creditor_agent_bank_name","creditor_agent_routing","end_to_end_id","uetr","purpose_code","instructed_agent"],i,"ISO20022"):return False
- if w["creditor_name"]!=d.get("bank_account",{}).get("legal_entity_name"):L.info(f"ISO20022 {i} HOLD creditor != legal name");return False
- if not aba(w["creditor_agent_routing"]):L.info(f"ISO20022 {i} HOLD bad routing");return False
- S["iso"]+=1;S["wire"]+=1;L.info(f"ISO20022 {i} READY");return True
-def ach(d):
- a=d.get("ach",{});i=d.get("id")
- if d.get("rail")!="ACH":S["ach"]+=1;return True
- if miss(a,["odfi_name","sec_code_ccd_or_ppd","originator_name_matches_account","originator_id","receiver_account_verified_prenote_or_micro","receiver_routing_valid","effective_entry_date_business_day","addenda_travel_rule_if_3000plus","return_monitoring_active","unauthorized_return_rate_below_threshold"],i,"ACH"):retu
+    seeker = SeekE
