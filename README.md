@@ -1,4 +1,29 @@
-# ============================================================
+# ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
+# ==================================================
+
+ALWAYS_LIVE = True
+FULL_UTILIZATION = True
+NEVER_AGAIN_OFFLINE = True
+DEPOSITS_ON = 96
+
+def close_stock_trade_if_stop_loss(engine, trade, current_price):
+    if not ALWAYS_LIVE or not FULL_UTILIZATION:
+        return {"status": "HOLD", "reason": "ALWAYS_LIVE_REQUIRED"}
+    if not NEVER_AGAIN_OFFLINE:
+        return {"status": "HOLD", "reason": "NEVER_AGAIN_OFFLINE_REQUIRED"}
+    stop = trade.get("stop_loss")
+    if stop is None:
+        return {"status": "HOLD", "reason": "NO_STOP_LOSS"}
+    if current_price <= stop:
+        return engine.close_trade(trade, current_price, reason="STOP_LOSS")
+    return {"status": "OPEN", "reason": "ABOVE_STOP_LOSS"}
+
+# Live-only guard: no offline path, no simulation path.
+# Any path that would go offline must HOLD, never execute offline.
+def live_guard():
+    if not (ALWAYS_LIVE and FULL_UTILIZATION and NEVER_AGAIN_OFFLINE):
+        return {"status": "HOLD", "reason": "LIVE_GUARD_FAILED"}
+    return {"status": "LIVE", "deposits_on": DEPOSITS_ON}# ============================================================
 # END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN
 # ============================================================
 # PUSH THIS BLOCK THROUGH - NEVER AGAIN - ALL IN ONE
@@ -15789,21 +15814,4 @@ def allocate_to_build_business(engine, cleared_revenue, country, bank, business_
     if not cleared_juris:
         return {"status": "NOT_ALLOCATED", "reason": "Law 2 not cleared"}
     alloc = {"status": "ALLOCATED", "amount": max_alloc, "country": country, "bank": bank, "business_type": business_type, "payback_months": metrics.get("payback_months"), "decided_by": "SI_AUTONOMOUS_NO_HUMAN", "allocation_type": "BUSINESS_BUILD", "cap_pct": BUSINESS_BUILD_ALLOCATION_MAX_PCT, "governed_by": "SELF_GOVERNING"}
-    log_live({"event": "BUSINESS_BUILD_ALLOCATION", **alloc})
-    SI_ENGINE.learn_from_result(alloc)
-    return alloc
-
-# ============================================================
-# STOCKS AND TRADES — SI DECIDES — HARD-CODED x2 — CAPPED $2,500
-# ============================================================
-def execute_stock_trade(engine, country, symbol, live_data_score):
-    gov_cleared, gov_reason = self_govern_check({"payout": False, "harm_risk": False, "jurisdiction_cleared": True, "revenue_driven": True, "allocation_type": "STOCKS_TRADES"}, country)
-    if not gov_cleared:
-        return {"status": "NO_TRADE", "reason": gov_reason}
-    if not STOCKS_TRADES_ENABLED:
-        return {"status": "NO_TRADE", "reason": "trades disabled"}
-    amount = STOCKS_TRADES_MAX_PER_TRADE
-    open_total = sum(t.get("amount", 0) for t in engine.trades if t.get("status") == "OPEN")
-    if open_total + amount > STOCKS_TRADES_MAX_OPEN_TOTAL:
-        return {"status": "NO_TRADE", "reason": "cap $2,500 max open total reached"}
-    if not STOCKS_TRADES_DATA_POSITIVE_ONLY or live_data_
+    log_live({"event": "BUSINESS_BUI
