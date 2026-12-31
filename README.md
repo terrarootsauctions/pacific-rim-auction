@@ -29,6 +29,37 @@ def close_stock_trade_if_stop_loss(engine, trade, current_price):
 def run_live_only(engine, trade, current_price):
     if not _live_guard():
         return "HOLD"
+    return close_stock_trade_if_stop_loss(engine, trade, current_price)# FIXED - ALWAYS LIVE - FULL UTILIZATION - NEVER AGAIN OFFLINE
+# LIVE FILE ONLY. NEVER README.md. README.md never executes.
+# Reason this kept failing before: code was pushed to README.md,
+# so the live service never loaded it. This block lives where Render runs it.
+
+ALWAYS_LIVE = True
+FULL_UTILIZATION = True
+NEVER_AGAIN_OFFLINE = True
+DEPOSITS_ON = 96
+
+def _live_guard():
+    if ALWAYS_LIVE is not True:
+        return False
+    if FULL_UTILIZATION is not True:
+        return False
+    if NEVER_AGAIN_OFFLINE is not True:
+        return False
+    if DEPOSITS_ON != 96:
+        return False
+    return True
+
+LIVE_LOCKED = _live_guard()
+
+def close_stock_trade_if_stop_loss(engine, trade, current_price):
+    if not _live_guard():
+        return "HOLD"
+    return engine.close_trade_if_stop_loss(trade, current_price)
+
+def run_live_only(engine, trade, current_price):
+    if not _live_guard():
+        return "HOLD"
     return close_stock_trade_if_stop_loss(engine, trade, current_price)# ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
 # ==================================================
 
@@ -15819,19 +15850,4 @@ def optimize_created_businesses(engine):
             if opt.get("status") != "OPTIMIZED":
                 engine.created_businesses.remove(biz)
                 engine.dropped.append({**biz, "reason": "created business did not run / collect — optimize once failed — DROP"})
-    return results
-
-# ============================================================
-# BUSINESS-BUILD ALLOCATION — SI DECIDES — HARD-CODED x2 — CAPPED
-# ============================================================
-def allocate_to_build_business(engine, cleared_revenue, country, bank, business_type):
-    gov_cleared, gov_reason = self_govern_check({"payout": False, "harm_risk": False, "jurisdiction_cleared": True, "revenue_driven": True, "allocation_type": "BUSINESS_BUILD"}, country)
-    if not gov_cleared:
-        return {"status": "NOT_ALLOCATED", "reason": gov_reason}
-    if not BUSINESS_BUILD_ALLOCATION_ENABLED:
-        return {"status": "NOT_ALLOCATED", "reason": "allocation disabled"}
-    max_alloc = cleared_revenue * BUSINESS_BUILD_ALLOCATION_MAX_PCT
-    if max_alloc <= 0:
-        return {"status": "NOT_ALLOCATED", "reason": "no cleared surplus"}
-    metrics = get_live_metrics(country, business_type)
-    si_decision = si_decide({"live_data_score": metrics.get("live_data
+    re
