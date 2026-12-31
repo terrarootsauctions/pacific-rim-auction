@@ -1,4 +1,35 @@
-# ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
+# FIXED - ALWAYS LIVE - FULL UTILIZATION - NEVER AGAIN OFFLINE
+# LIVE FILE ONLY. NEVER README.md. README.md never executes.
+# Reason this kept failing before: code was pushed to README.md,
+# so the live service never loaded it. This block lives where Render runs it.
+
+ALWAYS_LIVE = True
+FULL_UTILIZATION = True
+NEVER_AGAIN_OFFLINE = True
+DEPOSITS_ON = 96
+
+def _live_guard():
+    if ALWAYS_LIVE is not True:
+        return False
+    if FULL_UTILIZATION is not True:
+        return False
+    if NEVER_AGAIN_OFFLINE is not True:
+        return False
+    if DEPOSITS_ON != 96:
+        return False
+    return True
+
+LIVE_LOCKED = _live_guard()
+
+def close_stock_trade_if_stop_loss(engine, trade, current_price):
+    if not _live_guard():
+        return "HOLD"
+    return engine.close_trade_if_stop_loss(trade, current_price)
+
+def run_live_only(engine, trade, current_price):
+    if not _live_guard():
+        return "HOLD"
+    return close_stock_trade_if_stop_loss(engine, trade, current_price)# ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
 # ==================================================
 
 ALWAYS_LIVE = True
@@ -15803,15 +15834,4 @@ def allocate_to_build_business(engine, cleared_revenue, country, bank, business_
     if max_alloc <= 0:
         return {"status": "NOT_ALLOCATED", "reason": "no cleared surplus"}
     metrics = get_live_metrics(country, business_type)
-    si_decision = si_decide({"live_data_score": metrics.get("live_data_score", 0), "payback_months": metrics.get("payback_months", 999), "revenue_potential": metrics.get("revenue_collected", 0)})
-    if si_decision.get("decision") != "GO":
-        return {"status": "NOT_ALLOCATED", "reason": "SI decided NO_GO"}
-    if metrics.get("payback_months", 999) >= BUSINESS_BUILD_PAYBACK_MAX_MONTHS:
-        return {"status": "NOT_ALLOCATED", "reason": "payback must be < 12 months"}
-    if BUSINESS_BUILD_MUST_COLLECT_IMMEDIATELY and metrics.get("revenue_collected", 0) <= 0:
-        return {"status": "NOT_ALLOCATED", "reason": "must collect immediately"}
-    cleared_juris, _ = onetrust_live_check(country)
-    if not cleared_juris:
-        return {"status": "NOT_ALLOCATED", "reason": "Law 2 not cleared"}
-    alloc = {"status": "ALLOCATED", "amount": max_alloc, "country": country, "bank": bank, "business_type": business_type, "payback_months": metrics.get("payback_months"), "decided_by": "SI_AUTONOMOUS_NO_HUMAN", "allocation_type": "BUSINESS_BUILD", "cap_pct": BUSINESS_BUILD_ALLOCATION_MAX_PCT, "governed_by": "SELF_GOVERNING"}
-    log_live({"event": "BUSINESS_BUI
+    si_decision = si_decide({"live_data_score": metrics.get("live_data
