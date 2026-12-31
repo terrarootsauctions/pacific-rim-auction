@@ -5,6 +5,65 @@
 # KENSHI BUSINESS - created from Kenshi Security best attributes. Adopt-or-drop. No vendor. No buy.
 # Runs in perfect form. Optimal utilization. 365 days a year. 24 hours a day. 7 days a week. Following the sun.
 # Self-heal. Self-improve. Live-only. No simulation. No sandbox. No fake-collect.
+# CHALLENGE HARD-CODED: $960,000 in 24 hours = 96 cycles x 15 minutes = $10,000 per cycle.
+
+import time
+import hashlib
+import hmac
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import List, Dict, Any
+
+# --- CHALLENGE DIRECTIVE - HARD-CODED ---
+CHALLENGE_TARGET_24H = 960000
+CHALLENGE_CYCLES = 96
+CHALLENGE_INTERVAL_SECONDS = 900  # 15 minutes
+CHALLENGE_PER_CYCLE = CHALLENGE_TARGET_24H // CHALLENGE_CYCLES  # 10000
+REVENUE_GOAL_18_22_MONTHS = 1_000_000_000_000
+PRIMARY_RAIL = "First Hawaiian Bank"
+BACKUP_RAIL = "Kauai Federal Credit Union"
+COLLECT_MODE = "collect-only-inbound-only"
+BANKING_RAIL = PRIMARY_RAIL
+TWO_LAWS = [
+    "1) Do no harm",
+    "2) Follow the laws of the land in whichever country it enters",
+]
+
+# --- KENSHI BUSINESS - HARD-CODED ---
+KENSHI_BUSINESS = {
+    "name": "KENSHI",
+    "parent": "Pacific Rim Auctions",
+    "form": "PERFECT_FORM",
+    "utilization": "OPTIMAL_UTILIZATION",
+    "uptime": "365_DAYS_A_YEAR_24_7",
+    "mode": "FOLLOWING_THE_SUN",
+    "self_heal": True,
+    "self_improve": True,
+    "self_govern": True,
+    "live_only": True,
+    "two_laws": "1-Do-no-harm 2-Follow-laws-of-land",
+    "collect_only": True,
+    "bank_rail": "First Hawaiian Bank - ISO 20022 - Primary",
+    "backup_rail": "Kauai Federal Credit Union - Automatic Failover",
+    "no_stripe": True,
+    "no_paypal": True,
+    "no_vendor_payments": True,
+    "no_placeholders": True,
+    "no_simulation": True,
+}
+
+# --- KENSHI HARD-CODED: 26 ATTRIBUTES ---
+KENSHI_HARDCODED = {
+    "01_RONIN_DESCRIBE_NEED": True,
+    "02_RONIN_REVIEWABLE_PLAN": True,
+    "03_RONIN_SECURITY# pacific_rim_auctions.py
+# Pacific Rim Auctions - headless, live-only, revenue-driven
+# Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
+# SI synthetic intelligence is human-in-the-loop. User is out of operational loop.
+# KENSHI BUSINESS - created from Kenshi Security best attributes. Adopt-or-drop. No vendor. No buy.
+# Runs in perfect form. Optimal utilization. 365 days a year. 24 hours a day. 7 days a week. Following the sun.
+# Self-heal. Self-improve. Live-only. No simulation. No sandbox. No fake-collect.
 
 import time
 import hashlib
