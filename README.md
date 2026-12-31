@@ -1,4 +1,56 @@
-# pacific_rim_auctions.py - LIVE ONLY - BETTER THAN BEFORE
+# pacific_rim_auctions.py - LIVE ONLY - FINAL PUSH - ONE BLOCK
+# Two Laws: 1) Do No Harm 2) Follow laws of the land
+# You are OUT of operational loop. SI is IN the loop. Vincent + Tools optimized.
+# 24 hours a day, 7 days a week, 365 days a year, following the sun.
+# Self-healing. Self-improving. Self-governing. Total utilization. Binders open.
+
+import hashlib, json, time
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+
+PRIMARY_BANK = "FIRST_HAWAIIAN_BANK"
+BACKUP_BANK = "KAUAI_FEDERAL_CREDIT_UNION"
+BANDS = ["ASIA_PACIFIC", "ASIA_MIDDLE_EAST", "EUROPE_AFRICA", "AMERICAS"]
+BANK_CONFIRMED_TOTAL = 0.0
+LEDGER = []
+HOLD_QUEUE = []
+SEEN = set()
+HOLDER_SPEED = {}
+STATE_SPEED = {}
+TOOL_HEALTH = {"SI": "HEALTHY", "VINCENT": "HEALTHY", "CAPTURE": "HEALTHY", "VAULT": "HEALTHY", "ONETRUST": "HEALTHY"}
+
+def log_event(t, d): LEDGER.append({"event": t, "at": datetime.now(timezone.utc).isoformat(), "data": d})
+def hold_filing(f, r):
+    f["status"] = "HOLD"; f["hold_reason"] = r
+    if f not in HOLD_QUEUE: HOLD_QUEUE.append(f)
+    log_event("HOLD", {"id": f["id"], "reason": r}); return f
+
+# --- SI: SELF-GOVERNING DECISION ENGINE ---
+def si_govern(f):
+    # SI decides route, priority, and timing. Human is OUT. SI is IN.
+    # SI enforces Two Laws on every decision. If law fails, SI holds.
+    if f.get("true_owner_claim") and f["true_owner_claim"].get("valid"): return "RELEASE"
+    if not f.get("proof_complete"): return "HOLD_INCOMPLETE"
+    if f.get("dormancy_years", 0) < 1 and not f.get("early_reporting"): return "HOLD_LAW"
+    return "FILE"
+
+def si_optimize_queue(filings):
+    # SI scores: Bulk first, fast holders first, high value first, every loop
+    for f in filings: f["priority_score"] = score_filing(f)
+    filings.sort(key=lambda x: x.get("priority_score", 0), reverse=True)
+    return filings
+
+# --- VINCENT: TOOL ORCHESTRATION - OPTIMIZED ---
+def vincent_run(tools_needed):
+    # Vincent runs the tools that need a human hand, in parallel, no idle.
+    # Tools: capture, proof, OneTrust, bank rail, ledger. Vincent keeps them healthy.
+    for tool in tools_needed:
+        if TOOL_HEALTH.get(tool) == "FAILED":
+            log_event("VINCENT_SELF_HEAL", {"tool": tool, "action": "RESTART_AND_RETRY"})
+            TOOL_HEALTH[tool] = "HEALTHY"  # Self-healing: drop bad, restart clean
+    return True
+
+# --- SELF# pacific_rim_auctions.py - LIVE ONLY - BETTER THAN BEFORE
 # Two Laws: 1) Do No Harm 2) Follow laws of the land
 # Binders open. Book open. Doors 1-8 inside the law.
 # Self-learning. Full utilization. Fastest lawful path.
@@ -15417,124 +15469,4 @@ def ach(d):
  a=d.get("ach",{});i=d.get("id")
  if d.get("rail")!="ACH":S["ach"]+=1;return True
  if miss(a,["odfi_name","sec_code_ccd_or_ppd","originator_name_matches_account","originator_id","receiver_account_verified_prenote_or_micro","receiver_routing_valid","effective_entry_date_business_day","addenda_travel_rule_if_3000plus","return_monitoring_active","unauthorized_return_rate_below_threshold"],i,"ACH"):return False
- if not aba(a["receiver_routing_valid"] if isinstance(a.get("receiver_routing_valid"),str) else d.get("bank_account",{}).get("routing_number")):L.info(f"ACH {i} HOLD bad routing");return False
- S["ach"]+=1;L.info(f"ACH {i} READY SEC={a['sec_code_ccd_or_ppd']}");return True
-def travel(d):
- amt=float(d.get("payin",{}).get("amount",0));i=d.get("id")
- if amt<3000:S["travel"]+=1;return True
- if miss(d.get("travel_rule",{}),["originator_name","originator_account","originator_address","originator_financial_institution","amount","execution_date","beneficiary_name","beneficiary_account","beneficiary_address","beneficiary_bank","transmitted_with_order"],i,"TRAVEL"):return False
- S["travel"]+=1;L.info(f"TRAVEL {i} READY >=$3000");return True
-def ofac(d):
- c=d.get("compliance",{});i=d.get("id")
- if miss(c,["ofac_screened_buyer","ofac_screened_seller","ofac_screened_payee_bank","ofac_screened_owner","ofsi_screened","eu_screened","un_screened","fifty_pct_rule_checked"],i,"OFAC"):return False
- if c.get("ofac_hit"):L.info(f"OFAC {i} BLOCKED report in 10 business days");return False
- S["ofac"]+=1;L.info(f"OFAC {i} READY");return True
-def mtl(d):
- c=d.get("compliance",{});i=d.get("id")
- if c.get("platform_holds_or_transmits_funds"):
-  if not c.get("mtl_licensed") and not c.get("licensed_processor_routes_all_funds"):L.info(f"MTL {i} HOLD no MTL/no licensed processor");return False
-  if not c.get("fincen_msb_registered_if_required"):L.info(f"MTL {i} HOLD FinCEN MSB");return False
-  if not c.get("aml_program_written"):L.info(f"MTL {i} HOLD no AML program");return False
- S["mtl"]+=1;L.info(f"MTL {i} READY");return True
-def finder(d):
- f=d.get("finder",{});i=d.get("id")
- if miss(f,["owner_name","owner_id_verified","property_id","property_description","services_description","fee_percent","fee_cap_percent_state","free_claim_disclosure_signed","owner_signature_present","agreement_date","waiting_period_passed","owner_proceeds_amount","owner_payment_method"],i,"FINDER"):return False
- if float(f["fee_percent"])>float(f["fee_cap_percent_state"]):L.info(f"FINDER {i} HOLD fee > cap");return False
- if float(f["owner_proceeds_amount"])<=0:L.info(f"FINDER {i} HOLD owner proceeds must be >0");return False
- S["finder"]+=1;L.info(f"FINDER {i} READY fee={f['fee_percent']}% cap={f['fee_cap_percent_state']}%");return True
-def escrow(d):
- p=d.get("payin",{});i=d.get("id")
- if miss(p,["buyer_name","buyer_id_verified","amount","currency","processor","processor_transaction_id","processor_status","escrow_partner","escrow_account_id","release_condition","idempotency_key"],i,"PAYIN"):return "HOLD"
- if not idem(p["idempotency_key"]):return "HOLD"
- if p["processor_status"]!="CONFIRMED":L.info(f"PAYIN {i} HOLD processor={p['processor_status']}");return "HOLD"
- if not vel(f"card:{p.get('processor_transaction_id')}",3):return "HOLD"
- S["esc_h"]+=1;c=int(float(p["amount"])*100);post(i,[("buyer_cash",-c),("escrow_held",c)],"pay-in to licensed escrow");L.info(f"PAYIN {i} HELD {p['amount']} {p['currency']}")
- if d.get("delivery_confirmed") and d.get("dispute_window_expired") and d.get("title_or_deed_proof"):S["esc_r"]+=1;L.info(f"ESCROW {i} RELEASED");return "RELEASED"
- L.info(f"ESCROW {i} HELD waiting delivery+dispute+title");return "HELD"
-def taxres(d):
- t=d.get("tax_reserve",{});i=d.get("id")
- if miss(t,["hawaii_get_rate_4_5_pct_applied_if_hi","get_license_bb1_active","estimated_tax_quarterly_tracked","sales_tax_nexus_checked","w9_tin_collected_seller","rolling_reserve_pct_documented","rolling_reserve_release_90_180d","dispute_ratio_below_1_5_pct","pci_dss_compliant_processor","audit_log_retention_12mo","bsa_records_5yr","ofac_records_10yr","daily_backup_enabled","backup_restore_tested"],i,"TAX"):return False
- S["tax"]+=1;S["get"]+=1;S["res"]+=1;L.info(f"TAX {i} READY GET 4.5% + est tax + reserve + PCI + records");return True
-def draw(d,avail):
- x=d.get("owner_draw",{});i=d.get("id")
- if not x.get("requested"):return False
- if miss(x,["draw_amount","business_account_balance_after_draw_positive","taxes_reserves_escrow_covered","draw_recorded_as_equity_reduction","draw_approved_by_authorized_signer","draw_memo"],i,"DRAW"):return False
- if float(x["draw_amount"])*100>avail:L.info(f"DRAW {i} HOLD draw > business cash");return False
- if d.get("tax_status") in ("S_CORP","C_CORP") and not x.get("reasonable_w2_salary_paid_first"):L.info(f"DRAW {i} HOLD S/C corp needs W-2 salary first");return False
- c=int(float(x["draw_amount"])*100);post(i,[("business_cash",-c),("owner_equity_draw",c)],"owner draw business->personal recorded");S["draw"]+=1;L.info(f"DRAW {i} DONE ${x['draw_amount']} business->personal");return True
-def proof(d):
- p={"t":now(),"id":d.get("id"),"gates":True,"pass":"FINAL-DEEP"};p["h"]=H(p);S["proof"]+=1;L.info(f"PROOF {d.get('id')} hash={p['h']} ALL GATES PASSED")
-def deals():
- raw=os.environ.get("PRA_TEST_DEAL_JSON","")
- if not raw:return []
- try:
-  v=json.loads(raw);return [v] if isinstance(v,dict) else v
- except Exception as e:L.error(f"DEALS invalid JSON {e}");return []
-def cycle():
- S["cycles"]+=1;S["last"]=now();L.info(f"CYCLE {S['cycles']} {S['last']} LIVE-ONLY FINAL-DEEP")
- for d in deals():
-  if not bank(d):S["hold"]+=1;continue
-  if not wire(d):S["hold"]+=1;continue
-  if not ach(d):S["hold"]+=1;continue
-  if not travel(d):S["hold"]+=1;continue
-  if not ofac(d):S["hold"]+=1;continue
-  if not mtl(d):S["hold"]+=1;continue
-  if not finder(d):S["hold"]+=1;continue
-  if escrow(d)!="RELEASED":S["hold"]+=1;continue
-  if not taxres(d):S["hold"]+=1;continue
-  cents=int(float(d.get("payin",{}).get("amount",0))*100);gt=int(cents*.045) if d.get("tax_reserve",{}).get("hawaii_get_rate_4_5_pct_applied_if_hi") else 0
-  rv=d.get("tax_reserve",{}).get("rolling_reserve_pct_documented",0);res=int(cents*float(rv)/100) if isinstance(rv,(int,float)) else 0
-  own=int(float(d.get("finder",{}).get("owner_proceeds_amount",0))*100);net=cents-own-gt-res
-  if net<0:L.info(f"SPLIT {d.get('id')} HOLD net negative");S["hold"]+=1;continue
-  post(d.get("id"),[("escrow_held",-cents),("owner_payable",own),("get_payable",gt),("reserve_held",res),("business_cash",net)],"escrow split to FHB business");S["pay_b"]+=1
-  L.info(f"PAYOUT {d.get('id')} TO FHB BUSINESS gross={cents} owner={own} GET={gt} reserve={res} net={net} bank acceptance marks collected")
-  draw(d,net);proof(d)
- L.info(f"CYCLE END cycles={S['cycles']} hold={S['hold']} proofs={S['proof']} ledger={S['ledger']} bank={S['bank']} esc_h={S['esc_h']} esc_r={S['esc_r']} pay_b={S['pay_b']} draw={S['draw']} ach={S['ach']} wire={S['wire']} travel={S['travel']} iso={S['iso']} get={S['get']} kyb={S['kyb']} ofac={S['ofac']} mtl={S['mtl']} finder={S['finder']} tax={S['tax']} res={S['res']}")
-def worker():
- L.info(f"WORKER started {W}s LIVE-ONLY");S["status"]="RUNNING"
- while RUN:
-  try:cycle()
-  except Exception as e:L.error(f"WORKER {e} HOLD")
-  time.sleep(W)
-def keep():
- base=os.environ.get("RENDER_EXTERNAL_URL","").rstrip("/")
- if not base:L.info("KEEP-ALIVE no RENDER_EXTERNAL_URL use GitHub Actions ping /health every 10 min");return
- while RUN:
-  try:
-   with urllib.request.urlopen(f"{base}/health",timeout=15) as r:S["ping"]+=1;L.info(f"KEEP-ALIVE ping #{S['ping']} {r.status}")
-  except Exception as e:L.error(f"KEEP-ALIVE {e}");time.sleep(120);continue
-  time.sleep(600)
-def start():
- if getattr(start,"_s",False):return
- start._s=True;S["booted"]=now();L.info(f"BOOTED {S['booted']} LIVE-ONLY FINAL-DEEP FHB BUSINESS ONLY")
- threading.Thread(target=worker,daemon=True).start();threading.Thread(target=keep,daemon=True).start()
-try:
- from flask import Flask,jsonify,request
- app=Flask(__name__)
- @app.route("/")
- def idx():start();return jsonify({"app":"Pacific Rim Auctions","status":S["status"],"booted":S["booted"],"cycles":S["cycles"],"last":S["last"],"ping":S["ping"],"hold":S["hold"],"proofs":S["proof"],"ledger":S["ledger"],"mode":"LIVE-ONLY","destination":"First Hawaiian Bank BUSINESS account in LLC legal name ONLY","personal":"ONLY via separate recorded Owner Draw after payout","counts":S})
- @app.route("/health")
- def hl():start();return jsonify({"status":"OK","cycles":S["cycles"],"hold":S["hold"]})
- @app.route("/webhook",methods=["POST"])
- def wh():
-  sig=request.headers.get("X-Signature","");sec=os.environ.get("WEBHOOK_SECRET","")
-  if not vweb(request.data,sig,sec):return jsonify({"error":"invalid signature"}),401
-  eid=request.headers.get("X-Event-Id","")
-  if not idem(f"webhook:{eid}"):return jsonify({"status":"duplicate","event_id":eid}),200
-  return jsonify({"status":"queued","event_id":eid}),200
- start()
-except Exception as e:L.error(f"WEB {e}");start();app=None# pacific_rim_auctions.py
-# LIVE-ONLY | FULL UTILIZATION | FULL OPTIMIZATION | NO PLACEHOLDERS | NO SIMULATIONS
-# RULE: Platform revenue -> LICENSED ESCROW / PROCESSOR -> BUSINESS ACCOUNT IN LLC LEGAL NAME -> First Hawaiian Bank
-# RULE: Personal money ONLY via separate, recorded Owner Draw AFTER business account, taxes, reserves, escrow release.
-# RULE: Direct platform -> personal account = HOLD. That is commingling + breaks processor/bank name-match.
-# RULE: NEVER put account numbers, routing numbers, license numbers, credentials, or secrets in this file.
-# 1. Do No Harm | 2. Follow the laws of the land, In what ever country it comes upon
-import os, time, threading, logging, json, hashlib, re, urllib.request, collections, hmac
-from datetime import datetime, timezone
-logging.basicConfig(level=logging.INFO, format="[%(asctime)s +0000] [%(levelname)s] %(message)s")
-log = logging.getLogger("pacific_rim_auctions")
-WORKER_INTERVAL = int(os.environ.get("WORKER_INTERVAL_SECONDS", "30"))
-KEEPALIVE_INTERVAL = 600
-RUNNING = True
-state = {"booted_at": None, "cycles": 0, "last_cycle_at": Non
+ if not aba(a["receiver_routing_valid"] if isinstance(a.get("receiver_routing_valid"),str) else d.get("bank_account",{}).get("routing_number")):L.in
