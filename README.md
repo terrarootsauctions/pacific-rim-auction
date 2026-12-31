@@ -1,4 +1,4 @@
-# ============================================================
+# END OF FILE - PACIFIC RIM AUCTIONS - ALWAYS LIVE - 96 ON - NEVER AGAIN# ============================================================
 # PUSH THIS BLOCK THROUGH - NEVER AGAIN - ALL IN ONE
 # ALWAYS LIVE - FULL UTILIZATION - 96 DEPOSITS ON
 # ============================================================
@@ -15785,39 +15785,4 @@ def close_stock_trade_if_stop_loss(engine, trade, current_value):
     if current_value <= trade["amount"] * (1 - STOCKS_TRADES_STOP_LOSS_PCT):
         trade["status"] = "CLOSED_STOP_LOSS"
         trade["revenue"] = current_value - trade["amount"]
-        log_live({"event": "STOCK_TRADE_STOP_LOSS", "trade": trade, "decided_by": "SI"})
-        SI_ENGINE.learn_from_result(trade)
-        return trade
-    return trade
-
-# ============================================================
-# ADOPT OR DROP — HARD-CODED x2 — RUNNING, NOT STAGNANT — SI DECIDES
-# ============================================================
-class AdoptOrDropEngine:
-    def __init__(self):
-        self.running = []
-        self.dropped = []
-        self.optimize_queue = []
-        self.optimized = []
-        self.created_businesses = []
-        self.trades = []
-
-    def is_already_running(self, facet, country, bank):
-        for a in self.running:
-            if a["facet"] == facet and a["country"] == country and a["bank"] == bank:
-                return True
-        return False
-
-    def evaluate_facet(self, facet, country, bank, live_metrics):
-        if self.is_already_running(facet, country, bank):
-            return "RUNNING"
-        if is_never_remove(facet):
-            if live_metrics.get("revenue_collected", 0) <= 0 or live_metrics.get("utilization", 0) < 0.95:
-                self.optimize_queue.append({"facet": facet, "country": country, "bank": bank, "reason": "NEVER REMOVE core — optimize to running, never drop", "timestamp": time.time(), "never_remove": True})
-                return "OPTIMIZE_NEVER_DROP"
-            self.running.append({"facet": facet, "country": country, "bank": bank, "revenue": live_metrics["revenue_collected"], "utilization": live_metrics["utilization"], "status": "RUNNING_FULLY_LIVE_COLLECTING", "never_remove": True})
-            return "ADOPT_RUNNING"
-        if live_metrics.get("requires_payout"):
-            self.dropped.append({"facet": facet, "country": country, "bank": bank, "reason": "requires payout — collect-only only", "timestamp": time.time()})
-            return "DROP"
-        si_decision = si_decide({"live_data_score": live_metrics.get("live_data_score", 0), "payback_months": live_metrics.ge
+        log_live({"event": "STOCK_TRADE_STOP_LOSS", 
