@@ -1,4 +1,56 @@
-# pacific_rim_auctions.py
+# OPTIMIZATION - FASTEST LAWFUL ROUTE - FULL UTILIZATION
+# Add this to pacific_rim_auctions.py - replaces run_live_week filing order
+
+def score_filing(f):
+    # Speed: 1-year = 10, 3-year = 6, 5-year = 3
+    speed_map = {1: 10, 2: 8, 3: 6, 4: 4, 5: 3}
+    speed = speed_map.get(f.get("dormancy_years", 3), 3)
+    # Proof: incomplete = 0 = HOLD, do not file
+    if not f.get("proof_complete"):
+        return 0
+    # Complexity: auto-pay = 1, manual = 3, securities/heir = 6
+    complexity = f.get("complexity", 3)  # 1, 3, or 6
+    # Value: actual amount
+    value = f.get("estimated_amount", 0)
+    # Score = Speed x Value / Complexity
+    return (speed * value) / max(complexity, 1)
+
+def optimize_queue(filings):
+    """Sort all filings by fastest revenue first. HOLD incomplete."""
+    ready = []
+    held = []
+    for f in filings:
+        if not f.get("proof_complete"):
+            held.append(hold_filing(f, "INCOMPLETE_PROOF_HOLD"))
+        elif f.get("true_owner_claim"):
+            held.append(f)  # Do No Harm - do not file
+        else:
+            f["priority_score"] = score_filing(f)
+            ready.append(f)
+    # Highest score first = fastest revenue first
+    ready.sort(key=lambda x: x["priority_score"], reverse=True)
+    return ready, held
+
+def run_optimized_day(filings):
+    """One day, all 4 bands, all 40 ways, fastest first."""
+    ready, held = optimize_queue(filings)
+    # File in parallel - 4 bands at once
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        results = list(ex.map(lambda f: process_filing(f), ready))
+    log_event("OPTIMIZED_DAY_COMPLETE", {
+        "filed": len(results),
+        "held": len(held),
+        "bank_confirmed_total": BANK_CONFIRMED_TOTAL,
+        "top_score": ready[0]["priority_score"] if ready else 0
+    })
+    return results
+
+# DAILY LOOP - LIVE
+# Day 1: Route 1 - auto-pay 1-year - all bands
+# Day 2: Route 1 + Route 2 - 3-year bank - all bands
+# Day 3: Route 1 + 2 + 3 - larger cash - all bands
+# Day 4+: Route 1 + 2 + 3 + 4 - physical / big ticket in parallel
+# Every night: rerun math on REAL clears, replace benchmark assumption# pacific_rim_auctions.py
 # LIVE ONLY - NO TEST, NO SANDBOX, NO SIMULATION, NO FAKE-COLLECT
 # Two Laws: 1) Do No Harm 2) Follow laws of the land in whichever country it enters
 # Binders open. Book open. Completed to full potential.
@@ -15343,78 +15395,4 @@ def idem_check(key):
 def webhook_verify(payload_bytes, signature, secret):
     if not secret or not signature: return False
     return hmac.compare_digest(hmac.new(secret.encode(), payload_bytes, hashlib.sha256).hexdigest(), signature)
-def check_bank_account_of_record(deal):
-    b = deal.get("bank_account", {})
-    req = ["legal_entity_name","bank_name","account_number_last4","routing_number","account_type_business_checking",
-    "ein_letter_cp575","articles_of_organization_dcca","operating_agreement","banking_authority_resolution",
-    "beneficial_owners_25pct_verified","control_person_verified","signers_authorized","account_status_active",
-    "account_name_matches_legal_entity_exactly","microdeposit_or_prenote_verified","get_license_bb1","hawaii_dcca_good_standing"]
-    miss = [k for k in req if not b.get(k)]
-    if miss: log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | missing={miss}"); return False
-    if b.get("bank_name") != "First Hawaiian Bank": log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | bank must be First Hawaiian Bank per config"); return False
-    if not aba_checksum_ok(b["routing_number"]): log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | bad ABA routing checksum"); return False
-    if b.get("account_type_business_checking") is not True: log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | must be BUSINESS checking, not personal"); return False
-    if b.get("destination_is_personal_account"): log.info(f"BANK-ACCOUNT | {deal.get('id')} | HOLD | DIRECT TO PERSONAL = COMMINGLING | use Owner Draw step"); return False
-    state["bank_ready"] += 1; state["kyb_ready"] += 1
-    log.info(f"BANK-ACCOUNT | {deal.get('id')} | READY | FHB business account | name-match={b['legal_entity_name']}"); return True
-def check_iso20022_wire(deal):
-    w = deal.get("iso20022", {})
-    if deal.get("rail") != "WIRE": state["iso20022_ready"] += 1; return True
-    req = ["debtor_name","debtor_account","debtor_structured_address","creditor_name","creditor_account","creditor_structured_address",
-    "creditor_agent_bank_name","creditor_agent_routing","end_to_end_id","uetr","purpose_code","instructed_agent"]
-    miss = [k for k in req if not w.get(k)]
-    if miss: log.info(f"ISO20022 | {deal.get('id')} | HOLD | missing={miss}"); return False
-    if w["creditor_name"] != deal.get("bank_account", {}).get("legal_entity_name"): log.info(f"ISO20022 | {deal.get('id')} | HOLD | Creditor name != account legal name"); return False
-    if not aba_checksum_ok(w["creditor_agent_routing"]): log.info(f"ISO20022 | {deal.get('id')} | HOLD | bad creditor agent routing"); return False
-    state["iso20022_ready"] += 1; state["wire_ready"] += 1; log.info(f"ISO20022 | {deal.get('id')} | READY | Debtor/Creditor structured address + UETR"); return True
-def check_ach(deal):
-    a = deal.get("ach", {})
-    if deal.get("rail") != "ACH": state["ach_ready"] += 1; return True
-    req = ["odfi_name","sec_code_ccd_or_ppd","originator_name_matches_account","originator_id","receiver_account_verified_prenote_or_micro",
-    "receiver_routing_valid","effective_entry_date_business_day","addenda_travel_rule_if_3000plus","return_monitoring_active","unauthorized_return_rate_below_threshold"]
-    miss = [k for k in req if not a.get(k)]
-    if miss: log.info(f"ACH | {deal.get('id')} | HOLD | missing={miss}"); return False
-    if not aba_checksum_ok(a["receiver_routing_valid"] if isinstance(a.get("receiver_routing_valid"), str) else deal.get("bank_account", {}).get("routing_number")): log.info(f"ACH | {deal.get('id')} | HOLD | bad routing"); return False
-    state["ach_ready"] += 1; log.info(f"ACH | {deal.get('id')} | READY | SEC={a['sec_code_ccd_or_ppd']} | validated before first debit/credit"); return True
-def check_travel_rule(deal):
-    amt = float(deal.get("payin", {}).get("amount", 0))
-    if amt < 3000: state["travel_rule_ready"] += 1; return True
-    t = deal.get("travel_rule", {})
-    req = ["originator_name","originator_account","originator_address","originator_financial_institution","amount","execution_date","beneficiary_name","beneficiary_account","beneficiary_address","beneficiary_bank","transmitted_with_order"]
-    miss = [k for k in req if not t.get(k)]
-    if miss: log.info(f"TRAVEL-RULE | {deal.get('id')} | HOLD | >=$3000 missing={miss}"); return False
-    state["travel_rule_ready"] += 1; log.info(f"TRAVEL-RULE | {deal.get('id')} | READY | >=$3000 originator+beneficiary transmitted"); return True
-def check_ofac(deal):
-    c = deal.get("compliance", {})
-    req = ["ofac_screened_buyer","ofac_screened_seller","ofac_screened_payee_bank","ofac_screened_owner","ofsi_screened","eu_screened","un_screened","fifty_pct_rule_checked"]
-    miss = [k for k in req if not c.get(k)]
-    if miss: log.info(f"OFAC | {deal.get('id')} | HOLD | missing={miss}"); return False
-    if c.get("ofac_hit"): log.info(f"OFAC | {deal.get('id')} | BLOCKED | hit | report OFAC in 10 business days | DO NOT RETURN TO BLOCKED PERSON"); return False
-    state["ofac_ready"] += 1; log.info(f"OFAC | {deal.get('id')} | READY"); return True
-def check_mtl(deal):
-    c = deal.get("compliance", {})
-    if c.get("platform_holds_or_transmits_funds"):
-        if not c.get("mtl_licensed") and not c.get("licensed_processor_routes_all_funds"): log.info(f"MTL | {deal.get('id')} | HOLD | holds/transmits funds, no MTL, no licensed processor"); return False
-        if not c.get("fincen_msb_registered_if_required"): log.info(f"MTL | {deal.get('id')} | HOLD | FinCEN MSB"); return False
-        if not c.get("aml_program_written"): log.info(f"MTL | {deal.get('id')} | HOLD | no AML program/officer/training/review"); return False
-    state["mtl_ready"] += 1; log.info(f"MTL | {deal.get('id')} | READY | licensed route or no custody"); return True
-def check_finder(deal):
-    f = deal.get("finder", {})
-    req = ["owner_name","owner_id_verified","property_id","property_description","services_description","fee_percent","fee_cap_percent_state","free_claim_disclosure_signed","owner_signature_present","agreement_date","waiting_period_passed","owner_proceeds_amount","owner_payment_method"]
-    miss = [k for k in req if not f.get(k)]
-    if miss: log.info(f"FINDER | {deal.get('id')} | HOLD | missing={miss}"); return False
-    if float(f["fee_percent"]) > float(f["fee_cap_percent_state"]): log.info(f"FINDER | {deal.get('id')} | HOLD | fee > state cap"); return False
-    if float(f["owner_proceeds_amount"]) <= 0: log.info(f"FINDER | {deal.get('id')} | HOLD | owner proceeds must be >0 | finder cannot keep 100%"); return False
-    state["finder_ready"] += 1; log.info(f"FINDER | {deal.get('id')} | READY | owner paid, fee={f['fee_percent']}% cap={f['fee_cap_percent_state']}%"); return True
-def check_payin_escrow(deal):
-    p = deal.get("payin", {})
-    req = ["buyer_name","buyer_id_verified","amount","currency","processor","processor_transaction_id","processor_status","escrow_partner","escrow_account_id","release_condition","idempotency_key"]
-    miss = [k for k in req if not p.get(k)]
-    if miss: log.info(f"PAY-IN | {deal.get('id')} | HOLD | missing={miss}"); return "HOLD"
-    if not idem_check(p["idempotency_key"]): return "HOLD"
-    if p["processor_status"] != "CONFIRMED": log.info(f"PAY-IN | {deal.get('id')} | HOLD | processor={p['processor_status']}"); return "HOLD"
-    if not velocity_check(f"card:{p.get('processor_transaction_id')}", 3, 300): return "HOLD"
-    state["escrow_held"] += 1; cents = int(float(p["amount"]) * 100)
-    ledger_post(deal.get("id"), [("buyer_cash", -cents), ("escrow_held", cents)], "pay-in to licensed escrow")
-    log.info(f"PAY-IN | {deal.get('id')} | HELD IN ESCROW | {p['amount']} {p['currency']}")
-    if deal.get("delivery_confirmed") and deal.get("di
+def check_bank_account_of_record(de
