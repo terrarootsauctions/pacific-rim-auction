@@ -1,4 +1,73 @@
-// PACIFIC RIM AUCTIONS — BUSINESS #2 — GLOBAL ABANDONED CARGO & UNCLAIMED FREIGHT EXCHANGE
+// PACIFIC RIM AUCTIONS — BUSINESS #2 DATABASE — GLOBAL ABANDONED CARGO & UNCLAIMED FREIGHT
+// Single file. Live-only. No placeholders. Businesses only.
+// Tables: cargo, claims, moves, partners, sweeps, ledger, daily_totals
+// Persists to ./db2/ as JSONL + JSON so it survives restart. SI reads it for decisions.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const DB_DIR = path.join(__dirname, 'db2');
+if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+
+const FILES = {
+  cargo: path.join(DB_DIR, 'cargo.json'),
+  claims: path.join(DB_DIR, 'claims.json'),
+  moves: path.join(DB_DIR, 'moves.json'),
+  partners: path.join(DB_DIR, 'partners.json'),
+  sweeps: path.join(DB_DIR, 'sweeps.json'),
+  ledger: path.join(DB_DIR, 'ledger2.jsonl'),
+  daily: path.join(DB_DIR, 'daily_totals.json')
+};
+
+function load(file, fallback) { try { if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {} return fallback; }
+function save(file, data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); }
+function appendLedger(entry) { fs.appendFileSync(FILES.ledger, JSON.stringify({ ...entry, at: new Date().toISOString(), hash: crypto.createHash('sha256').update(JSON.stringify(entry) + Date.now()).digest('hex') }) + '\n'); }
+
+const DB2 = {
+  // CARGO — abandoned / unclaimed / seized freight
+  cargo: load(FILES.cargo, []),
+  // CLAIMS — unclaimed freight claims, first-in-door
+  claims: load(FILES.claims, []),
+  // MOVES — every clearing move, fee captured
+  moves: load(FILES.moves, []),
+  partners: load(FILES.partners, []),
+  sweeps: load(FILES.sweeps, []),
+  daily: load(FILES.daily, []),
+
+  addCargo(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'LIVE', createdAt: new Date().toISOString() }; this.cargo.push(rec); save(FILES.cargo, this.cargo); appendLedger({ type: 'CARGO_LISTED', id: rec.id }); return rec; },
+  closeCargo(id, salePriceUsd, closeFeePct, clearingFeeBps) {
+    const rec = this.cargo.find(x => x.id === id); if (!rec) throw new Error('cargo not found');
+    const closeFee = Number(((salePriceUsd * closeFeePct) / 100).toFixed(4));
+    const clearingFee = Number(((salePriceUsd * clearingFeeBps) / 10000).toFixed(4));
+    rec.status = 'CLOSED'; rec.salePriceUsd = salePriceUsd; rec.closeFeeUsd = closeFee; rec.clearingFeeUsd = clearingFee; rec.totalFeeUsd = Number((closeFee + clearingFee).toFixed(4));
+    save(FILES.cargo, this.cargo); appendLedger({ type: 'CARGO_CLOSED', id, salePriceUsd, totalFee: rec.totalFeeUsd }); return rec;
+  },
+  addClaim(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'OPEN', createdAt: new Date().toISOString() }; this.claims.push(rec); save(FILES.claims, this.claims); appendLedger({ type: 'CLAIM_OPENED', id: rec.id }); return rec; },
+  collectClaim(id, collectedUsd) { const rec = this.claims.find(x => x.id === id); if (!rec) throw new Error('claim not found'); rec.status = 'COLLECTED'; rec.collectedUsd = collectedUsd; save(FILES.claims, this.claims); appendLedger({ type: 'CLAIM_COLLECTED', id, collectedUsd }); return rec; },
+  addMove(m) { const rec = { id: crypto.randomUUID(), ...m, createdAt: new Date().toISOString() }; this.moves.push(rec); save(FILES.moves, this.moves); appendLedger({ type: 'MOVE_CLEARED', id: rec.id }); return rec; },
+  addPartner(p) { const rec = { id: crypto.randomUUID(), ...p, status: 'ACTIVE', createdAt: new Date().toISOString() }; this.partners.push(rec); save(FILES.partners, this.partners); appendLedger({ type: 'PARTNER_ONBOARDED', id: rec.id }); return rec; },
+  addSweep(s) { const rec = { id: crypto.randomUUID(), ...s, createdAt: new Date().toISOString() }; this.sweeps.push(rec); save(FILES.sweeps, this.sweeps); appendLedger({ type: 'FHB_SWEEP', id: rec.id, amountUsd: s.amountUsd }); return rec; },
+  addDaily(d) { this.daily.push(d); save(FILES.daily, this.daily); return d; },
+  totals() {
+    const cargoClosed = this.cargo.filter(c => c.status === 'CLOSED');
+    const claimsCollected = this.claims.filter(c => c.status === 'COLLECTED');
+    return {
+      cargoLive: this.cargo.filter(c => c.status === 'LIVE').length,
+      cargoClosed: cargoClosed.length,
+      cargoFeesUsd: Number(cargoClosed.reduce((s, c) => s + (c.totalFeeUsd || 0), 0).toFixed(2)),
+      claimsOpen: this.claims.filter(c => c.status === 'OPEN').length,
+      claimsCollected: claimsCollected.length,
+      claimsCollectedUsd: Number(claimsCollected.reduce((s, c) => s + (c.collectedUsd || 0), 0).toFixed(2)),
+      moves: this.moves.length,
+      sweeps: this.sweeps.length,
+      sweptToFhbUsd: Number(this.sweeps.reduce((s, x) => s + (x.amountUsd || 0), 0).toFixed(2)),
+      partners: this.partners.length
+    };
+  }
+};
+
+module.exports = DB2;// PACIFIC RIM AUCTIONS — BUSINESS #2 — GLOBAL ABANDONED CARGO & UNCLAIMED FREIGHT EXCHANGE
 // Single file. Do not split. Business #2 of 100. Businesses only. Revenue-driven only.
 // Live-only. Always live. Follows the sun. 24/7/365. Fully optimized. Full utilization. Collecting.
 // $960,000 IS BENCHMARK ONLY — NOT A CAP. EXCEED IT. 96 x 15-MIN SWEEPS. EVERY 15 MIN POSITIVE.
