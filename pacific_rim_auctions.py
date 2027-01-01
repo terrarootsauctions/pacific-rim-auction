@@ -1,3 +1,138 @@
+cat << 'EOF' > audit_repo.py
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(".")
+CONFIG_PATH = ROOT / "config" / "pra_attributes.json"
+
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+SCAN_EXTS = {".py", ".js", ".json", ".yml", ".yaml", ".env"}
+
+FORBIDDEN_PATTERNS = [
+    (r"\b(demo|mock|fake|dummy|test_lot|simulate|simulation)\b", "Possible demo/mock/simulation logic"),
+    (r"\b(payout|withdraw|disburse|send_funds|transfer_out)\b", "Possible outbound payout logic (violates receive_only)"),
+    (r"(sk_live_|pk_live_|password\s*=\s*['\"][^'\"]+['\"])", "Hardcoded secret or credential"),
+]
+
+def audit_repository():
+    report = {
+        "files_scanned": 0,
+        "total_lines": 0,
+        "syntax_errors": [],
+        "rule_flags": [],
+        "config_loaded": CONFIG_PATH.exists(),
+    }
+
+    for path in ROOT.rglob("*"):
+        if any(part in SKIP_DIRS for part in path.parts) or not path.is_file():
+            continue
+        if path.suffix not in SCAN_EXTS or path.name == "audit_repo.py":
+            continue
+
+        report["files_scanned"] += 1
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except Exception as e:
+            report["syntax_errors"].append(f"{path}: Could not read file ({e})")
+            continue
+
+        lines = content.splitlines()
+        report["total_lines"] += len(lines)
+
+        if path.suffix == ".py":
+            try:
+                ast.parse(content, filename=str(path))
+            except SyntaxError as e:
+                report["syntax_errors"].append(f"{path} (Line {e.lineno}): SyntaxError - {e.msg}")
+
+        if path.suffix == ".json":
+            try:
+                json.loads(content)
+            except json.JSONDecodeError as e:
+                report["syntax_errors"].append(f"{path} (Line {e.lineno}): Invalid JSON - {e.msg}")
+
+        for idx, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or stripped.startswith("//"):
+                continue
+            for pattern, reason in FORBIDDEN_PATTERNS:
+                if re.search(pattern, line, re.IGNORECASE):
+                    report["rule_flags"].append({
+                        "file": str(path),
+                        "line": idx,
+                        "issue": reason,
+                        "snippet": stripped[:100]
+                    })
+
+    print("\n=== PACIFIC RIM AUCTIONS: CODEBASE AUDIT REPORT ===")
+    print(f"Files Scanned : {report['files_scanned']}")
+    print(f"Total Lines   : {report['total_lines']}")
+    print(f"Config Found  : {report['config_loaded']}")
+    print(f"Syntax Errors : {len(report['syntax_errors'])}")
+    print(f"Rule Flags    : {len(report['rule_flags'])}")
+
+    if report["syntax_errors"]:
+        print("\n--- SYNTAX / BROKEN FILE ERRORS ---")
+        for err in report["syntax_errors"]:
+            print(f"  [!] {err}")
+
+    if report["rule_flags"]:
+        print("\n--- RULE & MANDATE FLAGS (FIRST 50) ---")
+        for flag in report["rule_flags"][:50]:
+            print(f"  [?] {flag['file']}:{flag['line']} -> {flag['issue']}")
+            print(f"      Code: {flag['snippet']}")
+
+    Path("audit_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print("\nFull detailed report saved to: audit_report.json")
+
+    if report["syntax_errors"] or report["rule_flags"]:
+        print("\n[STRICT FAIL] Audit failed due to syntax errors or mandate violations.")
+        sys.exit(1)
+
+    print("\n[PASS] All checks passed cleanly.")
+
+if __name__ == "__main__":
+    audit_repository()
+EOF
+
+cat << 'EOF' > .github/workflows/pra_audit.yml
+name: Pacific Rim Auctions Codebase Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run automated repository audit
+        run: python3 audit_repo.py
+
+      - name: Upload audit report log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report-log
+          path: audit_report.json
+EOF
+
+git add audit_repo.py .github/workflows/pra_audit.yml
+git commit -m "Enable strict fail rule on codebase audit"
+git push origin main
 mkdir -p .github/workflows
 
 cat << 'EOF' > .github/workflows/pra_audit.yml
