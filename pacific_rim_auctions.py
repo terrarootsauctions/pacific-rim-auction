@@ -1,3 +1,133 @@
+cat << 'EOF' > revenue_engine.py
+import hashlib
+import hmac
+import json
+import os
+import sqlite3
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from config.loader import load_platform_attributes
+
+CONFIG = load_platform_attributes()
+MOUNT_DIR = Path(os.getenv("DATA_MOUNT_PATH", "."))
+MOUNT_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = MOUNT_DIR / "pra_revenue_ledger.db"
+
+
+def get_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS revenue_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id TEXT UNIQUE NOT NULL,
+            entity TEXT NOT NULL,
+            jurisdiction TEXT NOT NULL,
+            gross_cents INTEGER NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'USD',
+            status TEXT NOT NULL DEFAULT 'CLEARED',
+            sweep_batch_id TEXT,
+            prev_hash TEXT NOT NULL,
+            record_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS sweep_batches (
+            batch_id TEXT PRIMARY KEY,
+            target_institution TEXT NOT NULL,
+            event_count INTEGER NOT NULL,
+            total_cents INTEGER NOT NULL,
+            batch_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """
+    )
+    conn.commit()
+    return conn
+
+
+def verify_webhook_signature(raw_payload: bytes, signature_header: str) -> bool:
+    secret = os.getenv("FHB_WEBHOOK_SECRET", "")
+    if not secret or not signature_header:
+        return False
+    expected = hmac.new(secret.encode("utf-8"), raw_payload, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature_header.strip())
+
+
+def record_incoming_revenue(
+    event_id: str,
+    entity: str,
+    jurisdiction: str,
+    gross_cents: int,
+    currency: str = "USD",
+) -> dict:
+    if not CONFIG["settlement"]["receive_only"]:
+        raise RuntimeError("Mandate violation: receive_only must remain enabled.")
+    if entity not in CONFIG["entities"]:
+        raise ValueError(f"Unrecognized platform entity: {entity}")
+    if gross_cents  dict:
+    """Aggregates all unswept CLEARED receive-only events for First Hawaiian Bank settlement."""
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT id, event_id, entity, gross_cents, record_hash FROM revenue_events WHERE sweep_batch_id IS NULL AND status = 'CLEARED'"
+        ).fetchall()
+
+        if not rows:
+            return {"swept": False, "reason": "No pending cleared revenue events."}
+
+        total_cents = sum(r["gross_cents"] for r in rows)
+        timestamp = datetime.now(timezone.utc).isoformat()
+        batch_id = f"FHB-SWEEP-{int(time.time())}"
+        hashes_joined = "|".join(r["record_hash"] for r in rows)
+        batch_hash = hashlib.sha256(f"{batch_id}|{total_cents}|{hashes_joined}".encode("utf-8")).hexdigest()
+        target_bank = CONFIG["settlement"]["target_institution"]
+
+        conn.execute(
+            """
+            INSERT INTO sweep_batches (batch_id, target_institution, event_count, total_cents, batch_hash, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (batch_id, target_bank, len(rows), total_cents, batch_hash, timestamp),
+        )
+
+        ids = [r["id"] for r in rows]
+        placeholders = ",".join("?" for _ in ids)
+        conn.execute(
+            f"UPDATE revenue_events SET sweep_batch_id = ? WHERE id IN ({placeholders})",
+            [batch_id, *ids],
+        )
+        conn.commit()
+
+        return {
+            "swept": True,
+            "batch_id": batch_id,
+            "target_institution": target_bank,
+            "event_count": len(rows),
+            "total_cents": total_cents,
+            "batch_hash": batch_hash,
+        }
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    print(json.dumps({"status": "ready", "config_sha256": CONFIG["_audit"]["config_sha256"]}, indent=2))
+EOF
+
+python3 revenue_engine.py
+python3 audit_repo.py
+git add revenue_engine.py
+git commit -m "Add idempotent real-time revenue engine and 15-minute sweep ledger"
+git push origin main
 cat << 'EOF' > repair_repo.py
 import ast
 import json
