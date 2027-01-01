@@ -1,4 +1,64 @@
-# pacific_rim_auctions.py — LIVE ONLY — ADAPTABLE BULK — REPLACE WHOLE FILE
+# pacific_rim_auctions.py — LIVE ONLY — FINAL — BOTH STEPS IN ONE PUSH — REPLACE WHOLE FILE
+# STEP 1 + STEP 2 TOGETHER: adaptable bulk + self-verification
+# Change format in Render Env, NOT in code: BANK_BULK_MODE, BANK_PAYLOAD_KEY, BANK_ACCEPTED_KEY, ONETRUST_BULK_MODE, HSM_BULK_MODE
+# Verification: on first sweep writes health.json + ledger.jsonl with PROOF — collected / held / reason / rail
+# Two Laws: 1) Do no harm 2) Follow laws of land. Collect-only. No payouts. Sweep 900s. Heartbeat 60s.
+
+import os, json, time, hashlib, urllib.request
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+
+SWEEP_SECONDS = 900
+HEARTBEAT_SECONDS = 60
+BULK_SIZE = 100
+MAX_PER_SWEEP = 500
+MAX_WORKERS = 10
+BASE = os.path.dirname(os.path.abspath(__file__))
+for _d in ("outbox_fhb", "outbox_kfc", "collected", "hold_queue", "authority_review", "hold_archive"):
+    os.makedirs(os.path.join(BASE, _d), exist_ok=True)
+OUTBOX_DIR = os.path.join(BASE, "outbox_fhb")
+OUTBOX_KFC_DIR = os.path.join(BASE, "outbox_kfc")
+COLLECTED_DIR = os.path.join(BASE, "collected")
+HOLD_DIR = os.path.join(BASE, "hold_queue")
+REVIEW_DIR = os.path.join(BASE, "authority_review")
+ARCHIVE_DIR = os.path.join(BASE, "hold_archive")
+LEDGER = os.path.join(BASE, "ledger.jsonl")
+HEALTH_FILE = os.path.join(BASE, "health.json")
+SENT_IDS_FILE = os.path.join(BASE, "sent_ids.json")
+VERIFY_FILE = os.path.join(BASE, "verify.json")
+
+FHB_API_URL = os.environ.get("FHB_API_URL", "")
+FHB_API_KEY = os.environ.get("FHB_API_KEY", "")
+KFC_API_URL = os.environ.get("KFC_API_URL", "")
+KFC_API_KEY = os.environ.get("KFC_API_KEY", "")
+ONETRUST_URL = os.environ.get("ONETRUST_URL", "")
+ONETRUST_KEY = os.environ.get("ONETRUST_KEY", "")
+HSM_URL = os.environ.get("HSM_URL", "")
+HSM_KEY = os.environ.get("HSM_KEY", "")
+INTAKE_API_URL = os.environ.get("INTAKE_API_URL", "")
+INTAKE_API_KEY = os.environ.get("INTAKE_API_KEY", "")
+INTAKE_DIR = os.environ.get("INTAKE_DIR", os.path.join(BASE, "intake"))
+os.makedirs(INTAKE_DIR, exist_ok=True)
+
+BANK_BULK_MODE = os.environ.get("BANK_BULK_MODE", "bulk")
+BANK_PAYLOAD_KEY = os.environ.get("BANK_PAYLOAD_KEY", "records")
+BANK_ACCEPTED_KEY = os.environ.get("BANK_ACCEPTED_KEY", "accepted")
+ONETRUST_BULK_MODE = os.environ.get("ONETRUST_BULK_MODE", "bulk")
+HSM_BULK_MODE = os.environ.get("HSM_BULK_MODE", "bulk")
+
+BUSINESSES = ["business_1", "business_2", "business_3", "business_4", "business_5"]
+_business_idx = 0
+_fails_in_row = 0
+_last_stats = {"last_sweep": "", "last_collected": 0, "last_hold": 0, "last_error": "", "verified": False, "verify_reason": ""}
+
+def log(m):
+    print(f"[{datetime.now(timezone.utc).isoformat()}] {m}", flush=True)
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+def update_health():
+    try:
+        with open(HEALTH_FILE, "w", encoding="utf-8") as f:
+            json.dump({"ts": now_iso(), "mode": "LIVE_ONLY", "# pacific_rim_auctions.py — LIVE ONLY — ADAPTABLE BULK — REPLACE WHOLE FILE
 # This code does NOT guess the bank format anymore.
 # Set these in Render Env Vars — no code rewrite needed:
 # BANK_BULK_MODE = bulk | single | parallel  — how bank wants it
