@@ -1,3 +1,69 @@
+mkdir -p config
+
+cat << 'EOF' > config/pra_attributes.json
+{
+  "platform": {
+    "name": "Pacific Rim Auctions",
+    "mode": "production",
+    "supported_jurisdictions_count": 190
+  },
+  "entities": [
+    "Pacific Rim Auctions",
+    "Pacific Rim Auctions LLC",
+    "TerraRoots Global Realty Solutions LLC"
+  ],
+  "mandates": {
+    "do_no_harm": true,
+    "law_of_the_land": true,
+    "audit_hash_algorithm": "SHA-256"
+  },
+  "settlement": {
+    "receive_only": true,
+    "sweep_interval_minutes": 15,
+    "target_institution": "First Hawaiian Bank"
+  }
+}
+EOF
+
+cat << 'EOF' > .env.example
+NODE_ENV=production
+PORT=8000
+DATA_MOUNT_PATH=/var/data/pacific-rim-auctions
+DATABASE_URL=postgresql+psycopg://user:password@host:5432/pra_db
+FHB_WEBHOOK_SECRET=replace_with_bank_issued_secret
+AUDIT_SIGNING_KEY=replace_with_internal_signing_key
+EOF
+
+cat << 'EOF' > config/loader.py
+import hashlib
+import json
+import os
+from pathlib import Path
+
+CONFIG_PATH = Path(__file__).parent / "pra_attributes.json"
+
+def load_platform_attributes() -> dict:
+    if not CONFIG_PATH.exists():
+        raise FileNotFoundError(f"Missing configuration file: {CONFIG_PATH}")
+
+    raw_bytes = CONFIG_PATH.read_bytes()
+    sha256_hash = hashlib.sha256(raw_bytes).hexdigest()
+    attributes = json.loads(raw_bytes.decode("utf-8"))
+
+    attributes["_audit"] = {
+        "config_sha256": sha256_hash,
+        "database_configured": bool(os.getenv("DATABASE_URL")),
+        "data_mount_path": os.getenv("DATA_MOUNT_PATH", "/var/data/pacific-rim-auctions"),
+    }
+    return attributes
+
+if __name__ == "__main__":
+    print(json.dumps(load_platform_attributes(), indent=2))
+EOF
+
+git add config/pra_attributes.json config/loader.py .env.example
+git commit -m "Add portable platform attributes and environment template"
+git push origin main
 # pacific_rim_auctions.py — LIVE ONLY — FINAL — REPLACE WHOLE FILE
 import os, json, time, hashlib, urllib.request
 from datetime import datetime, timezone
