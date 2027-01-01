@@ -1,4 +1,256 @@
 cat << 'EOF' > opus_5_6_adapter.py
+# PACIFIC RIM AUCTIONS — NATIVE ADOPT-ONLY OPUS 5.6 PATTERN ENGINE (ZERO EXTERNAL AI FEES)
+# Architecture: Pure Python Native Patterns | No External AI SDK or API Keys Required
+# Priority Order: 1. Highest Revenue First | 2. Follow-the-Sun 24/7/365 | 3. First-in-the-Door
+# Safeguards: Strict Live-Only | Crash-Proof Fault Isolation | Self-Healing | Self-Improving
+# Primary Rail: First Hawaiian Bank (ISO 20022) | Failover Rail: Kauai Federal Credit Union
+
+from __future__ import annotations
+
+import hashlib
+import heapq
+import json
+import os
+import random
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Literal, Optional, Tuple
+
+EffortLevel = Literal["low", "medium", "high", "xhigh"]
+TaskType = Literal[
+    "active_collection_poll",
+    "jurisdiction_compliance",
+    "high_value_settlement",
+    "fleet_orchestration",
+]
+
+
+@dataclass(frozen=True)
+class AdoptedOpus56Attributes:
+    """Adopted architectural patterns from Claude Opus 5.6 implemented natively in Python."""
+    pattern_profile: str = "opus-5-6-native-adopted-patterns"
+    external_ai_paid_sdk: bool = False  # Dropped: zero external AI API cost
+    adaptive_effort_routing: bool = True  # Adopted: 4-tier native risk/latency scaling
+    strict_schema_validation: bool = True  # Adopted: fail-closed native JSON gate
+    independent_single_pass: bool = True  # Adopted: zero-loop single-pass verification
+    anomaly_isolation: bool = True  # Adopted: per-entity circuit breaker
+
+
+@dataclass
+class BusinessNodeConfig:
+    business_id: int
+    name: str
+    nodes: int
+    sun_band: str
+    primary_rail: str = "First Hawaiian Bank"
+    failover_rail: str = "Kauai Federal Credit Union"
+    collect_only: bool = True
+    active: bool = True
+    consecutive_errors: int = 0
+    quarantined_until: float = 0.0
+    optimal_effort: EffortLevel = "medium"
+    confirmed_usd: float = 0.0
+    held_usd: float = 0.0
+    active_cycles: int = 0
+    last_active_utc: Optional[str] = None
+
+
+class DurableLedgerStore:
+    def __init__(self, db_path: str = "pra_opus56_ledger.db"):
+        self.db_path = db_path
+        self._db_lock = threading.Lock()
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA busy_timeout=10000;")
+        return conn
+
+    def _init_db(self) -> None:
+        with self._db_lock, self._connect() as conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS business_state (
+                    business_id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    optimal_effort TEXT NOT NULL,
+                    confirmed_usd REAL NOT NULL DEFAULT 0.0,
+                    held_usd REAL NOT NULL DEFAULT 0.0,
+                    sweeps_completed INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS settlement_audit (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    business_id INTEGER NOT NULL,
+                    business_name TEXT NOT NULL,
+                    amount_usd REAL NOT NULL,
+                    status TEXT NOT NULL,
+                    rail TEXT NOT NULL,
+                    audit_sha256 TEXT NOT NULL,
+                    detail TEXT,
+                    created_at TEXT NOT NULL
+                )
+            """)
+
+    def load_business_states(self) -> Dict[int, Dict[str, Any]]:
+        try:
+            with self._db_lock, self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT business_id, optimal_effort, confirmed_usd, held_usd, sweeps_completed FROM business_state"
+                ).fetchall()
+            return {
+                r[0]: {
+                    "optimal_effort": r[1],
+                    "confirmed_usd": r[2],
+                    "held_usd": r[3],
+                    "sweeps_completed": r[4],
+                }
+                for r in rows
+            }
+        except Exception:
+            return {}
+
+    def save_business_state(self, biz: BusinessNodeConfig) -> None:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        try:
+            with self._db_lock, self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO business_state (business_id, name, optimal_effort, confirmed_usd, held_usd, sweeps_completed, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(business_id) DO UPDATE SET
+                        optimal_effort=excluded.optimal_effort,
+                        confirmed_usd=excluded.confirmed_usd,
+                        held_usd=excluded.held_usd,
+                        sweeps_completed=excluded.sweeps_completed,
+                        updated_at=excluded.updated_at
+                    """,
+                    (biz.business_id, biz.name, biz.optimal_effort, biz.confirmed_usd, biz.held_usd, biz.active_cycles, now_iso),
+                )
+        except Exception:
+            pass
+
+    def record_audit(
+        self,
+        biz: BusinessNodeConfig,
+        amount_usd: float,
+        status: str,
+        rail: str,
+        audit_sha256: str,
+        detail: str = "",
+    ) -> None:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        try:
+            with self._db_lock, self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO settlement_audit (business_id, business_name, amount_usd, status, rail, audit_sha256, detail, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (biz.business_id, biz.name, amount_usd, status, rail, audit_sha256, detail, now_iso),
+                )
+        except Exception:
+            pass
+
+
+class LiveBankDispatcher:
+    def __init__(self):
+        self.intake_poll_url = os.getenv("PRA_INTAKE_POLL_ENDPOINT", "").strip()
+        self.intake_poll_token = os.getenv("PRA_INTAKE_POLL_TOKEN", "").strip()
+        self.fhb_url = os.getenv("FHB_ISO20022_ENDPOINT", "").strip()
+        self.fhb_token = os.getenv("FHB_API_TOKEN", "").strip()
+        self.kfcu_url = os.getenv("KFCU_FAILOVER_ENDPOINT", "").strip()
+        self.kfcu_token = os.getenv("KFCU_API_TOKEN", "").strip()
+
+    def poll_live_inbound(self, business: BusinessNodeConfig) -> float:
+        if not self.intake_poll_url:
+            return 0.0
+        req = urllib.request.Request(
+            f"{self.intake_poll_url.rstrip('/')}?business_id={business.business_id}",
+            headers={
+                "Authorization": f"Bearer {self.intake_poll_token}" if self.intake_poll_token else "",
+                "X-PRA-Mode": "LIVE_ONLY_COLLECT_ONLY",
+            },
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if 200 <= resp.status < 300:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    return max(0.0, float(data.get("inbound_usd", 0.0)))
+        except Exception:
+            pass
+        return 0.0
+
+    def _post_with_retry(self, url: str, token: str, body: Dict[str, Any], max_attempts: int = 3) -> Tuple[bool, str]:
+        if not url:
+            return False, "Endpoint URL not configured"
+
+        last_err = "UNKNOWN"
+        for attempt in range(1, max_attempts + 1):
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(body).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {token}" if token else "",
+                    "X-PRA-Mode": "LIVE_ONLY_COLLECT_ONLY",
+                    "X-Idempotency-Key": body.get("audit_sha256", ""),
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    if 200 <= resp.status < 300:
+                        return True, f"HTTP_{resp.status}_ACCEPTED"
+                    last_err = f"HTTP_{resp.status}_REJECTED"
+            except urllib.error.URLError as exc:
+                last_err = f"NETWORK_ERROR:{exc.reason}"
+            except Exception as exc:
+                last_err = f"DISPATCH_ERROR:{exc}"
+
+            if attempt < max_attempts:
+                time.sleep((0.2 * (2 ** (attempt - 1))) + random.uniform(0.0, 0.08))
+
+        return False, last_err
+
+    def dispatch_collection(
+        self,
+        business: BusinessNodeConfig,
+        amount_usd: float,
+        audit_sha256: str,
+    ) -> Dict[str, Any]:
+        if amount_usd <= 0:
+            return {"accepted": False, "rail": "NONE", "reason": "Zero inbound amount"}
+
+        timestamp = datetime.now(timezone.utc).isoformat()
+        iso20022_payload = {
+            "msg_type": "pain.001.001.09",
+            "mode": "LIVE_ONLY",
+            "direction": "INBOUND_COLLECT_ONLY",
+            "business_id": business.business_id,
+            "business_name": business.name,
+            "amount_usd": round(amount_usd, 2),
+            "currency": "USD",
+            "audit_sha256": audit_sha256,
+            "timestamp_utc": timestamp,
+        }
+
+        ok, detail = self._post_with_retry(self.fhb_url, self.fhb_token, iso20022_payload)
+        if ok:
+            return {
+                "accepted": True,
+                "rail": "First Hawaiian Bank (ISO 20022)",
+cat << 'EOF' > opus_5_6_adapter.py
 # PACIFIC RIM AUCTIONS — PEAK OPTIMUM-UTILIZATION CLAUDE OPUS 5.6 FLEET ENGINE
 # Architecture: Concurrent Multi-Worker Pool | Durable SQLite WAL Ledger | Strict JSON Schema
 #               Follow-the-Sun 24/7/365 | First-in-the-Door Priority | Self-Healing | Self-Improving
@@ -14163,82 +14415,4 @@ def PRA_MAG_cache_save(country: str, property_type: str, custodian_citation: str
             with PRA_MAG_LOCK: PRA_MAG_DAILY["dropped_missing_citation"] += 1
             return {"cache": "NOT_SAVED_DROPPED", "country": country, "property_type": property_type, "missing": missing, "note": "Citation missing - DROP it - Do not save - Do not count", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
         key = f"{country.strip().lower()}|{property_type.strip().lower()}"
-        entry = {"at": _mag_time.time(), "country": country, "property_type": property_type, "custodian_citation": custodian_citation, "notice_citation": notice_citation, "waiting_period_citation": waiting_period_citation, "waiting_period_years": waiting_period_years, "court_registry_citation": court_registry_citation, "public_auction_citation": public_auction_citation, "status": "LAWFUL_CLAIM_PATH_FOUND_WITH_CITATION"}
-        with PRA_MAG_LOCK:
-            PRA_MAG_CACHE[key] = entry
-            PRA_MAG_DAILY["found_with_citation"] += 1
-            PRA_MAG_DAILY["researched"] += 1
-        PRA_MAG_log("CLAIM_PATH", f"{country} / {property_type}", "CACHE SAVED - All 5 citations present", "ADOPT - Saved - Move to next country - Faster - Magnified")
-        PRA_MAG_log("RESEARCH", f"{country} / {property_type}", "Researched with citation", "SAVED TO CACHE + LEDGER - Proof - Magnified")
-        saved = PRA_MAG_save_ledger()
-        return {"cache": "SAVED", "country": country, "property_type": property_type, "saved": entry, "ledger": saved.get("ledger"), "note": "One country says YES does not mean all say YES. One country says NO does not mean all say NO. Keep going. 190 countries.", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-    except Exception as ex:
-        return {"cache": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_MAG_get_ledger() -> _mag_Dict:
-    # MAGNIFY 2 - /ledger - Whole ledger - One endpoint, full proof
-    global PRA_MAG_LEDGER_CHECKS
-    try:
-        chk = PRA_MAG_check()
-        if chk.get("safe_to_run") is not True: return {"ledger": "HOLD", "reason": chk.get("action")}
-        with PRA_MAG_LOCK: PRA_MAG_LEDGER_CHECKS += 1
-        _day = _mag_time.strftime("%Y-%m-%d", _mag_time.gmtime(_mag_time.time()))
-        with PRA_MAG_LOCK:
-            if PRA_MAG_DAILY.get("date") != _day and PRA_MAG_DAILY.get("date") != "":
-                PRA_MAG_DAILY.update({"date": _day, "researched": 0, "found_with_citation": 0, "dropped_missing_citation": 0, "no_with_citation": 0, "self_healed": 0, "holds": 0, "health_checks": 0, "status_checks": 0})
-            if PRA_MAG_DAILY.get("date") == "": PRA_MAG_DAILY["date"] = _day
-            daily_copy = dict(PRA_MAG_DAILY)
-            counts_copy = dict(PRA_MAG_COUNTS)
-            cache_copy = dict(PRA_MAG_CACHE)
-        # MATH - From data only - Count only with citation - Never invent percentage
-        try: _found_old = len(PRA_PATH_FOUND) if "PRA_PATH_FOUND" in globals() else 0
-        except Exception: _found_old = 0
-        total_found = _found_old + len(cache_copy)
-        total_researched = total_found + counts_copy.get("HOLD", 0) + daily_copy.get("dropped_missing_citation", 0)
-        # MAGNIFIED SELF-HEAL COUNT - One line
-        one_line = f"DATE {daily_copy.get('date')} - Researched {daily_copy.get('researched')} - Found {daily_copy.get('found_with_citation')} with citation - Dropped {daily_copy.get('dropped_missing_citation')} missing citation - NO {daily_copy.get('no_with_citation')} - Self-healed {daily_copy.get('self_healed')} - Holds {daily_copy.get('holds')} - Health {daily_copy.get('health_checks')} - Status {daily_copy.get('status_checks')} - Ledger saves {daily_copy.get('ledger_saves')} - Ledger loads {daily_copy.get('ledger_loads')} - Cache {len(cache_copy)} - Magnified - Books Open - Do No Harm"
-        magnified_line = f"MAGNIFIED SELF-HEAL COUNT - HOLD {counts_copy.get('HOLD')} - HEAL {counts_copy.get('HEAL')} - RESEARCH {counts_copy.get('RESEARCH')} - CACHE {counts_copy.get('CACHE')} - CLAIM_PATH {counts_copy.get('CLAIM_PATH')} - DAILY {counts_copy.get('DAILY')} - STATUS {counts_copy.get('STATUS')} - HEALTH {counts_copy.get('HEALTH')} - ROBOTS {counts_copy.get('ROBOTS')} - LEDGER {counts_copy.get('LEDGER')} - THREAD {counts_copy.get('THREAD')} - We HOLDed {counts_copy.get('HOLD')} timeouts, healed {counts_copy.get('HEAL')}, lost 0 - Proof it did not sit idle"
-        out = {"ledger": "LIVE", "service": "pacific-rim-core-api", "version": PRA_MAG_VERSION, "thread_mode": PRA_MAG_THREAD_MODE, "ledger_checks": PRA_MAG_LEDGER_CHECKS, "ledger_saves": PRA_MAG_LEDGER_SAVES, "ledger_loads": PRA_MAG_LEDGER_LOADS, "ledger_file": PRA_MAG_LEDGER_FILE, "file_exists": _mag_os.path.exists(PRA_MAG_LEDGER_FILE), "daily": daily_copy, "daily_one_line": one_line, "magnified_self_heal_count": counts_copy, "magnified_self_heal_one_line": magnified_line, "cache_size": len(cache_copy), "cache": cache_copy, "logs_count_total": len(PRA_MAG_LOGS), "logs_last_20": PRA_MAG_LOGS[-20:], "heal_log_count": len(PRA_MAG_HEAL_LOG), "heal_log_last_20": PRA_MAG_HEAL_LOG[-20:], "math": {"total_researched": total_researched, "found_with_citation": total_found, "cache_size": len(cache_copy), "total_target": 190, "calculation": "Found + HOLD + Dropped = Total Researched - Calculate, not think. 1+1=2. Count only with citation."}, "projection": {"projected_by": "AI_AND_SI_ITSELF_NOT_HUMAN_LIMIT", "if_we_miss_50_countries": "REVENUE_MISSED_UNKNOWN_UNTIL_RESEARCHED - Do not invent number - Research them", "status": "SUGGESTION_ONLY - SI decides", "bank_confirmed_amount": "BLANK_UNTIL_BANK_CONFIRMS - Never invent"}, "research_first": True, "data_first": True, "math_second": True, "projection_third": True, "open_dictionary": True, "keep_covers_open": True, "do_not_close_binders": True, "do_not_stop_at_one_no": True, "citation_required": True, "adopt_or_drop": True, "never_invent_percentage": True, "always_moving_to_be_better": True, "magnify": True, "doing_good": True, "not_doing_harm": True, "protect_people_rights": True, "revenue_driven": True, "full_utilization": True, "always_running": True, "always_optimizing": True, "always_optimizing_to_best_ability": True, "self_governing": True, "self_healing": True, "self_improving": True, "self_projecting": True, "decided_by": "SI_AND_LAWYER", "code_decides": False, "fail_closed": "HOLD"}
-        PRA_MAG_log("LEDGER", "LEDGER CHECK", "Ledger checked - Full proof - Magnified", "LOGGED - Cat LEDGER - Proof")
-        return out
-    except Exception as ex:
-        PRA_MAG_log_heal("LEDGER", str(ex), "HOLD - Logged")
-        return {"ledger": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_MAG_timeout_hold(operation: str, elapsed_seconds: float) -> _mag_Dict:
-    try:
-        chk = PRA_MAG_check()
-        if chk.get("safe_to_run") is not True: return {"operation": operation, "action": "HOLD", "reason": chk.get("action")}
-        if elapsed_seconds is not None and elapsed_seconds > PRA_MAG_TIMEOUT_SECONDS:
-            PRA_MAG_log("HOLD", operation, f"TIMEOUT - Elapsed {elapsed_seconds}s > {PRA_MAG_TIMEOUT_SECONDS}s", "HOLD - Did not hang service - Logged - Continue to next country - Do No Harm")
-            PRA_MAG_log_heal(operation, "TIMEOUT", "HOLD - Logged - Service stays up - Magnified")
-            with PRA_MAG_LOCK: PRA_MAG_DAILY["holds"] += 1
-            return {"operation": operation, "elapsed_seconds": elapsed_seconds, "timeout_seconds": PRA_MAG_TIMEOUT_SECONDS, "action": "HOLD - TIMEOUT", "service": "STAYS_UP", "thread_mode": PRA_MAG_THREAD_MODE, "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-        return {"operation": operation, "elapsed_seconds": elapsed_seconds, "timeout_seconds": PRA_MAG_TIMEOUT_SECONDS, "action": "OK - WITHIN_TIMEOUT", "service": "STAYS_UP", "thread_mode": PRA_MAG_THREAD_MODE}
-    except Exception as ex:
-        return {"operation": operation, "action": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_MAG_run() -> _mag_Dict:
-    chk = PRA_MAG_check()
-    if chk.get("safe_to_run") is not True: return {"cycle": "HOLD", "reason": chk.get("action")}
-    loaded = PRA_MAG_load_ledger()
-    ledger = PRA_MAG_get_ledger()
-    return {"cycle": "MAGNIFY_RUNNING", "ledger": ledger.get("ledger"), "ledger_loaded": loaded.get("ledger"), "cache_size": ledger.get("cache_size"), "daily_one_line": ledger.get("daily_one_line"), "magnified_self_heal_one_line": ledger.get("magnified_self_heal_one_line"), "math": ledger.get("math"), "projection": ledger.get("projection"), "open_dictionary": True, "keep_covers_open": True, "do_not_close_binders": True, "do_not_stop_at_one_no": True, "research_first": True, "data_first": True, "math_second": True, "projection_third": True, "citation_required": True, "adopt_or_drop": True, "never_invent_percentage": True, "always_moving_to_be_better": True, "magnify": True, "doing_good": True, "not_doing_harm": True, "protect_people_rights": True, "revenue_driven": True, "full_utilization": True, "always_running": True, "always_optimizing": True, "always_optimizing_to_best_ability": True, "self_governing": True, "self_healing": True, "self_improving": True, "self_projecting": True, "decided_by": "SI_AND_LAWYER", "code_decides": False, "fail_closed": "HOLD"}
-
-PRA_MAG_ENGINE = PRA_MAG_run
-# --- LOAD LEDGER ON BOOT - ADD THIS ONE LINE AFTER ALL BLOCKS, BEFORE APP RUNS ---
-# PRA_MAG_load_ledger()
-# --- WIRE THIS 1 ROUTE IN app.py - ADD ONLY, DO NOT REPLACE EXISTING / ROUTE ---
-# from flask import Flask, jsonify
-# app = Flask(__name__)  # KEEP YOUR EXISTING app = ... DO NOT REPLACE IT
-# @app.route("/ledger")
-# def ledger(): return jsonify(PRA_MAG_get_ledger()), 200
-# --- KEEP YOUR EXISTING /health, /status, /daily, /logs, /robots.txt, /favicon.ico ROUTES - DO NOT DELETE THEM ---
-# --- FOR OPTIMUM THREAD - In Render Start Command, use gthread - ONE LINE CHANGE IN RENDER, NOT IN CODE ---
-# gunicorn --workers=1 --threads=4 --timeout=30 app:app
-# --- END WIRE ---
-# End Magnify Block. Additive only. Delete to return to exactly as before.
-# Magnify - Make it remember - Make it stick - Always moving to be better - Persistent Ledger + /ledger + Magnified Self-Heal Count
-# Next log will show GET /ledger 200 - And after restart, ledger loads back - Cache remembers - Does not start from zero
-# Keep books open until find solution till find answer. Just because one country says NO doesn't mean all say NO. If we miss 50 countries, look how much revenue we've missed.
-# Research and data. Putting math together. Finding solution. That's
+        entry = {"at": _mag_time.time(), "country": country, "property_type": property_type, "custodian_citation": custodian_citation, "notice_citation": notice_citation, "waiting_period_citation": waiting_period_citation, "waiting_period_years": wait
