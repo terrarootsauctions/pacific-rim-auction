@@ -1,4 +1,118 @@
-# pacific_rim_auctions.py — LIVE ONLY — FINAL — BOTH STEPS IN ONE PUSH — REPLACE WHOLE FILE
+# pacific_rim_auctions.py — LIVE ONLY — FINAL — REPLACE WHOLE FILE
+import os, json, time, hashlib, urllib.request
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+SWEEP_SECONDS = 900
+HEARTBEAT_SECONDS = 60
+BULK_SIZE = 100
+MAX_PER_SWEEP = 500
+MAX_WORKERS = 10
+BASE = os.path.dirname(os.path.abspath(__file__))
+for _d in ("outbox_fhb", "outbox_kfc", "collected", "hold_queue", "authority_review", "hold_archive"):
+    os.makedirs(os.path.join(BASE, _d), exist_ok=True)
+OUTBOX_DIR = os.path.join(BASE, "outbox_fhb")
+OUTBOX_KFC_DIR = os.path.join(BASE, "outbox_kfc")
+COLLECTED_DIR = os.path.join(BASE, "collected")
+HOLD_DIR = os.path.join(BASE, "hold_queue")
+REVIEW_DIR = os.path.join(BASE, "authority_review")
+ARCHIVE_DIR = os.path.join(BASE, "hold_archive")
+LEDGER = os.path.join(BASE, "ledger.jsonl")
+HEALTH_FILE = os.path.join(BASE, "health.json")
+SENT_IDS_FILE = os.path.join(BASE, "sent_ids.json")
+VERIFY_FILE = os.path.join(BASE, "verify.json")
+FHB_API_URL = os.environ.get("FHB_API_URL", "")
+FHB_API_KEY = os.environ.get("FHB_API_KEY", "")
+KFC_API_URL = os.environ.get("KFC_API_URL", "")
+KFC_API_KEY = os.environ.get("KFC_API_KEY", "")
+ONETRUST_URL = os.environ.get("ONETRUST_URL", "")
+ONETRUST_KEY = os.environ.get("ONETRUST_KEY", "")
+HSM_URL = os.environ.get("HSM_URL", "")
+HSM_KEY = os.environ.get("HSM_KEY", "")
+INTAKE_API_URL = os.environ.get("INTAKE_API_URL", "")
+INTAKE_API_KEY = os.environ.get("INTAKE_API_KEY", "")
+INTAKE_DIR = os.environ.get("INTAKE_DIR", os.path.join(BASE, "intake"))
+os.makedirs(INTAKE_DIR, exist_ok=True)
+BANK_BULK_MODE = os.environ.get("BANK_BULK_MODE", "bulk")
+BANK_PAYLOAD_KEY = os.environ.get("BANK_PAYLOAD_KEY", "records")
+BANK_ACCEPTED_KEY = os.environ.get("BANK_ACCEPTED_KEY", "accepted")
+ONETRUST_BULK_MODE = os.environ.get("ONETRUST_BULK_MODE", "bulk")
+HSM_BULK_MODE = os.environ.get("HSM_BULK_MODE", "bulk")
+BUSINESSES = ["business_1", "business_2", "business_3", "business_4", "business_5"]
+_business_idx = 0
+_fails_in_row = 0
+_last_stats = {"last_sweep": "", "last_collected": 0, "last_hold": 0, "last_error": "", "verified": False, "verify_reason": ""}
+def log(m):
+    print(f"[{datetime.now(timezone.utc).isoformat()}] {m}", flush=True)
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+def update_health():
+    try:
+        with open(HEALTH_FILE, "w", encoding="utf-8") as f:
+            json.dump({"ts": now_iso(), "mode": "LIVE_ONLY", "bulk_mode": BANK_BULK_MODE, **_last_stats}, f)
+    except Exception:
+        pass
+def write_verify(ok, reason, details):
+    try:
+        with open(VERIFY_FILE, "w", encoding="utf-8") as f:
+            json.dump({"ts": now_iso(), "verified": ok, "reason": reason, "details": details, "mode": "LIVE_ONLY"}, f)
+        _last_stats["verified"] = ok; _last_stats["verify_reason"] = reason
+    except Exception:
+        pass
+def load_sent_ids():
+    try:
+        if os.path.exists(SENT_IDS_FILE):
+            with open(SENT_IDS_FILE, "r", encoding="utf-8") as f:
+                return set(json.load(f))
+    except Exception:
+        pass
+    return set()
+def save_sent_id(rid, sent):
+    sent.add(rid)
+    try:
+        with open(SENT_IDS_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(list(sent))[-10000:], f)
+    except Exception:
+        pass
+def append_ledger(rec, tag, rail=""):
+    try:
+        with open(LEDGER, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": now_iso(), "id": rec["id"], "country": rec["country"], "amount": rec["amount"], "currency": rec.get("currency", "USD"), "business": rec.get("business", ""), "tag": tag, "rail": rail}) + "\n")
+    except Exception:
+        pass
+def live_post_retry(url, key, payload, retries=3):
+    global _fails_in_row
+    if not url or not key:
+        return None
+    delay = 2
+    for i in range(retries):
+        try:
+            req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}, method="POST")
+            with urllib.request.urlopen(req, timeout=30) as r:
+                _fails_in_row = 0
+                return json.loads(r.read().decode())
+        except Exception as e:
+            log(f"LIVE_POST_RETRY {i+1}/{retries} {e}"); _fails_in_row += 1
+            if i < retries - 1:
+                time.sleep(delay); delay *= 2
+    return None
+def live_get(url, key):
+    if not url or not key:
+        return None
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"}, method="GET")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        log(f"LIVE_GET_FAIL {e}"); return None
+def normalize_record(raw):
+    global _business_idx
+    def pick(*names, default=None):
+        for n in names:
+            if n in raw and raw[n] not in (None, "", []):
+                return raw[n]
+        return default
+    country = pick("country", "jurisdiction", "country_code", "land", "nation", default="")
+    authority = pick("authority", "source", "authority# pacific_rim_auctions.py — LIVE ONLY — FINAL — BOTH STEPS IN ONE PUSH — REPLACE WHOLE FILE
 # STEP 1 + STEP 2 TOGETHER: adaptable bulk + self-verification
 # Change format in Render Env, NOT in code: BANK_BULK_MODE, BANK_PAYLOAD_KEY, BANK_ACCEPTED_KEY, ONETRUST_BULK_MODE, HSM_BULK_MODE
 # Verification: on first sweep writes health.json + ledger.jsonl with PROOF — collected / held / reason / rail
