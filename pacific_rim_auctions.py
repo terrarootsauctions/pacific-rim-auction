@@ -1,4 +1,355 @@
-# pacific_rim_auctions.py — LIVE ONLY — ALL FIVE — REPLACE WHOLE FILE
+# pacific_rim_auctions.py — LIVE ONLY — FINAL — BULK + ALL FIVE + OPTIMIZED — REPLACE WHOLE FILE
+# BULK: intake 500/page, Two Laws bulk, OneTrust bulk, HSM bulk, Bank bulk ISO20022
+# ALL FIVE: 1 Kauai failover 2 ledger 3 five businesses 4 pagination 5 real currency
+# OPTIMIZED: parallel bulk, retry backoff, persistent dedupe, rate limit, circuit breaker, health, USD total, HOLD archive
+# Two Laws: 1) Do no harm 2) Follow laws of land. Collect-only. No payouts.
+# Sweep 900s = 15 min. Heartbeat 60s.
+
+import os, json, time, hashlib, urllib.request, urllib.error
+from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+
+SWEEP_SECONDS = 900
+HEARTBEAT_SECONDS = 60
+BULK_SIZE = 100
+MAX_PER_SWEEP = 500
+MAX_WORKERS = 10
+BASE = os.path.dirname(os.path.abspath(__file__))
+OUTBOX_DIR = os.path.join(BASE, "outbox_fhb")
+OUTBOX_KFC_DIR = os.path.join(BASE, "outbox_kfc")
+COLLECTED_DIR = os.path.join(BASE, "collected")
+HOLD_DIR = os.path.join(BASE, "hold_queue")
+REVIEW_DIR = os.path.join(BASE, "authority_review")
+ARCHIVE_DIR = os.path.join(BASE, "hold_archive")
+for _d in (OUTBOX_DIR, OUTBOX_KFC_DIR, COLLECTED_DIR, HOLD_DIR, REVIEW_DIR, ARCHIVE_DIR):
+    os.makedirs(_d, exist_ok=True)
+LEDGER = os.path.join(BASE, "ledger.jsonl")
+HEALTH_FILE = os.path.join(BASE, "health.json")
+SENT_IDS_FILE = os.path.join(BASE, "sent_ids.json")
+
+FHB_API_URL = os.environ.get("FHB_API_URL", "")
+FHB_API_KEY = os.environ.get("FHB_API_KEY", "")
+KFC_API_URL = os.environ.get("KFC_API_URL", "")
+KFC_API_KEY = os.environ.get("KFC_API_KEY", "")
+ONETRUST_URL = os.environ.get("ONETRUST_URL", "")
+ONETRUST_KEY = os.environ.get("ONETRUST_KEY", "")
+HSM_URL = os.environ.get("HSM_URL", "")
+HSM_KEY = os.environ.get("HSM_KEY", "")
+INTAKE_API_URL = os.environ.get("INTAKE_API_URL", "")
+INTAKE_API_KEY = os.environ.get("INTAKE_API_KEY", "")
+INTAKE_DIR = os.environ.get("INTAKE_DIR", os.path.join(BASE, "intake"))
+os.makedirs(INTAKE_DIR, exist_ok=True)
+
+BUSINESSES = ["business_1", "business_2", "business_3", "business_4", "business_5"]
+_business_idx = 0
+_fails_in_row = 0
+_last_stats = {"last_sweep": "", "last_collected": 0, "last_hold": 0, "last_error": ""}
+
+def log(msg):
+    print(f"[{datetime.now(timezone.utc).isoformat()}] {msg}", flush=True)
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+def update_health():
+    try:
+        with open(HEALTH_FILE, "w", encoding="utf-8") as f:
+            json.dump({"ts": now_iso(), "mode": "LIVE_ONLY", "bulk": True, **_last_stats}, f)
+    except Exception:
+        pass
+
+def load_sent_ids():
+    try:
+        if os.path.exists(SENT_IDS_FILE):
+            with open(SENT_IDS_FILE, "r", encoding="utf-8") as f:
+                return set(json.load(f))
+    except Exception:
+        pass
+    return set()
+
+def save_sent_id(rid, sent):
+    sent.add(rid)
+    try:
+        with open(SENT_IDS_FILE, "w", encoding="utf-8") as f:
+            json.dump(sorted(list(sent))[-10000:], f)
+    except Exception:
+        pass
+
+def append_ledger(rec, tag, rail="", usd_total=0):
+    try:
+        with open(LEDGER, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": now_iso(), "id": rec["id"], "country": rec["country"], "amount": rec["amount"], "currency": rec.get("currency", "USD"), "usd_total": usd_total, "business": rec.get("business", ""), "tag": tag, "rail": rail}) + "\n")
+    except Exception as e:
+        log(f"LEDGER_FAIL {e}")
+
+def live_post_retry(url, key, payload, retries=3):
+    global _fails_in_row
+    if not url or not key:
+        return None
+    delay = 2
+    for i in range(retries):
+        try:
+            req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}, method="POST")
+            with urllib.request.urlopen(req, timeout=30) as r:
+                _fails_in_row = 0
+                return json.loads(r.read().decode())
+        except Exception as e:
+            log(f"LIVE_POST_RETRY {i+1}/{retries} {url} {e}")
+            _fails_in_row += 1
+            if i < retries - 1:
+                time.sleep(delay); delay *= 2
+    return None
+
+def live_get(url, key):
+    if not url or not key:
+        return None
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"}, method="GET")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        log(f"LIVE_GET_FAIL {url} {e}")
+        return None
+
+def normalize_record(raw):
+    global _business_idx
+    def pick(*names, default=None):
+        for n in names:
+            if n in raw and raw[n] not in (None, "", []):
+                return raw[n]
+        return default
+    country = pick("country", "jurisdiction", "country_code", "land", "nation", default="")
+    authority = pick("authority", "source", "authority_source", "verified_by", "issuer", default="")
+    verified = pick("verified_authority", "verified", "is_verified", "authority_verified", default=None)
+    if verified is None:
+        verified = bool(authority and str(authority).strip() != "")
+    harm = pick("harm_risk", "risk", "harm", default=0)
+    try:
+        harm = float(harm)
+    except Exception:
+        harm = 0
+    amount = pick("amount", "value", "revenue", "total", default=0)
+    try:
+        amount = float(amount)
+    except Exception:
+        amount = 0
+    currency = pick("currency", "curr", "ccy", default="USD") or "USD"
+    rid = pick("id", "record_id", "claim_id", "deal_id", default=hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:16])
+    business = BUSINESSES[_business_idx % len(BUSINESSES)]
+    _business_idx += 1
+    return {"id": str(rid), "country": str(country), "authority": str(authority), "verified_authority": bool(verified), "harm_risk": harm, "amount": amount, "currency": str(currency).upper(), "business": business, "raw": raw}
+
+def pull_live_intake_bulk():
+    records = []
+    if INTAKE_API_URL:
+        page = 1
+        while page <= 100 and len(records) < 5000:
+            sep = "&" if "?" in INTAKE_API_URL else "?"
+            url = f"{INTAKE_API_URL}{sep}page={page}&limit=500"
+            data = live_get(url, INTAKE_API_KEY)
+            if data is None:
+                break
+            if isinstance(data, dict):
+                items = data.get("records") or data.get("items") or data.get("data") or []
+                has_next = data.get("has_next") or data.get("next_page")
+            elif isinstance(data, list):
+                items = data; has_next = None
+            else:
+                items = []; has_next = None
+            if not items:
+                break
+            for it in items:
+                if isinstance(it, dict):
+                    records.append(normalize_record(it))
+            if not has_next and len(items) < 500:
+                break
+            page += 1
+    if os.path.isdir(INTAKE_DIR):
+        for fn in sorted(os.listdir(INTAKE_DIR)):
+            p = os.path.join(INTAKE_DIR, fn)
+            if not os.path.isfile(p):
+                continue
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                items = data if isinstance(data, list) else data.get("records", []) if isinstance(data, dict) else []
+                for it in items:
+                    if isinstance(it, dict):
+                        records.append(normalize_record(it))
+            except Exception as e:
+                log(f"INTAKE_FILE_SKIP {fn} {e}")
+    seen = set(); out = []
+    for r in records:
+        if r["id"] not in seen:
+            seen.add(r["id"]); out.append(r)
+    return out
+
+def two_laws_bulk(records):
+    passed = []; held = []; review = []
+    for rec in records:
+        if rec["harm_risk"] > 0 or rec["amount"] <= 0 or not rec["country"]:
+            held.append((rec, "HARM_OR_NO_AMOUNT_OR_NO_COUNTRY"))
+        elif not rec["verified_authority"] and not rec["authority"]:
+            review.append(rec)
+        else:
+            passed.append(rec)
+    return passed, held, review
+
+def onetrust_bulk_live(records):
+    if not ONETRUST_URL or not ONETRUST_KEY:
+        log("ONETRUST_MISSING_KEY -> ALL HOLD")
+        return [], records
+    # Try bulk endpoint first, fallback to single in parallel
+    res = live_post_retry(ONETRUST_URL, ONETRUST_KEY, {"bulk": True, "records": [{"country": r["country"], "record_id": r["id"], "authority": r["authority"]} for r in records]})
+    if res is not None and isinstance(res, dict) and "results" in res:
+        allowed_map = {x.get("record_id"): x.get("allowed") for x in res["results"] if isinstance(x, dict)}
+        passed = [r for r in records if allowed_map.get(r["id"], True) is not False]
+        held = [r for r in records if allowed_map.get(r["id"]) is False]
+        return passed, held
+    # Parallel fallback — still bulk in time
+    def check_one(r):
+        rr = live_post_retry(ONETRUST_URL, ONETRUST_KEY, {"country": r["country"], "record_id": r["id"], "authority": r["authority"]}, retries=1)
+        if rr is None:
+            return (r, False)
+        return (r, rr.get("allowed") is not False)
+    passed = []; held = []
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+        for r, ok in ex.map(check_one, records):
+            (passed if ok else held).append(r)
+    return passed, held
+
+def hsm_bulk_live(records):
+    if not HSM_URL or not HSM_KEY:
+        log("HSM_MISSING_KEY -> ALL HOLD")
+        return {}, records
+    res = live_post_retry(HSM_URL, HSM_KEY, {"bulk": True, "records": [{"record_id": r["id"], "country": r["country"], "amount": r["amount"], "currency": r["currency"], "business": r["business"], "ts": now_iso()} for r in records]})
+    if res is not None and isinstance(res, dict) and "signatures" in res:
+        sigs = res["signatures"]
+        if isinstance(sigs, dict):
+            return sigs, [r for r in records if r["id"] not in sigs]
+    # Parallel fallback
+    def sign_one(r):
+        rr = live_post_retry(HSM_URL, HSM_KEY, {"record_id": r["id"], "country": r["country"], "amount": r["amount"], "currency": r["currency"], "business": r["business"], "ts": now_iso()}, retries=1)
+        if rr is None:
+            return (r["id"], None)
+        return (r["id"], rr.get("signature") or rr.get("sig"))
+    sigs = {}; held = []
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+        for rid, sig in ex.map(sign_one, records):
+            if sig:
+                sigs[rid] = sig
+            else:
+                held.append(next(r for r in records if r["id"] == rid))
+    return sigs, held
+
+def save_json(d, rec, tag):
+    fn = os.path.join(d, f"{tag}_{rec['id']}_{int(time.time())}.json")
+    with open(fn, "w", encoding="utf-8") as f:
+        json.dump({"rec": rec, "tag": tag, "ts": now_iso()}, f)
+    return fn
+
+def send_bulk_to_bank(records, sigs, url, key, outbox, rail):
+    if not url or not key or not records:
+        return []
+    # ONE bulk ISO20022 payload for 100 records
+    payload = {"bulk": True, "rail": "ISO20022", "direction": "COLLECT_ONLY", "ts": now_iso(), "count": len(records), "records": [{"record_id": r["id"], "country": r["country"], "amount": r["amount"], "currency": r["currency"], "business": r["business"], "signature": sigs.get(r["id"], "")} for r in records]}
+    try:
+        fn = os.path.join(outbox, f"BULK_{rail}_{int(time.time())}_{len(records)}.json")
+        with open(fn, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+    except Exception as e:
+        log(f"OUTBOX_FAIL {e}")
+    res = live_post_retry(url, key, payload, retries=3)
+    if res is None:
+        return []
+    if res.get("accepted") is True:
+        return records
+    # Partial accept — bank returns accepted_ids
+    acc = res.get("accepted_ids") or res.get("acceptedIds")
+    if isinstance(acc, list) and acc:
+        acc_set = set(str(x) for x in acc)
+        return [r for r in records if r["id"] in acc_set]
+    return []
+
+def archive_old_holds():
+    try:
+        now = time.time()
+        for fn in os.listdir(HOLD_DIR):
+            p = os.path.join(HOLD_DIR, fn)
+            if os.path.isfile(p) and now - os.path.getmtime(p) > 7 * 86400:
+                os.rename(p, os.path.join(ARCHIVE_DIR, fn))
+    except Exception as e:
+        log(f"ARCHIVE_FAIL {e}")
+
+def hunt_and_collect_bulk():
+    global _fails_in_row
+    if _fails_in_row >= 5:
+        log("CIRCUIT_BREAKER OPEN — PAUSE THIS SWEEP")
+        _fails_in_row = 0
+        return
+    sent = load_sent_ids()
+    all_records = pull_live_intake_bulk()
+    # Persistent dedupe
+    all_records = [r for r in all_records if r["id"] not in sent]
+    log(f"SWEEP BULK intake={len(all_records)}")
+    if not all_records:
+        log("SWEEP_EMPTY_NO_INTAKE"); _last_stats["last_sweep"] = now_iso(); update_health(); return
+    # Rate limit
+    all_records = all_records[:MAX_PER_SWEEP]
+    passed, held, review = two_laws_bulk(all_records)
+    for r, reason in held:
+        save_json(HOLD_DIR, r, "hold"); append_ledger(r, "hold"); log(f"HOLD {r['id']} {reason}")
+    for r in review:
+        save_json(REVIEW_DIR, r, "authority_review"); append_ledger(r, "authority_review")
+    passed2, held2 = onetrust_bulk_live(passed)
+    for r in held2:
+        save_json(HOLD_DIR, r, "hold_onetrust"); append_ledger(r, "hold_onetrust")
+    sigs, held3 = hsm_bulk_live(passed2)
+    for r in held3:
+        save_json(HOLD_DIR, r, "hold_hsm"); append_ledger(r, "hold_hsm")
+    to_send = [r for r in passed2 if r["id"] in sigs]
+    collected = 0; held_count = len(held) + len(held2) + len(held3)
+    # BULK SEND in chunks of 100
+    for i in range(0, len(to_send), BULK_SIZE):
+        chunk = to_send[i:i+BULK_SIZE]
+        ok = send_bulk_to_bank(chunk, sigs, FHB_API_URL, FHB_API_KEY, OUTBOX_DIR, "FHB")
+        if ok:
+            for r in ok:
+                save_json(COLLECTED_DIR, r, "collected"); append_ledger(r, "collected", "FHB", r["amount"]); save_sent_id(r["id"], sent); collected += 1
+            remaining = [r for r in chunk if r not in ok]
+        else:
+            remaining = chunk
+        if remaining:
+            ok2 = send_bulk_to_bank(remaining, sigs, KFC_API_URL, KFC_API_KEY, OUTBOX_KFC_DIR, "【entity-KFC¦canonical_name=KFC】")
+            for r in ok2:
+                save_json(COLLECTED_DIR, r, "collected"); append_ledger(r, "collected", "【entity-KFC¦canonical_name=KFC】", r["amount"]); save_sent_id(r["id"], sent); collected += 1
+            for r in [x for x in remaining if x not in ok2]:
+                save_json(HOLD_DIR, r, "hold_fhb"); append_ledger(r, "hold_fhb"); held_count += 1
+    _last_stats["last_sweep"] = now_iso(); _last_stats["last_collected"] = collected; _last_stats["last_hold"] = held_count
+    archive_old_holds(); update_health()
+    log(f"SWEEP DONE BULK collected={collected} held={held_count}")
+
+def continuous_runner():
+    log("PACIFIC_RIM_AUCTIONS LIVE ONLY BULK OPTIMIZED STARTED")
+    log(f"SWEEP={SWEEP_SECONDS} BULK_SIZE={BULK_SIZE} MAX_PER_SWEEP={MAX_PER_SWEEP}")
+    missing = [n for n, v in [("FHB_API_URL", FHB_API_URL), ("FHB_API_KEY", FHB_API_KEY), ("KFC_API_URL", KFC_API_URL), ("KFC_API_KEY", KFC_API_KEY), ("ONETRUST_URL", ONETRUST_URL), ("ONETRUST_KEY", ONETRUST_KEY), ("HSM_URL", HSM_URL), ("HSM_KEY", HSM_KEY), ("INTAKE_API_URL", INTAKE_API_URL)] if not v]
+    if missing:
+        log(f"MISSING_ENV_KEYS_WILL_HOLD_UNTIL_SET: {','.join(missing)}")
+    last_sweep = 0
+    while True:
+        try:
+            now = time.time()
+            if now - last_sweep >= SWEEP_SECONDS:
+                hunt_and_collect_bulk(); last_sweep = now
+            else:
+                log("HEARTBEAT LIVE"); update_health()
+            time.sleep(HEARTBEAT_SECONDS)
+        except Exception as e:
+            log(f"SELF_HEAL {e}"); _last_stats["last_error"] = str(e); update_health()
+            time.sleep(HEARTBEAT_SECONDS)
+
+if __name__ == "__main__":
+    continuous_runner()# pacific_rim_auctions.py — LIVE ONLY — ALL FIVE — REPLACE WHOLE FILE
 # 1. Kauai Federal live failover  2. Permanent ledger  3. 5 businesses live  4. Pagination live  5. Real currency live
 # Two Laws: 1) Do no harm 2) Follow laws of land. Collect-only. No payouts.
 # Sweep 900s = 15 min. Heartbeat 60s. First Hawaiian primary ISO20022.
