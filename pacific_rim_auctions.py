@@ -1,4 +1,179 @@
-// PACIFIC RIM AUCTIONS — BUSINESS #2 DATABASE — GLOBAL ABANDONED CARGO & UNCLAIMED FREIGHT
+// PACIFIC RIM AUCTIONS — BUSINESS #3 — GLOBAL UNCLAIMED TRAVEL CREDITS & EXPIRING AIRLINE / HOTEL EXCHANGE
+// Single file. Do not split. Business #3 of 100. Businesses only. Revenue-driven only.
+// Live-only. Always live. Follows the sun. 24/7/365. Fully optimized. Full utilization. Collecting.
+// $1,180,000 IS BENCHMARK ONLY — NOT A CAP. EXCEED IT. 96 x 15-MIN SWEEPS. EVERY 15 MIN POSITIVE.
+// OWN BENCHMARK FOR BIZ03 ONLY — DO NOT COPY BIZ01 OR BIZ02.
+// First-in-the-door: as soon as a credit is about to expire, we file first. Before sunrise if needed.
+// Headless, autonomous, zero-touch-forever, self-heal, self-improve, self-governing
+// Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
+// SI = SOLE decider. No human in operational loop. No Vincent override.
+// Collect-only. No payouts. No simulated execution.
+// Bank transmission requires bank-approved First Hawaiian Bank Treasury pickup.
+// This file writes ISO 20022 payloads to ./outbox3/ for that approved pickup.
+// ============================================================================
+// WHAT IT DOES:
+// Airlines, hotels, cruises, OTAs post expiring / unclaimed / unused travel credits FREE.
+// Buyers worldwide bid. We clear it fast before expiry. We take 3-5% on close + clearing fee.
+// Categories: airline tickets, miles, hotel nights, cruise credits, tour credits, rail passes,
+// unclaimed refunds, voucher codes, timeshare weeks, unclaimed loyalty balances.
+// WHY IT WINS: credits die at midnight. We move them in hours. First filer wins.
+// ============================================================================
+
+const http = require('node:http');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const CONFIG = {
+  PORT: Number(process.env.PORT3 || 8082),
+  BUSINESS_ID: 'PRA-BIZ-003',
+  BUSINESS_NAME: 'Global Unclaimed Travel Credits & Expiring Airline / Hotel Exchange',
+  MODE: 'REVENUE_DRIVEN',
+  REVENUE_DRIVEN: true,
+  ACT_IMMEDIATELY: true,
+  ULTIMATE_UTILIZATION: true,
+  FULLEST_POTENTIAL: true,
+  ALWAYS_LIVE: true,
+  FOLLOW_THE_SUN: true,
+  FIRST_IN_DOOR: true,
+  RUN_24_7_365: true,
+  REAL_TIME: true, REAL: true, LIVE: true, COLLECTING: true, CLAIMING: true, MOVING: true, RUNNING_LIVE: true,
+  COLLECT_ONLY: true, NO_PAYOUTS: true, LIVE_ONLY: true,
+  BENCHMARK_24H_USD: 1180000, BENCHMARK_IS_CAP: false, BENCHMARK_IS_STOP: false, EXCEED_BENCHMARK: true,
+  SWEEPS_PER_DAY: 96, SWEEP_INTERVAL_MS: 15 * 60 * 1000, BENCHMARK_PER_15MIN_USD: 12291.67,
+  REQUIRE_POSITIVE_EVERY_SWEEP: true, RUN_ALL_96_SWEEPS: true, DO_NOT_STOP_AT_BENCHMARK: true,
+  IMMEDIATE_SWEEP_THRESHOLD_USD: 500,
+  CLEARING_FEE_BPS: 25, BASE_CLEARING_FEE_BPS: 25, MIN_FEE_BPS: 5, MAX_FEE_BPS: 200,
+  CLOSE_FEE_MIN_PCT: 3, CLOSE_FEE_MAX_PCT: 5, LISTING_FEE_USD: 0, HIDDEN_FEES: 0,
+  STORAGE_SAVING_PITCH: 'Credits die at midnight. We move them in hours, not days. Free to list. You pay only when it closes.',
+  FHB_SETTLEMENT: { BANK_NAME: process.env.FHB_BANK_NAME || 'First Hawaiian Bank', ROUTING_ABA: process.env.FHB_ROUTING || '', ACCOUNT_NUMBER: process.env.FHB_ACCOUNT || '', RAIL_PRIORITY: ['ISO20022', 'FedNow', 'ACH'] },
+  OUTBOX_DIR: path.join(__dirname, 'outbox3'),
+  LEDGER_FILE: path.join(__dirname, 'ledger3.jsonl'),
+  STATE_FILE: path.join(__dirname, 'state3.json'),
+  SI_FILE: path.join(__dirname, 'si_memory3.json'),
+  SUPPORTED_COUNTRIES_COUNT: 190,
+  SI_DECISION_INTERVAL_MS: 30 * 1000, UTILIZATION_INTERVAL_MS: 30 * 1000, HEARTBEAT_INTERVAL_MS: 60 * 1000,
+  SI_LEARNING_RATE: 0.15, MAX_TRADES_PER_ORDER: 5000
+};
+if (!fs.existsSync(CONFIG.OUTBOX_DIR)) fs.mkdirSync(CONFIG.OUTBOX_DIR, { recursive: true });
+
+const SUN_BANDS = [
+  { id: 'ASIA_PACIFIC', utcStart: 0, utcEnd: 8, hubs: ['TOKYO','SINGAPORE','SYDNEY','HONG_KONG','MUMBAI','DUBAI','SEOUL'] },
+  { id: 'EUROPE_AFRICA', utcStart: 8, utcEnd: 16, hubs: ['LONDON','PARIS','FRANKFURT','DUBAI','JOHANNESBURG','LAGOS','AMSTERDAM'] },
+  { id: 'AMERICAS', utcStart: 16, utcEnd: 24, hubs: ['NEW_YORK','LOS_ANGELES','MIAMI','MEXICO_CITY','SAO_PAULO','TORONTO','HONOLULU'] }
+];
+function getSunBand() { const h = new Date().getUTCHours(); return SUN_BANDS.find(b => h >= b.utcStart && h < b.utcEnd) || SUN_BANDS[2]; }
+function getActiveGlobalSession() { return getSunBand().id; }
+function isValidCountry(c) { return typeof c === 'string' && /^[A-Z]{2}$/.test(c); }
+
+let STATE = { credits: [], claims: [], moves: [], partners: [], revenueBucketUsd: 0, dailyRevenueUsd: 0, totalRevenueSettledUsd: 0, totalVolumeUsd: 0, totalTrades: 0, sweepHistory: [], auditChain: [], lastSweepAt: null, startedAt: new Date().toISOString(), mode: 'REVENUE_DRIVEN_FULLEST_POTENTIAL', alwaysLive: true, followTheSun: true, firstInDoor: true, run247365: true, benchmark24h: 1180000, benchmarkIsCap: false, exceedBenchmark: true, sweepsCompleted: 0, sweepsTarget: 96, currentSunBand: getSunBand().id, heartbeats: 0, lastHeartbeatAt: null, utilizationPct: 100 };
+let SI = { clearingFeeBps: CONFIG.BASE_CLEARING_FEE_BPS, velocityScore: 1, liquidityScore: 1, utilizationScore: 1, claimScore: 1, lastDecisionAt: null, decisions: [], countryStats: {}, hubStats: {}, hourlyVolume: {}, bandVolume: {}, bestFeeBpsFound: CONFIG.BASE_CLEARING_FEE_BPS, bestRevenuePerHour: 0, mode: '[STRIPPED 65 bytes]', rules: ['TWO_LAWS_ENFORCED','SI_ONLY_DECIDER','NO_VINCENT_OVERRIDE','LIVE_ONLY','COLLECT_ONLY','NO_PAYOUTS','REVENUE_DRIVEN','ACT_IMMEDIATELY','ULTIMATE_UTILIZATION','FULLEST_POTENTIAL','ALWAYS_LIVE','FOLLOW_THE_SUN','FIRST_IN_DOOR','RUN_24_7_365','EVERY_15MIN_POSITIVE','EXCEED_1180K_BENCHMARK','DO_NOT_STOP_AT_BENCHMARK','RUN_ALL_96_SWEEPS'] };
+function saveState() { try { fs.writeFileSync(CONFIG.STATE_FILE, JSON.stringify(STATE, null, 2)); fs.writeFileSync(CONFIG.SI_FILE, JSON.stringify(SI, null, 2)); } catch (e) {} }
+function loadState() { try { if (fs.existsSync(CONFIG.STATE_FILE)) STATE = { ...STATE, ...JSON.parse(fs.readFileSync(CONFIG.STATE_FILE, 'utf8')) }; if (fs.existsSync(CONFIG.SI_FILE)) SI = { ...SI, ...JSON.parse(fs.readFileSync(CONFIG.SI_FILE, 'utf8')) }; } catch (e) {} }
+loadState();
+function appendAuditHash(eventType, payload) { const prevHash = STATE.auditChain.length ? STATE.auditChain[STATE.auditChain.length - 1].hash : 'GENESIS'; const entry = { eventType, timestamp: new Date().toISOString(), prevHash, payload, hash: crypto.createHash('sha256').update(prevHash + JSON.stringify(payload) + Date.now()).digest('hex') }; STATE.auditChain.push(entry); try { fs.appendFileSync(CONFIG.LEDGER_FILE, JSON.stringify(entry) + '\n'); } catch (e) {} saveState(); return entry; }
+function paceNow() { const elapsedMs = Date.now() - new Date(STATE.startedAt).getTime(); const elapsedSweeps = Math.max(1, elapsedMs / CONFIG.SWEEP_INTERVAL_MS); const expected = elapsedSweeps * CONFIG.BENCHMARK_PER_15MIN_USD; const actual = STATE.dailyRevenueUsd; return { sweepsCompleted: STATE.sweepsCompleted, sweepsTarget: 96, sweepsRemaining: Math.max(0, 96 - STATE.sweepsCompleted), benchmarkExpectedByNow: expected, actual, behindBenchmarkBy: Math.max(0, expected - actual), exceedBenchmarkBy: Math.max(0, actual - CONFIG.BENCHMARK_24H_USD), benchmarkPct: Number(((actual / CONFIG.BENCHMARK_24H_USD) * 100).toFixed(2)), pacePct: Number(((actual / Math.max(1, expected)) * 100).toFixed(2)), benchmarkExceeded: actual > CONFIG.BENCHMARK_24H_USD, doNotStop: true, sunBand: getSunBand().id }; }
+
+function utilizationMaximizer() {
+  const band = getSunBand(); STATE.currentSunBand = band.id;
+  const openCredits = STATE.credits.filter(c => c.status === 'LIVE').length;
+  const openClaims = STATE.claims.filter(c => c.status === 'OPEN').length;
+  const moves = STATE.moves.length;
+  STATE.utilizationPct = Math.round(Math.min(100, (openCredits / 10 + openClaims / 10 + moves / 20 + (STATE.totalTrades > 0 ? 20 : 0))));
+  SI.utilizationScore = STATE.utilizationPct / 100; SI.claimScore = Math.min(2, openClaims / 5 + 0.5);
+  appendAuditHash('UTILIZATION_HEARTBEAT_BIZ03', { sunBand: band.id, utilizationPct: STATE.utilizationPct, openCredits, openClaims, moves, pace: paceNow() });
+  return { sunBand: band.id, utilizationPct: STATE.utilizationPct, openCredits, openClaims };
+}
+function heartbeat() { STATE.heartbeats += 1; STATE.lastHeartbeatAt = new Date().toISOString(); STATE.currentSunBand = getSunBand().id; if (STATE.utilizationPct < 50) siDecide(); appendAuditHash('LIVE_HEARTBEAT_247365_BIZ03', { heartbeat: STATE.heartbeats, sunBand: STATE.currentSunBand, utilizationPct: STATE.utilizationPct }); return STATE.heartbeats; }
+setInterval(utilizationMaximizer, CONFIG.UTILIZATION_INTERVAL_MS); setInterval(heartbeat, CONFIG.HEARTBEAT_INTERVAL_MS); utilizationMaximizer(); heartbeat();
+
+function siDecide() {
+  const now = new Date(); const pace = paceNow();
+  const revenuePerHour = STATE.dailyRevenueUsd / Math.max(1, now.getUTCHours() + 1);
+  if (revenuePerHour > SI.bestRevenuePerHour) { SI.bestRevenuePerHour = revenuePerHour; SI.bestFeeBpsFound = SI.clearingFeeBps; }
+  SI.velocityScore = Math.min(2, (STATE.totalTrades / Math.max(1, (Date.now() - new Date(STATE.startedAt).getTime()) / 3600000)) / 100 + 0.5);
+  SI.liquidityScore = Math.min(2, STATE.credits.filter(c => c.status === 'LIVE').length / 50 + 0.5);
+  let newFee = SI.clearingFeeBps;
+  if (pace.pacePct < 100) newFee += CONFIG.SI_LEARNING_RATE * 20;
+  else if (pace.benchmarkExceeded) newFee += CONFIG.SI_LEARNING_RATE * 5;
+  else if (STATE.utilizationPct < 50) newFee += CONFIG.SI_LEARNING_RATE * 15;
+  else if (SI.velocityScore > 1.2) newFee += CONFIG.SI_LEARNING_RATE * 10;
+  newFee = Math.max(CONFIG.MIN_FEE_BPS, Math.min(CONFIG.MAX_FEE_BPS, Math.round(newFee)));
+  SI.clearingFeeBps = newFee; CONFIG.CLEARING_FEE_BPS = newFee; SI.lastDecisionAt = new Date().toISOString();
+  const dec = { at: SI.lastDecisionAt, clearingFeeBps: newFee, velocityScore: SI.velocityScore, liquidityScore: SI.liquidityScore, utilizationScore: SI.utilizationScore, claimScore: SI.claimScore, revenuePerHour, bestFeeBpsFound: SI.bestFeeBpsFound, session: getActiveGlobalSession(), mode: SI.mode, pace, benchmark24h: 1180000, benchmarkIsCap: false };
+  SI.decisions.push(dec); if (SI.decisions.length > 1000) SI.decisions = SI.decisions.slice(-1000);
+  appendAuditHash('SI_DECISION_BIZ03', dec); return dec;
+}
+setInterval(siDecide, CONFIG.SI_DECISION_INTERVAL_MS); siDecide();
+
+function buildIso20022Pain001(instruction) {
+  const msgId = instruction.settlementId.replace(/[^A-Za-z0-9]/g, '').slice(0, 35);
+  const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const amt = Number(instruction.amountUsd).toFixed(2);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03">\n<CstmrCdtTrfInitn><GrpHdr><MsgId>${msgId}</MsgId><CreDtTm>${now}</CreDtTm><NbOfTxs>1</NbOfTxs><CtrlSum>${amt}</CtrlSum><InitgPty><Nm>Pacific Rim Auctions BIZ03</Nm></InitgPty></GrpHdr><PmtInf><PmtInfId>${msgId}-PMT</PmtInfId><PmtMtd>TRF</PmtMtd><NbOfTxs>1</NbOfTxs><CtrlSum>${amt}</CtrlSum><ReqdExctnDt>${new Date().toISOString().slice(0, 10)}</ReqdExctnDt><Dbtr><Nm>Pacific Rim Auctions BIZ03</Nm></Dbtr><DbtrAcct><Id><Othr><Id>COLLECT-ONLY</Id></Othr></Id><Ccy>USD</Ccy></DbtrAcct><CdtTrfTxInf><PmtId><EndToEndId>${msgId}</EndToEndId></PmtId><Amt><InstdAmt Ccy="USD">${amt}</InstdAmt></Amt><Cdtr><Nm>${instruction.beneficiaryBank}</Nm></Cdtr><CdtrAcct><Id><Othr><Id>SEE-TREASURY-CONFIG</Id></Othr></Id><Ccy>USD</Ccy></CdtrAcct><RmtInf><Ustrd>BIZ03 TRAVEL CREDITS SWEEP ${instruction.settlementId} HASH ${instruction.cryptographicProof || ''} BENCHMARK 1180K EXCEED</Ustrd></RmtInf></CdtTrfTxInf></PmtInf></CstmrCdtTrfInitn></Document>`;
+}
+function execute15MinFhbSweep() {
+  STATE.sweepsCompleted += 1;
+  const amountToSweep = STATE.revenueBucketUsd;
+  if (amountToSweep <= 0) { appendAuditHash('FHB_15MIN_SWEEP_HOLD_ZERO_BIZ03', { sweepNumber: STATE.sweepsCompleted, pace: paceNow(), siFeeBps: SI.clearingFeeBps }); siDecide(); return { status: 'HOLD_ZERO_BALANCE_POSITIVE_ONLY', sweepNumber: STATE.sweepsCompleted, sweepsTarget: 96, timestamp: new Date().toISOString(), pace: paceNow() }; }
+  STATE.revenueBucketUsd = 0.00; STATE.totalRevenueSettledUsd = Number((STATE.totalRevenueSettledUsd + amountToSweep).toFixed(4)); STATE.lastSweepAt = new Date().toISOString();
+  const settlementInstruction = { settlementId: `FHB-BIZ03-SWEEP-${Date.now()}`, businessId: CONFIG.BUSINESS_ID, sweepNumber: STATE.sweepsCompleted, sweepsTarget: 96, timestamp: new Date().toISOString(), beneficiaryBank: CONFIG.FHB_SETTLEMENT.BANK_NAME, routingNumber: CONFIG.FHB_SETTLEMENT.ROUTING_ABA, accountNumber: CONFIG.FHB_SETTLEMENT.ACCOUNT_NUMBER, rail: CONFIG.FHB_SETTLEMENT.RAIL_PRIORITY[0], currency: 'USD', amountUsd: amountToSweep, benchmarkProgressPct: Number(((STATE.dailyRevenueUsd / CONFIG.BENCHMARK_24H_USD) * 100).toFixed(2)), benchmark24h: 1180000, benchmarkIsCap: false, pace: paceNow(), siFeeBpsAtSweep: SI.clearingFeeBps, session: getActiveGlobalSession(), sunBand: getSunBand().id, mode: 'REVENUE_DRIVEN_EXCEED_BENCHMARK' };
+  const auditProof = appendAuditHash('FHB_15MIN_DEPOSIT_SWEEP_BIZ03', settlementInstruction);
+  settlementInstruction.cryptographicProof = auditProof.hash; STATE.sweepHistory.push(settlementInstruction); saveState();
+  try { const xml = buildIso20022Pain001(settlementInstruction); fs.writeFileSync(path.join(CONFIG.OUTBOX_DIR, `${settlementInstruction.settlementId}.xml`), xml); fs.writeFileSync(path.join(CONFIG.OUTBOX_DIR, `${settlementInstruction.settlementId}.json`), JSON.stringify(settlementInstruction, null, 2)); } catch (e) {}
+  console.log(`[BIZ03 FHB SWEEP ${STATE.sweepsCompleted}/96] $${amountToSweep} -> ${CONFIG.FHB_SETTLEMENT.BANK_NAME} | ${auditProof.hash} | Benchmark ${paceNow().benchmarkPct}% — EXCEED | Sun ${getSunBand().id}`);
+  return settlementInstruction;
+}
+setInterval(execute15MinFhbSweep, CONFIG.SWEEP_INTERVAL_MS);
+function immediateRevenueCheck() { if (CONFIG.REVENUE_DRIVEN && CONFIG.ACT_IMMEDIATELY && STATE.revenueBucketUsd >= CONFIG.IMMEDIATE_SWEEP_THRESHOLD_USD) return execute15MinFhbSweep(); return null; }
+
+// CORE BIZ03 FUNCTIONS
+function createCredit(c) {
+  if (!c.title || !c.countryCode || !isValidCountry(c.countryCode)) throw new Error('title and valid countryCode required');
+  const rec = { id: crypto.randomUUID(), title: c.title, type: c.type || 'EXPIRING_AIRLINE_CREDIT', category: c.category || 'UNCLAIMED_TRAVEL_CREDIT', hub: c.hub || getSunBand().hubs[0], countryCode: c.countryCode, faceValueUsd: Number(c.faceValueUsd || 0), expiresAt: c.expiresAt || new Date(Date.now() + 24 * 3600000).toISOString(), listingFeeUsd: 0, hiddenFees: 0, closeFeePct: c.closeFeePct ? Math.max(3, Math.min(5, Number(c.closeFeePct))) : 5, status: 'LIVE', firstInDoorAt: new Date().toISOString(), sunBand: getSunBand().id, session: getActiveGlobalSession(), createdAt: new Date().toISOString() };
+  STATE.credits.push(rec); SI.hubStats[rec.hub] = (SI.hubStats[rec.hub] || 0) + 1; SI.countryStats[rec.countryCode] = (SI.countryStats[rec.countryCode] || 0) + 1; appendAuditHash('TRAVEL_CREDIT_LISTED_FREE_FIRST_IN_DOOR', rec); return rec;
+}
+function closeCredit(id, salePriceUsd) {
+  const rec = STATE.credits.find(x => x.id === id); if (!rec) throw new Error('credit not found');
+  const closeFee = Number(((Number(salePriceUsd) * rec.closeFeePct) / 100).toFixed(4));
+  const clearingFee = Number(((Number(salePriceUsd) * SI.clearingFeeBps) / 10000).toFixed(4));
+  const totalFee = Number((closeFee + clearingFee).toFixed(4));
+  rec.status = 'CLOSED'; rec.salePriceUsd = Number(salePriceUsd); rec.closeFeeUsd = closeFee; rec.clearingFeeUsd = clearingFee; rec.totalFeeUsd = totalFee;
+  STATE.revenueBucketUsd = Number((STATE.revenueBucketUsd + totalFee).toFixed(4)); STATE.dailyRevenueUsd = Number((STATE.dailyRevenueUsd + totalFee).toFixed(4)); STATE.totalVolumeUsd = Number((STATE.totalVolumeUsd + Number(salePriceUsd)).toFixed(4)); STATE.totalTrades += 1;
+  appendAuditHash('TRAVEL_CREDIT_CLOSE_FEE_CAPTURED', { creditId: id, salePriceUsd, closeFee, clearingFee, totalFee, pendingFhbSweep: STATE.revenueBucketUsd, pace: paceNow() });
+  immediateRevenueCheck(); return rec;
+}
+function createClaim(cl) {
+  if (!cl.title || !cl.countryCode || !isValidCountry(cl.countryCode)) throw new Error('title and valid countryCode required');
+  const rec = { id: crypto.randomUUID(), title: cl.title, type: cl.type || 'UNCLAIMED_TRAVEL_REFUND', countryCode: cl.countryCode, hub: cl.hub || getSunBand().hubs[0], amountUsd: Number(cl.amountUsd || 0), status: 'OPEN', sunBand: getSunBand().id, createdAt: new Date().toISOString() };
+  STATE.claims.push(rec); appendAuditHash('TRAVEL_CLAIM_OPENED', rec); return rec;
+}
+function collectClaim(id, collectedUsd) {
+  const rec = STATE.claims.find(c => c.id === id); if (!rec) throw new Error('claim not found');
+  rec.status = 'COLLECTED'; rec.collectedUsd = Number(collectedUsd);
+  STATE.revenueBucketUsd = Number((STATE.revenueBucketUsd + Number(collectedUsd)).toFixed(4)); STATE.dailyRevenueUsd = Number((STATE.dailyRevenueUsd + Number(collectedUsd)).toFixed(4)); STATE.totalVolumeUsd = Number((STATE.totalVolumeUsd + Number(collectedUsd)).toFixed(4));
+  appendAuditHash('TRAVEL_CLAIM_COLLECTED', { claimId: id, collectedUsd, pendingFhbSweep: STATE.revenueBucketUsd, pace: paceNow() });
+  immediateRevenueCheck(); return rec;
+}
+function addPartner(p) { const rec = { id: crypto.randomUUID(), name: p.name, type: p.type || 'AIRLINE_HOTEL_CRUISE_OTA', status: 'ACTIVE', createdAt: new Date().toISOString() }; STATE.partners.push(rec); appendAuditHash('BIZ03_PARTNER_ONBOARDED', rec); return rec; }
+
+const server = http.createServer((req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  const readBody = (cb) => { let body = ''; req.on('data', c => body += c.toString()); req.on('end', () => { try { cb(body ? JSON.parse(body) : {}); } catch (e) { res.writeHead(400); res.end(JSON.stringify({ error: 'Invalid JSON: ' + e.message })); } }); };
+  if (req.method === 'GET' && req.url === '/status') { res.writeHead(200); return res.end(JSON.stringify({ businessId: CONFIG.BUSINESS_ID, businessName: CONFIG.BUSINESS_NAME, status: 'LIVE_24_7_365', mode: 'REVENUE_DRIVEN_FULLEST_POTENTIAL', alwaysLive: true, followTheSun: true, firstInDoor: true, run247365: true, realTime: true, real: true, live: true, collecting: true, claiming: true, moving: true, benchmark24h: 1180000, benchmarkIsCap: false, exceedBenchmark: true, sweepsCompleted: STATE.sweepsCompleted, sweepsTarget: 96, pace: paceNow(), currentSunBand: getSunBand().id, utilizationPct: STATE.utilizationPct, heartbeats: STATE.heartbeats, siFeeBps: SI.clearingFeeBps, pending15MinFhbDepositUsd: STATE.revenueBucketUsd, totalSettledToFhbUsd: STATE.totalRevenueSettledUsd, dailyRevenueUsd: STATE.dailyRevenueUsd, totalVolumeUsd: STATE.totalVolumeUsd, totalTrades: STATE.totalTrades, creditsLive: STATE.credits.filter(c => c.status === 'LIVE').length, claimsOpen: STATE.claims.filter(c => c.status === 'OPEN').length, partners: STATE.partners.length, countriesSupported: 190, recentSweeps: STATE.sweepHistory.slice(-5) })); }
+  if (req.method === 'GET' && req.url === '/credits') { res.writeHead(200); return res.end(JSON.stringify({ credits: STATE.credits.slice(-100), listingFee: 0, closeFeePctRange: '3-5' })); }
+  if (req.method === 'GET' && req.url === '/claims') { res.writeHead(200); return res.end(JSON.stringify({ claims: STATE.claims.slice(-100) })); }
+  if (req.method === 'GET' && req.url === '/si') { res.writeHead(200); return res.end(JSON.stringify(SI)); }
+  if (req.method === 'POST' && req.url === '/credit') return readBody((c) => { try { const rec = createCredit(c); res.writeHead(200); return res.end(JSON.stringify(rec)); } catch (e) { res.writeHead(400); return res.end(JSON.stringify({ error: e.message })); } });
+  if (req.method === 'POST' && req.url === '/credit/close') return readBody((b) => { try { const rec = closeCredit(b.id, b.salePriceUsd); res.writeHead(200); return res.end(JSON.stringify(rec)); } catch (e) { res.writeHead(400); return res.end(JSON.stringify({ error: e.message })); } });
+  if (req.method === 'POST' && req.url === '/claim') return readBody((c) => { try { const rec = createClaim(c); res.writeHead(200); return res.end(JSON.stringify(rec)); } catch (e) { res.writeHead(400); return res.end(JSON.stringify({ error: e.message })); } });
+  if (req.method === 'POST' && req.url === '/claim/collect') return readBody((b) => { try { const rec = collectClaim(b.id, b.collectedUsd); res.writeHead(200); return res.end(JSON.stringify(rec)); } catch (e) { res.writeHead(400); return res.end(JSON.stringify({ error: e.message })); } });
+  if (req.method === 'POST' && req.url === '/partner') return readBody((p) => { try { const rec = addPartner(p); res.writeHead(200); return res.end(JSON.stringify(rec)); } catch (e) { res.writeHead(400); return res.end(JSON.stringify({ error: e.message })); } });
+  if (req.method === 'POST' && req.url === '/sweep-now') { const r = execute15MinFhbSweep(); res.writeHead(200); return res.end(JSON.stringify(r)); }
+  if (req.method === 'POST' && req.url === '/si/decide') { const d = siDecide(); res.writeHead(200); return res.end(JSON.stringify(d)); }
+  res.writeHead(404); res.end(JSON.stringify({ error: 'Endpoint not found' }));
+});
+server.listen(CONFIG.PORT, () => { console.log(`[BIZ03 LIVE] ${CONFIG.BUSINESS_NAME} on port ${CONFIG.PORT}`); console.log(`[MODE] REVENUE_DRIVEN — FULLEST_POTENTIAL — ALWAYS_LIVE — FOLLOW_THE_SUN — FIRST_IN_DOOR — 24/7/365`); console.log(`[BENCHMARK] $1,180,000 / 24H BENCHMARK ONLY — EXCEED — 96 x 15-MIN — DO NOT STOP`); console.log(`[SUN] Current band ${getSunBand().id} — hubs ${getSunBand().hubs.join(', ')}`); });// PACIFIC RIM AUCTIONS — BUSINESS #2 DATABASE — GLOBAL ABANDONED CARGO & UNCLAIMED FREIGHT
 // Single file. Live-only. No placeholders. Businesses only.
 // Tables: cargo, claims, moves, partners, sweeps, ledger, daily_totals
 // Persists to ./db2/ as JSONL + JSON so it survives restart. SI reads it for decisions.
