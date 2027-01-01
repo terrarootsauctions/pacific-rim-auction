@@ -1,3 +1,204 @@
+cat << 'EOF' > pra_batch_25.py
+# PACIFIC RIM AUCTIONS — 25 NEW BUSINESSES — SEPARATE BATCH — LIVE-ONLY
+# First five businesses remain untouched.
+# Two Laws: 1) Do No Harm 2) Follow the laws of the land
+# Collect-only. Revenue only. No payouts. Strict bank rails only.
+# Primary rail: First Hawaiian Bank, ISO 20022, business-only
+# Failover rail: Kauai Federal Credit Union, automatic NACHA ACH/Wire failover
+
+import json
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import List, Tuple
+
+from config.loader import load_platform_attributes
+from pra_live_packet import (
+    BACKUP_RAIL,
+    PRIMARY_ACCOUNT_LABEL,
+    PRIMARY_RAIL,
+    dispatch_to_bank_rail,
+    onetrust_jurisdiction_check,
+)
+from revenue_engine import execute_15m_sweep_batch, record_incoming_revenue, verify_webhook_signature
+
+CONFIG = load_platform_attributes()
+
+BENCHMARK_25 = {
+    "batch": "25 NEW SEPARATE",
+    "businesses": 25,
+    "nodes_total": 5000,
+    "nodes_per_business": 200,
+    "countries_total": 190,
+    "countries_per_business": 7.6,
+    "collects_per_node_per_day": 1,
+    "avg_collect_usd": 75,
+    "per_business_per_day_usd": 15000,
+    "total_per_day_usd": 375000,
+    "growth_per_week": 1.12,
+    "week_1_usd": 2625000,
+    "week_2_usd": 2940000,
+    "week_3_usd": 3292800,
+    "week_4_usd": 3687936,
+    "month_1_total_usd": 12545736,
+    "per_business_month_usd": 501829.44,
+}
+
+LIVE_ONLY = True
+MODE = "LIVE_ONLY"
+OPERATION = "24/7/365 FOLLOWING THE SUN"
+STRATEGY = "FIRST IN THE DOOR"
+UTILIZATION = "OPTIMUM"
+
+@dataclass
+class NewBusiness:
+    batch_number: int
+    name: str
+    role: str
+    umbrella_entity: str = "Pacific Rim Auctions LLC"
+    nodes: int = 200
+    countries: float = 7.6
+    fee_model: str = "Collect-only to Primary rail"
+    live: bool = True
+    utilization: str = "OPTIMUM"
+    collected_confirmed: float = 0.0
+    collected_pending: float = 0.0
+
+    def record_collection(self, amount: float, bank_accepted: bool):
+        if bank_accepted:
+            self.collected_confirmed += amount
+        else:
+            self.collected_pending += amount
+
+    def optimum_check(self) -> bool:
+        return self.live and LIVE_ONLY and self.utilization == "OPTIMUM"
+
+NEW_BUSINESSES: List[NewBusiness] = [
+    NewBusiness(
+        batch_number=i,
+        name=f"New Business {i}",
+        role=f"New Business {i} - SEPARATE - numbered only - separate revenue area - collect-only - dispersed to First Hawaiian Bank",
+        umbrella_entity="Pacific Rim Auctions" if i in (1, 2, 3, 4, 5) else ("Pacific Rim Auctions LLC" if i in range(6, 16) else "TerraRoots Global Realty Solutions LLC"),
+    )
+    for i in range(1, 26)
+]
+
+def sun_band_for_hour(hour_utc: int) -> str:
+    if hour_utc in range(0, 8):
+        return "Asia-Pacific"
+    elif hour_utc in range(8, 16):
+        return "Europe-Africa"
+    return "Americas-Pacific"
+
+def collect_for_new_business(batch_number: int, amount_usd: float, country_code: str = "US", event_id: str = "") -> dict:
+    """Records verified live revenue for one of the 25 new businesses and routes to FHB (with KFCU failover)."""
+    if batch_number not in range(1, 26):
+        raise ValueError("batch_number must be between 1 and 25")
+    if not (amount_usd > 0):
+        raise ValueError("amount_usd must be greater than zero")
+    if not onetrust_jurisdiction_check(country_code):
+        return {"status": "HOLD", "reason": "Jurisdiction check not passed"}
+
+    business = NEW_BUSINESSES[batch_number - 1]
+    tx_id = event_id or f"PRA-B25-{batch_number}-{int(time.time() * 1000)}"
+    gross_cents = int(round(amount_usd * 100))
+
+    ledger_res = record_incoming_revenue(
+        event_id=tx_id,
+        entity=business.umbrella_entity,
+        jurisdiction=country_code.upper(),
+        gross_cents=gross_cents,
+    )
+
+    sweep_res = execute_15m_sweep_batch(primary_available=True)
+    accepted, rail_used = dispatch_to_bank_rail(amount_usd, business.name, sweep_res)
+    business.record_collection(amount_usd, accepted)
+
+    return {
+        "business": business.name,
+        "batch_number": batch_number,
+        "umbrella_entity": business.umbrella_entity,
+        "amount_usd": amount_usd,
+        "bank_accepted": accepted,
+        "rail_used": rail_used,
+        "ledger": ledger_res,
+        "sun_band": sun_band_for_hour(datetime.now(timezone.utc).hour),
+    }
+
+def process_batch_25_webhook(raw_body: bytes, signature: str) -> Tuple[int, dict]:
+    """HMAC-verified POST intake handler targeting New Business 1-25."""
+    if not verify_webhook_signature(raw_body, signature):
+        return 401, {"error": "Invalid or missing webhook signature"}
+
+    try:
+        data = json.loads(raw_body.decode("utf-8"))
+        batch_number = int(data["batch_number"])
+        amount_usd = float(data["amount_usd"])
+        country_code = str(data.get("jurisdiction", "US")).strip().upper()
+        event_id = str(data.get("event_id", "")).strip()
+    except Exception as exc:
+        return 400, {"error": f"Invalid batch25 intake payload: {exc}"}
+
+    try:
+        outcome = collect_for_new_business(
+            batch_number=batch_number,
+            amount_usd=amount_usd,
+            country_code=country_code,
+            event_id=event_id,
+        )
+        return 200, outcome
+    except Exception as exc:
+        return 422, {"error": str(exc)}
+
+def get_batch_25_status() -> dict:
+    return {
+        "batch": BENCHMARK_25["batch"],
+        "mode": MODE,
+        "operation": OPERATION,
+        "strategy": STRATEGY,
+        "utilization": UTILIZATION,
+        "primary_rail": f"{PRIMARY_RAIL} ({PRIMARY_ACCOUNT_LABEL})",
+        "failover_rail": BACKUP_RAIL,
+        "sun_band_utc_now": sun_band_for_hour(datetime.now(timezone.utc).hour),
+        "benchmark_targets": BENCHMARK_25,
+        "businesses": [
+            {
+                "batch_number": b.batch_number,
+                "name": b.name,
+                "umbrella_entity": b.umbrella_entity,
+                "nodes": b.nodes,
+                "countries": b.countries,
+                "optimum": b.optimum_check(),
+                "confirmed_usd": b.collected_confirmed,
+                "pending_usd": b.collected_pending,
+            }
+            for b in NEW_BUSINESSES
+        ],
+    }
+
+if __name__ == "__main__":
+    print(json.dumps(get_batch_25_status(), indent=2))
+EOF
+
+python3 - << 'EOF'
+from pathlib import Path
+
+rev_path = Path("revenue_engine.py")
+rev_code = rev_path.read_text(encoding="utf-8")
+if "busy_timeout=5000" not in rev_code:
+    rev_code = rev_code.replace(
+        'conn.execute("PRAGMA journal_mode=WAL;")',
+        'conn.execute("PRAGMA journal_mode=WAL;")\n    conn.execute("PRAGMA synchronous=NORMAL;")\n    conn.execute("PRAGMA busy_timeout=5000;")'
+    )
+    rev_path.write_text(rev_code, encoding="utf-8")
+    print("[PRA] Applied high-concurrency SQLite tuning to revenue_engine.py.")
+EOF
+
+python3 pra_batch_25.py > /dev/null
+python3 audit_repo.py
+git add pra_batch_25.py revenue_engine.py
+git commit -m "Add clean 25-business live add-on and SQLite concurrency tuning"
+git push origin main
 python3 - << 'EOF'
 from pathlib import Path
 
@@ -13782,77 +13983,4 @@ So here is the full-utilization code — SI at full potential, 5,000 nodes, opti
 # pacific_rim_auctions.py - SI Full Utilization
 # Live only. Two Laws: 1 Do no harm, 2 Follow laws of land in each country
 # 190 countries, 5,000 nodes, 24/7/365, optimization on
-# SI = human-in-the-loop: finds, ranks, prepares. Does NOT bypass gate.
-
-NODES = 5000
-COUNTRIES = 190
-MODES = ["UNCLAIMED", "REAL_ESTATE", "GOLD", "ART", "BTC"]
-
-class SI:
-    def __init__(self):
-        self.upgraded = True
-        self.full_potential = True
-
-    def scan_all(self, nodes, countries):
-        # SI scans public records, registries, listings, dormant filings
-        # Looks under every rock: every country, every node, every source
-        # Returns CANDIDATES only - not collected
-        candidates = []
-        for node in range(nodes):
-            for country in range(countries):
-                found = self.scan_node_country(node, country)
-                candidates.extend(found)
-        return candidates
-
-    def scan_node_country(self, node, country):
-        # Placeholder for live connector - must be live source, no simulation
-        # Returns public candidate records for that node/country
-        return []
-
-    def rank_and_prioritize(self, candidates):
-        # SI optimization: highest authorized + cleared first
-        p0 = []  # Authorized + Cleared = move immediately
-        p1 = []  # Authorized + waiting on 1 check
-        p2 = []  # New candidate, needs full check
-        for c in candidates:
-            if c.get("authorization_proof") and c.get("cleared"):
-                p0.append(c)
-            elif c.get("authorization_proof"):
-                p1.append(c)
-            else:
-                p2.append(c)
-        # Optimize: largest ready amount first, fastest jurisdiction first
-        p0.sort(key=lambda x: x.get("amount", 0), reverse=True)
-        return p0 + p1 + p2
-
-    def prepare_clear(self, claim):
-        # SI prepares, does not approve
-        return {
-            "jurisdiction_payload": claim.get("jurisdiction"),
-            "hsm_payload": claim.get("sign_payload"),
-            "iso20022_payload": claim.get("bank_payload"),
-            "authorization_proof": claim.get("authorization_proof"),
-        }
-
-def onetrust_live_check(claim):
-    # Live HTTP, fail-closed to HOLD
-    # Must return True only on live pass
-    return False  # fail-closed default - live check must set True
-
-def hsm_sign_live(claim):
-    # PKCS#11, key never leaves HSM
-    return False
-
-def fhb_send_live(claim):
-    # ISO 20022, collect-only, inbound-only
-    # Returns object with bank_accepted flag
-    class R: bank_accepted = False
-    return R()
-
-def hold(claim, reason):
-    claim["status"] = "HOLD"
-    claim["hold_reason"] = reason
-    return claim
-
-def mark_collected(claim):
-    claim["status"] = 
+# SI = human-in-the-loop: finds, ranks, prepare
