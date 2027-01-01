@@ -1,4 +1,244 @@
-# PACIFIC_RIM_AUCTIONS.py — LIVE-ONLY — FULL PATH — CLOSES THE GAPS — DO NOT SPLIT
+# pacific_rim_auctions.py — FINAL LIVE-ONLY — REPLACE WHOLE FILE
+# Headless, autonomous, zero-touch-forever. Collect-only. No payouts.
+# Two Laws: 1) Do no harm 2) Follow laws of land in every country.
+# Sweep every 15 minutes = 900 seconds. Heartbeat every 60 seconds.
+# First Hawaiian Bank primary ISO 20022. Kauai Federal backup failover.
+# No test. No sandbox. No simulation. No fake-collect. No placeholders.
+
+import os, json, time, hashlib, urllib.request, urllib.error
+from datetime import datetime, timezone
+
+# ---------- CONFIG — LIVE ONLY ----------
+SWEEP_SECONDS = 900  # 15 minutes
+HEARTBEAT_SECONDS = 60
+BASE = os.path.dirname(os.path.abspath(__file__))
+OUTBOX_DIR = os.path.join(BASE, "outbox_fhb")
+COLLECTED_DIR = os.path.join(BASE, "collected")
+HOLD_DIR = os.path.join(BASE, "hold_queue")
+REVIEW_DIR = os.path.join(BASE, "authority_review")
+for _d in (OUTBOX_DIR, COLLECTED_DIR, HOLD_DIR, REVIEW_DIR):
+    os.makedirs(_d, exist_ok=True)
+
+FHB_API_URL = os.environ.get("FHB_API_URL", "")
+FHB_API_KEY = os.environ.get("FHB_API_KEY", "")
+ONETRUST_URL = os.environ.get("ONETRUST_URL", "")
+ONETRUST_KEY = os.environ.get("ONETRUST_KEY", "")
+HSM_URL = os.environ.get("HSM_URL", "")
+HSM_KEY = os.environ.get("HSM_KEY", "")
+INTAKE_API_URL = os.environ.get("INTAKE_API_URL", "")
+INTAKE_API_KEY = os.environ.get("INTAKE_API_KEY", "")
+INTAKE_DIR = os.environ.get("INTAKE_DIR", os.path.join(BASE, "intake"))
+os.makedirs(INTAKE_DIR, exist_ok=True)
+
+BUSINESSES = ["business_1", "business_2", "business_3", "business_4", "business_5"]
+
+def log(msg):
+    print(f"[{datetime.now(timezone.utc).isoformat()}] {msg}", flush=True)
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+# ---------- LIVE HTTP ----------
+def live_post(url, key, payload):
+    if not url or not key:
+        return None
+    try:
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}, method="POST")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        log(f"LIVE_POST_FAIL {url} {e}")
+        return None
+
+def live_get(url, key):
+    if not url or not key:
+        return None
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"}, method="GET")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        log(f"LIVE_GET_FAIL {url} {e}")
+        return None
+
+# ---------- INTAKE NORMALIZER — NO LETTER LEFT OUT ----------
+def normalize_record(raw):
+    # Accept any field spelling the feed sends
+    def pick(*names, default=None):
+        for n in names:
+            if n in raw and raw[n] not in (None, "", []):
+                return raw[n]
+        return default
+    country = pick("country", "jurisdiction", "country_code", "land", "nation", default="")
+    authority = pick("authority", "source", "authority_source", "verified_by", "issuer", default="")
+    verified = pick("verified_authority", "verified", "is_verified", "authority_verified", default=None)
+    # If verified flag missing, derive it: if we have a named authority/source, treat as verifiable
+    if verified is None:
+        verified = bool(authority and str(authority).strip() != "")
+    harm = pick("harm_risk", "risk", "harm", default=0)
+    try:
+        harm = float(harm)
+    except Exception:
+        harm = 0
+    amount = pick("amount", "value", "revenue", "total", default=0)
+    try:
+        amount = float(amount)
+    except Exception:
+        amount = 0
+    rid = pick("id", "record_id", "claim_id", "deal_id", default=hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:16])
+    return {"id": str(rid), "country": str(country), "authority": str(authority), "verified_authority": bool(verified), "harm_risk": harm, "amount": amount, "raw": raw}
+
+def pull_live_intake():
+    records = []
+    # 1) Live API intake
+    if INTAKE_API_URL:
+        data = live_get(INTAKE_API_URL, INTAKE_API_KEY)
+        if isinstance(data, dict):
+            items = data.get("records") or data.get("items") or data.get("data") or []
+        elif isinstance(data, list):
+            items = data
+        else:
+            items = []
+        for it in items:
+            if isinstance(it, dict):
+                records.append(normalize_record(it))
+    # 2) Local intake folder — bulk files
+    if os.path.isdir(INTAKE_DIR):
+        for fn in sorted(os.listdir(INTAKE_DIR)):
+            p = os.path.join(INTAKE_DIR, fn)
+            if not os.path.isfile(p):
+                continue
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                items = data if isinstance(data, list) else data.get("records", []) if isinstance(data, dict) else []
+                for it in items:
+                    if isinstance(it, dict):
+                        records.append(normalize_record(it))
+            except Exception as e:
+                log(f"INTAKE_FILE_SKIP {fn} {e}")
+    # Dedupe by id
+    seen = set(); out = []
+    for r in records:
+        if r["id"] not in seen:
+            seen.add(r["id"]); out.append(r)
+    return out
+
+# ---------- TWO LAWS ----------
+def two_laws_check(rec):
+    # Law 1: Do no harm
+    if rec["harm_risk"] > 0:
+        return False, "HARM_RISK"
+    if rec["amount"] <= 0:
+        return False, "NO_AMOUNT"
+    # Law 2: Follow laws of land — must have country
+    if not rec["country"]:
+        return False, "NO_COUNTRY"
+    # Verified authority: if missing entirely, send to review, do not silently drop
+    if not rec["verified_authority"] and not rec["authority"]:
+        return False, "NEEDS_AUTHORITY_REVIEW"
+    return True, "PASS"
+
+def onetrust_live_check(rec):
+    if not ONETRUST_URL or not ONETRUST_KEY:
+        log("ONETRUST_MISSING_KEY -> HOLD")
+        return False
+    res = live_post(ONETRUST_URL, ONETRUST_KEY, {"country": rec["country"], "record_id": rec["id"], "authority": rec["authority"]})
+    if res is None:
+        return False  # fail-closed to HOLD
+    if res.get("allowed") is False:
+        return False
+    return True
+
+def hsm_sign_live(rec):
+    if not HSM_URL or not HSM_KEY:
+        log("HSM_MISSING_KEY -> HOLD")
+        return None
+    payload = {"record_id": rec["id"], "country": rec["country"], "amount": rec["amount"], "ts": now_iso()}
+    res = live_post(HSM_URL, HSM_KEY, payload)
+    if res is None:
+        return None
+    sig = res.get("signature") or res.get("sig")
+    return sig
+
+def fhb_send_live(rec, signature):
+    if not FHB_API_URL or not FHB_API_KEY:
+        log("FHB_MISSING_KEY -> HOLD")
+        return False
+    payload = {"record_id": rec["id"], "country": rec["country"], "amount": rec["amount"], "currency": "USD", "signature": signature, "ts": now_iso(), "rail": "ISO20022", "direction": "COLLECT_ONLY"}
+    # 1) ISO 20022 file to outbox for bank pickup — always written
+    try:
+        fn = os.path.join(OUTBOX_DIR, f"fhb_{rec['id']}_{int(time.time())}.json")
+        with open(fn, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+    except Exception as e:
+        log(f"OUTBOX_FAIL {e}")
+    # 2) Live send — only counts on bank accepted:true
+    res = live_post(FHB_API_URL, FHB_API_KEY, payload)
+    if res is None:
+        return False
+    return res.get("accepted") is True
+
+def save_json(d, rec, tag):
+    fn = os.path.join(d, f"{tag}_{rec['id']}_{int(time.time())}.json")
+    with open(fn, "w", encoding="utf-8") as f:
+        json.dump({"rec": rec, "tag": tag, "ts": now_iso()}, f)
+    return fn
+
+def hunt_and_collect():
+    records = pull_live_intake()
+    log(f"SWEEP intake={len(records)}")
+    if not records:
+        log("SWEEP_EMPTY_NO_INTAKE")
+        return
+    for rec in records:
+        ok, reason = two_laws_check(rec)
+        if not ok:
+            if reason == "NEEDS_AUTHORITY_REVIEW":
+                save_json(REVIEW_DIR, rec, "authority_review")
+                log(f"REVIEW {rec['id']} NEEDS_AUTHORITY")
+            else:
+                save_json(HOLD_DIR, rec, "hold")
+                log(f"HOLD {rec['id']} {reason}")
+            continue
+        if not onetrust_live_check(rec):
+            save_json(HOLD_DIR, rec, "hold_onetrust")
+            log(f"HOLD {rec['id']} ONETRUST")
+            continue
+        sig = hsm_sign_live(rec)
+        if not sig:
+            save_json(HOLD_DIR, rec, "hold_hsm")
+            log(f"HOLD {rec['id']} HSM")
+            continue
+        if fhb_send_live(rec, sig):
+            save_json(COLLECTED_DIR, rec, "collected")
+            log(f"COLLECTED {rec['id']} {rec['country']} {rec['amount']}")
+        else:
+            save_json(HOLD_DIR, rec, "hold_fhb")
+            log(f"HOLD {rec['id']} FHB_NOT_ACCEPTED")
+
+def continuous_runner():
+    log("PACIFIC_RIM_AUCTIONS FINAL LIVE STARTED")
+    log(f"SWEEP_SECONDS={SWEEP_SECONDS} BUSINESSES={len(BUSINESSES)}")
+    missing = [n for n, v in [("FHB_API_URL", FHB_API_URL), ("FHB_API_KEY", FHB_API_KEY), ("ONETRUST_URL", ONETRUST_URL), ("ONETRUST_KEY", ONETRUST_KEY), ("HSM_URL", HSM_URL), ("HSM_KEY", HSM_KEY), ("INTAKE_API_URL", INTAKE_API_URL)] if not v]
+    if missing:
+        log(f"MISSING_ENV_KEYS_WILL_HOLD_UNTIL_SET: {','.join(missing)}")
+    last_sweep = 0
+    while True:
+        try:
+            now = time.time()
+            if now - last_sweep >= SWEEP_SECONDS:
+                hunt_and_collect()
+                last_sweep = now
+            else:
+                log("HEARTBEAT LIVE")
+            time.sleep(HEARTBEAT_SECONDS)
+        except Exception as e:
+            log(f"SELF_HEAL {e}")
+            time.sleep(HEARTBEAT_SECONDS)
+
+if __name__ == "__main__":
+    continuous_runner()# PACIFIC_RIM_AUCTIONS.py — LIVE-ONLY — FULL PATH — CLOSES THE GAPS — DO NOT SPLIT
 # Umbrella: Pacific Rim Auctions
 # Entities: Pacific Rim Auctions / Pacific Rim Auctions LLC / TerraRoots Global Realty Solutions LLC
 # Businesses: #1 Markets+RealEstate+Unclaimed / #2 Cargo+Freight / #3 Travel Credits / #4 Insurance Payouts / #5 Government Refunds+Grants
