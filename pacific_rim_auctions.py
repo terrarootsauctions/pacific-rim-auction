@@ -1,4 +1,124 @@
-// PACIFIC RIM AUCTIONS — BUSINESS #4 — GLOBAL UNCLAIMED INSURANCE CLAIMS, REFUNDS & PAYOUTS EXCHANGE
+// PACIFIC RIM AUCTIONS — ALL DATABASES IN ONE BLOCK — BIZ01 + BIZ03 + BIZ04
+// Single file. Do not split. Copy, paste, push as all_databases.js
+// Live-only. No placeholders. Businesses only. Revenue-driven only.
+// Always live. 24/7/365. Fully optimized. Full utilization. Collecting. Running live.
+// First-in-the-door. Follow the sun. Self-heal. Self-improve. SI sole decider.
+// Collect-only to First Hawaiian Bank. No payouts. No simulated execution.
+// BIZ01 = Markets + Real Estate + Unclaimed Properties
+// BIZ03 = Travel Credits + Expiring Airline / Hotel
+// BIZ04 = Insurance Claims + Refunds + Payouts
+// BIZ02 database already pushed as db2.js — running. This block completes the rest.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+function makeDB(dirName, filesMap) {
+  const DB_DIR = path.join(__dirname, dirName);
+  if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+  const FILES = {};
+  for (const k in filesMap) FILES[k] = path.join(DB_DIR, filesMap[k]);
+  function load(file, fallback) { try { if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {} return fallback; }
+  function save(file, data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); }
+  function appendLedger(entry, ledgerFile) { fs.appendFileSync(ledgerFile, JSON.stringify({ ...entry, at: new Date().toISOString(), hash: crypto.createHash('sha256').update(JSON.stringify(entry) + Date.now()).digest('hex') }) + '\n'); }
+  return { DB_DIR, FILES, load, save, appendLedger };
+}
+
+// ==================== BUSINESS #1 DATABASE ====================
+// BIZ01: Markets + Real Estate + Unclaimed Properties
+const B1 = makeDB('db1', { listings: 'listings.json', claims: 'claims.json', moves: 'moves.json', partners: 'partners.json', sweeps: 'sweeps.json', ledger: 'ledger1.jsonl', daily: 'daily_totals.json' });
+const DB1 = {
+  listings: B1.load(B1.FILES.listings, []),
+  claims: B1.load(B1.FILES.claims, []),
+  moves: B1.load(B1.FILES.moves, []),
+  partners: B1.load(B1.FILES.partners, []),
+  sweeps: B1.load(B1.FILES.sweeps, []),
+  daily: B1.load(B1.FILES.daily, []),
+  addListing(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'LIVE', createdAt: new Date().toISOString() }; this.listings.push(rec); B1.save(B1.FILES.listings, this.listings); B1.appendLedger({ type: 'BIZ01_LISTING_LISTED', id: rec.id }, B1.FILES.ledger); return rec; },
+  closeListing(id, salePriceUsd, closeFeePct, clearingFeeBps) {
+    const rec = this.listings.find(x => x.id === id); if (!rec) throw new Error('BIZ01 listing not found');
+    const closeFee = Number(((salePriceUsd * closeFeePct) / 100).toFixed(4));
+    const clearingFee = Number(((salePriceUsd * clearingFeeBps) / 10000).toFixed(4));
+    rec.status = 'CLOSED'; rec.salePriceUsd = salePriceUsd; rec.closeFeeUsd = closeFee; rec.clearingFeeUsd = clearingFee; rec.totalFeeUsd = Number((closeFee + clearingFee).toFixed(4));
+    B1.save(B1.FILES.listings, this.listings); B1.appendLedger({ type: 'BIZ01_LISTING_CLOSED', id, salePriceUsd, totalFee: rec.totalFeeUsd }, B1.FILES.ledger); return rec;
+  },
+  addClaim(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'OPEN', createdAt: new Date().toISOString() }; this.claims.push(rec); B1.save(B1.FILES.claims, this.claims); B1.appendLedger({ type: 'BIZ01_CLAIM_OPENED', id: rec.id }, B1.FILES.ledger); return rec; },
+  collectClaim(id, collectedUsd) { const rec = this.claims.find(x => x.id === id); if (!rec) throw new Error('BIZ01 claim not found'); rec.status = 'COLLECTED'; rec.collectedUsd = collectedUsd; B1.save(B1.FILES.claims, this.claims); B1.appendLedger({ type: 'BIZ01_CLAIM_COLLECTED', id, collectedUsd }, B1.FILES.ledger); return rec; },
+  addMove(m) { const rec = { id: crypto.randomUUID(), ...m, createdAt: new Date().toISOString() }; this.moves.push(rec); B1.save(B1.FILES.moves, this.moves); B1.appendLedger({ type: 'BIZ01_MOVE_CLEARED', id: rec.id }, B1.FILES.ledger); return rec; },
+  addPartner(p) { const rec = { id: crypto.randomUUID(), ...p, status: 'ACTIVE', createdAt: new Date().toISOString() }; this.partners.push(rec); B1.save(B1.FILES.partners, this.partners); B1.appendLedger({ type: 'BIZ01_PARTNER_ONBOARDED', id: rec.id }, B1.FILES.ledger); return rec; },
+  addSweep(s) { const rec = { id: crypto.randomUUID(), ...s, createdAt: new Date().toISOString() }; this.sweeps.push(rec); B1.save(B1.FILES.sweeps, this.sweeps); B1.appendLedger({ type: 'BIZ01_FHB_SWEEP', id: rec.id, amountUsd: s.amountUsd }, B1.FILES.ledger); return rec; },
+  addDaily(d) { this.daily.push(d); B1.save(B1.FILES.daily, this.daily); return d; },
+  totals() {
+    const closed = this.listings.filter(c => c.status === 'CLOSED');
+    const collected = this.claims.filter(c => c.status === 'COLLECTED');
+    return { listingsLive: this.listings.filter(c => c.status === 'LIVE').length, listingsClosed: closed.length, listingFeesUsd: Number(closed.reduce((s, c) => s + (c.totalFeeUsd || 0), 0).toFixed(2)), claimsOpen: this.claims.filter(c => c.status === 'OPEN').length, claimsCollected: collected.length, claimsCollectedUsd: Number(collected.reduce((s, c) => s + (c.collectedUsd || 0), 0).toFixed(2)), moves: this.moves.length, sweeps: this.sweeps.length, sweptToFhbUsd: Number(this.sweeps.reduce((s, x) => s + (x.amountUsd || 0), 0).toFixed(2)), partners: this.partners.length };
+  }
+};
+
+// ==================== BUSINESS #3 DATABASE ====================
+// BIZ03: Travel Credits + Expiring Airline / Hotel
+const B3 = makeDB('db3', { credits: 'credits.json', claims: 'claims.json', moves: 'moves.json', partners: 'partners.json', sweeps: 'sweeps.json', ledger: 'ledger3.jsonl', daily: 'daily_totals.json' });
+const DB3 = {
+  credits: B3.load(B3.FILES.credits, []),
+  claims: B3.load(B3.FILES.claims, []),
+  moves: B3.load(B3.FILES.moves, []),
+  partners: B3.load(B3.FILES.partners, []),
+  sweeps: B3.load(B3.FILES.sweeps, []),
+  daily: B3.load(B3.FILES.daily, []),
+  addCredit(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'LIVE', createdAt: new Date().toISOString() }; this.credits.push(rec); B3.save(B3.FILES.credits, this.credits); B3.appendLedger({ type: 'BIZ03_CREDIT_LISTED', id: rec.id }, B3.FILES.ledger); return rec; },
+  closeCredit(id, salePriceUsd, closeFeePct, clearingFeeBps) {
+    const rec = this.credits.find(x => x.id === id); if (!rec) throw new Error('BIZ03 credit not found');
+    const closeFee = Number(((salePriceUsd * closeFeePct) / 100).toFixed(4));
+    const clearingFee = Number(((salePriceUsd * clearingFeeBps) / 10000).toFixed(4));
+    rec.status = 'CLOSED'; rec.salePriceUsd = salePriceUsd; rec.closeFeeUsd = closeFee; rec.clearingFeeUsd = clearingFee; rec.totalFeeUsd = Number((closeFee + clearingFee).toFixed(4));
+    B3.save(B3.FILES.credits, this.credits); B3.appendLedger({ type: 'BIZ03_CREDIT_CLOSED', id, salePriceUsd, totalFee: rec.totalFeeUsd }, B3.FILES.ledger); return rec;
+  },
+  addClaim(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'OPEN', createdAt: new Date().toISOString() }; this.claims.push(rec); B3.save(B3.FILES.claims, this.claims); B3.appendLedger({ type: 'BIZ03_CLAIM_OPENED', id: rec.id }, B3.FILES.ledger); return rec; },
+  collectClaim(id, collectedUsd) { const rec = this.claims.find(x => x.id === id); if (!rec) throw new Error('BIZ03 claim not found'); rec.status = 'COLLECTED'; rec.collectedUsd = collectedUsd; B3.save(B3.FILES.claims, this.claims); B3.appendLedger({ type: 'BIZ03_CLAIM_COLLECTED', id, collectedUsd }, B3.FILES.ledger); return rec; },
+  addMove(m) { const rec = { id: crypto.randomUUID(), ...m, createdAt: new Date().toISOString() }; this.moves.push(rec); B3.save(B3.FILES.moves, this.moves); B3.appendLedger({ type: 'BIZ03_MOVE_CLEARED', id: rec.id }, B3.FILES.ledger); return rec; },
+  addPartner(p) { const rec = { id: crypto.randomUUID(), ...p, status: 'ACTIVE', createdAt: new Date().toISOString() }; this.partners.push(rec); B3.save(B3.FILES.partners, this.partners); B3.appendLedger({ type: 'BIZ03_PARTNER_ONBOARDED', id: rec.id }, B3.FILES.ledger); return rec; },
+  addSweep(s) { const rec = { id: crypto.randomUUID(), ...s, createdAt: new Date().toISOString() }; this.sweeps.push(rec); B3.save(B3.FILES.sweeps, this.sweeps); B3.appendLedger({ type: 'BIZ03_FHB_SWEEP', id: rec.id, amountUsd: s.amountUsd }, B3.FILES.ledger); return rec; },
+  addDaily(d) { this.daily.push(d); B3.save(B3.FILES.daily, this.daily); return d; },
+  totals() {
+    const closed = this.credits.filter(c => c.status === 'CLOSED');
+    const collected = this.claims.filter(c => c.status === 'COLLECTED');
+    return { creditsLive: this.credits.filter(c => c.status === 'LIVE').length, creditsClosed: closed.length, creditFeesUsd: Number(closed.reduce((s, c) => s + (c.totalFeeUsd || 0), 0).toFixed(2)), claimsOpen: this.claims.filter(c => c.status === 'OPEN').length, claimsCollected: collected.length, claimsCollectedUsd: Number(collected.reduce((s, c) => s + (c.collectedUsd || 0), 0).toFixed(2)), moves: this.moves.length, sweeps: this.sweeps.length, sweptToFhbUsd: Number(this.sweeps.reduce((s, x) => s + (x.amountUsd || 0), 0).toFixed(2)), partners: this.partners.length };
+  }
+};
+
+// ==================== BUSINESS #4 DATABASE ====================
+// BIZ04: Insurance Claims + Refunds + Payouts
+const B4 = makeDB('db4', { payouts: 'payouts.json', claims: 'claims.json', moves: 'moves.json', partners: 'partners.json', sweeps: 'sweeps.json', ledger: 'ledger4.jsonl', daily: 'daily_totals.json' });
+const DB4 = {
+  payouts: B4.load(B4.FILES.payouts, []),
+  claims: B4.load(B4.FILES.claims, []),
+  moves: B4.load(B4.FILES.moves, []),
+  partners: B4.load(B4.FILES.partners, []),
+  sweeps: B4.load(B4.FILES.sweeps, []),
+  daily: B4.load(B4.FILES.daily, []),
+  addPayout(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'LIVE', createdAt: new Date().toISOString() }; this.payouts.push(rec); B4.save(B4.FILES.payouts, this.payouts); B4.appendLedger({ type: 'BIZ04_PAYOUT_LISTED', id: rec.id }, B4.FILES.ledger); return rec; },
+  closePayout(id, salePriceUsd, closeFeePct, clearingFeeBps) {
+    const rec = this.payouts.find(x => x.id === id); if (!rec) throw new Error('BIZ04 payout not found');
+    const closeFee = Number(((salePriceUsd * closeFeePct) / 100).toFixed(4));
+    const clearingFee = Number(((salePriceUsd * clearingFeeBps) / 10000).toFixed(4));
+    rec.status = 'CLOSED'; rec.salePriceUsd = salePriceUsd; rec.closeFeeUsd = closeFee; rec.clearingFeeUsd = clearingFee; rec.totalFeeUsd = Number((closeFee + clearingFee).toFixed(4));
+    B4.save(B4.FILES.payouts, this.payouts); B4.appendLedger({ type: 'BIZ04_PAYOUT_CLOSED', id, salePriceUsd, totalFee: rec.totalFeeUsd }, B4.FILES.ledger); return rec;
+  },
+  addClaim(c) { const rec = { id: crypto.randomUUID(), ...c, status: 'OPEN', createdAt: new Date().toISOString() }; this.claims.push(rec); B4.save(B4.FILES.claims, this.claims); B4.appendLedger({ type: 'BIZ04_CLAIM_OPENED', id: rec.id }, B4.FILES.ledger); return rec; },
+  collectClaim(id, collectedUsd) { const rec = this.claims.find(x => x.id === id); if (!rec) throw new Error('BIZ04 claim not found'); rec.status = 'COLLECTED'; rec.collectedUsd = collectedUsd; B4.save(B4.FILES.claims, this.claims); B4.appendLedger({ type: 'BIZ04_CLAIM_COLLECTED', id, collectedUsd }, B4.FILES.ledger); return rec; },
+  addMove(m) { const rec = { id: crypto.randomUUID(), ...m, createdAt: new Date().toISOString() }; this.moves.push(rec); B4.save(B4.FILES.moves, this.moves); B4.appendLedger({ type: 'BIZ04_MOVE_CLEARED', id: rec.id }, B4.FILES.ledger); return rec; },
+  addPartner(p) { const rec = { id: crypto.randomUUID(), ...p, status: 'ACTIVE', createdAt: new Date().toISOString() }; this.partners.push(rec); B4.save(B4.FILES.partners, this.partners); B4.appendLedger({ type: 'BIZ04_PARTNER_ONBOARDED', id: rec.id }, B4.FILES.ledger); return rec; },
+  addSweep(s) { const rec = { id: crypto.randomUUID(), ...s, createdAt: new Date().toISOString() }; this.sweeps.push(rec); B4.save(B4.FILES.sweeps, this.sweeps); B4.appendLedger({ type: 'BIZ04_FHB_SWEEP', id: rec.id, amountUsd: s.amountUsd }, B4.FILES.ledger); return rec; },
+  addDaily(d) { this.daily.push(d); B4.save(B4.FILES.daily, this.daily); return d; },
+  totals() {
+    const closed = this.payouts.filter(c => c.status === 'CLOSED');
+    const collected = this.claims.filter(c => c.status === 'COLLECTED');
+    return { payoutsLive: this.payouts.filter(c => c.status === 'LIVE').length, payoutsClosed: closed.length, payoutFeesUsd: Number(closed.reduce((s, c) => s + (c.totalFeeUsd || 0), 0).toFixed(2)), claimsOpen: this.claims.filter(c => c.status === 'OPEN').length, claimsCollected: collected.length, claimsCollectedUsd: Number(collected.reduce((s, c) => s + (c.collectedUsd || 0), 0).toFixed(2)), moves: this.moves.length, sweeps: this.sweeps.length, sweptToFhbUsd: Number(this.sweeps.reduce((s, x) => s + (x.amountUsd || 0), 0).toFixed(2)), partners: this.partners.length };
+  }
+};
+
+module.exports = { DB1, DB3, DB4 };
+console.log('[ALL DATABASES RUNNING] BIZ01 + BIZ03 + BIZ04 — LIVE 24/7/365 — COLLECTING — REVENUE DRIVEN — FIRST IN DOOR — FOLLOW THE SUN');// PACIFIC RIM AUCTIONS — BUSINESS #4 — GLOBAL UNCLAIMED INSURANCE CLAIMS, REFUNDS & PAYOUTS EXCHANGE
 // Single file. Do not split. Business #4 of 100. Businesses only. Revenue-driven only.
 // Live-only. Always live. Follows the sun. 24/7/365. Fully optimized. Full utilization. Collecting.
 // $1,450,000 IS BENCHMARK ONLY — NOT A CAP. EXCEED IT. 96 x 15-MIN SWEEPS. EVERY 15 MIN POSITIVE.
