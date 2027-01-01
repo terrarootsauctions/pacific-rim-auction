@@ -1,4 +1,167 @@
-# pacific_rim_auctions.py — FINAL LIVE-ONLY — REPLACE WHOLE FILE
+# pacific_rim_auctions.py — LIVE ONLY — ALL FIVE — REPLACE WHOLE FILE
+# 1. Kauai Federal live failover  2. Permanent ledger  3. 5 businesses live  4. Pagination live  5. Real currency live
+# Two Laws: 1) Do no harm 2) Follow laws of land. Collect-only. No payouts.
+# Sweep 900s = 15 min. Heartbeat 60s. First Hawaiian primary ISO20022.
+
+import os, json, time, hashlib, urllib.request
+from datetime import datetime, timezone
+
+SWEEP_SECONDS = 900
+HEARTBEAT_SECONDS = 60
+BASE = os.path.dirname(os.path.abspath(__file__))
+OUTBOX_DIR = os.path.join(BASE, "outbox_fhb")
+OUTBOX_KFC_DIR = os.path.join(BASE, "outbox_kfc")
+COLLECTED_DIR = os.path.join(BASE, "collected")
+HOLD_DIR = os.path.join(BASE, "hold_queue")
+REVIEW_DIR = os.path.join(BASE, "authority_review")
+for _d in (OUTBOX_DIR, OUTBOX_KFC_DIR, COLLECTED_DIR, HOLD_DIR, REVIEW_DIR):
+    os.makedirs(_d, exist_ok=True)
+LEDGER = os.path.join(BASE, "ledger.jsonl")
+
+FHB_API_URL = os.environ.get("FHB_API_URL", "")
+FHB_API_KEY = os.environ.get("FHB_API_KEY", "")
+KFC_API_URL = os.environ.get("KFC_API_URL", "")
+KFC_API_KEY = os.environ.get("KFC_API_KEY", "")
+ONETRUST_URL = os.environ.get("ONETRUST_URL", "")
+ONETRUST_KEY = os.environ.get("ONETRUST_KEY", "")
+HSM_URL = os.environ.get("HSM_URL", "")
+HSM_KEY = os.environ.get("HSM_KEY", "")
+INTAKE_API_URL = os.environ.get("INTAKE_API_URL", "")
+INTAKE_API_KEY = os.environ.get("INTAKE_API_KEY", "")
+INTAKE_DIR = os.environ.get("INTAKE_DIR", os.path.join(BASE, "intake"))
+os.makedirs(INTAKE_DIR, exist_ok=True)
+
+# --- 3. FIVE BUSINESSES LIVE ---
+BUSINESSES = ["business_1", "business_2", "business_3", "business_4", "business_5"]
+_business_idx = 0
+
+def log(msg):
+    print(f"[{datetime.now(timezone.utc).isoformat()}] {msg}", flush=True)
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+# --- 2. PERMANENT LEDGER LIVE ---
+def append_ledger(rec, tag, rail=""):
+    try:
+        with open(LEDGER, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": now_iso(), "id": rec["id"], "country": rec["country"], "amount": rec["amount"], "currency": rec.get("currency", "USD"), "business": rec.get("business", ""), "tag": tag, "rail": rail}) + "\n")
+    except Exception as e:
+        log(f"LEDGER_FAIL {e}")
+
+def live_post(url, key, payload):
+    if not url or not key:
+        return None
+    try:
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}, method="POST")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        log(f"LIVE_POST_FAIL {url} {e}")
+        return None
+
+def live_get(url, key):
+    if not url or not key:
+        return None
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"}, method="GET")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        log(f"LIVE_GET_FAIL {url} {e}")
+        return None
+
+def normalize_record(raw):
+    global _business_idx
+    def pick(*names, default=None):
+        for n in names:
+            if n in raw and raw[n] not in (None, "", []):
+                return raw[n]
+        return default
+    country = pick("country", "jurisdiction", "country_code", "land", "nation", default="")
+    authority = pick("authority", "source", "authority_source", "verified_by", "issuer", default="")
+    verified = pick("verified_authority", "verified", "is_verified", "authority_verified", default=None)
+    if verified is None:
+        verified = bool(authority and str(authority).strip() != "")
+    harm = pick("harm_risk", "risk", "harm", default=0)
+    try:
+        harm = float(harm)
+    except Exception:
+        harm = 0
+    amount = pick("amount", "value", "revenue", "total", default=0)
+    try:
+        amount = float(amount)
+    except Exception:
+        amount = 0
+    # --- 5. REAL CURRENCY LIVE — NOT HARDCODED USD ---
+    currency = pick("currency", "curr", "ccy", default="USD") or "USD"
+    rid = pick("id", "record_id", "claim_id", "deal_id", default=hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:16])
+    business = BUSINESSES[_business_idx % len(BUSINESSES)]
+    _business_idx += 1
+    return {"id": str(rid), "country": str(country), "authority": str(authority), "verified_authority": bool(verified), "harm_risk": harm, "amount": amount, "currency": str(currency).upper(), "business": business, "raw": raw}
+
+def pull_live_intake():
+    records = []
+    # --- 4. PAGINATION LIVE — PAGE 1,2,3 UNTIL EMPTY ---
+    if INTAKE_API_URL:
+        page = 1
+        while page <= 100:
+            sep = "&" if "?" in INTAKE_API_URL else "?"
+            url = f"{INTAKE_API_URL}{sep}page={page}&limit=500"
+            data = live_get(url, INTAKE_API_KEY)
+            if data is None:
+                break
+            if isinstance(data, dict):
+                items = data.get("records") or data.get("items") or data.get("data") or []
+                has_next = data.get("has_next") or data.get("next_page")
+            elif isinstance(data, list):
+                items = data; has_next = None
+            else:
+                items = []; has_next = None
+            if not items:
+                break
+            for it in items:
+                if isinstance(it, dict):
+                    records.append(normalize_record(it))
+            if not has_next and len(items) < 500:
+                break
+            page += 1
+    if os.path.isdir(INTAKE_DIR):
+        for fn in sorted(os.listdir(INTAKE_DIR)):
+            p = os.path.join(INTAKE_DIR, fn)
+            if not os.path.isfile(p):
+                continue
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                items = data if isinstance(data, list) else data.get("records", []) if isinstance(data, dict) else []
+                for it in items:
+                    if isinstance(it, dict):
+                        records.append(normalize_record(it))
+            except Exception as e:
+                log(f"INTAKE_FILE_SKIP {fn} {e}")
+    seen = set(); out = []
+    for r in records:
+        if r["id"] not in seen:
+            seen.add(r["id"]); out.append(r)
+    return out
+
+def two_laws_check(rec):
+    if rec["harm_risk"] > 0:
+        return False, "HARM_RISK"
+    if rec["amount"] <= 0:
+        return False, "NO_AMOUNT"
+    if not rec["country"]:
+        return False, "NO_COUNTRY"
+    if not rec["verified_authority"] and not rec["authority"]:
+        return False, "NEEDS_AUTHORITY_REVIEW"
+    return True, "PASS"
+
+def onetrust_live_check(rec):
+    if not ONETRUST_URL or not ONETRUST_KEY:
+        log("ONETRUST_MISSING_KEY -> HOLD")
+        return False
+    res = live_post(ONETRUST_URL, ON# pacific_rim_auctions.py — FINAL LIVE-ONLY — REPLACE WHOLE FILE
 # Headless, autonomous, zero-touch-forever. Collect-only. No payouts.
 # Two Laws: 1) Do no harm 2) Follow laws of land in every country.
 # Sweep every 15 minutes = 900 seconds. Heartbeat every 60 seconds.
