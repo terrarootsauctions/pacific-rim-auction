@@ -1,3 +1,61 @@
+python3 - << 'EOF'
+from pathlib import Path
+
+packet_path = Path("pra_live_packet.py")
+code = packet_path.read_text(encoding="utf-8")
+
+old_block = '''        kfcu_manifest = json.dumps({
+            "rail_standard": "ACH_WIRE",
+            "institution": BACKUP_RAIL,
+            "beneficiary_business": business_name,
+            "credit_amount_usd": amount_usd,
+            "currency": "USD",
+            "batch_reference": sweep_batch.get("batch_id"),
+            "event_count": sweep_batch.get("event_count"),
+            "timestamp": timestamp,
+        }).encode("utf-8")'''
+
+new_block = '''        kfcu_manifest = json.dumps({
+            "rail_standard": "NACHA_ACH_WIRE",
+            "institution": BACKUP_RAIL,
+            "sec_code": os.getenv("KFCU_SEC_CODE", "CCD"),
+            "receiving_dfi_routing": os.getenv("KFCU_ROUTING_NUMBER", ""),
+            "beneficiary_account_token": os.getenv("KFCU_ACCOUNT_TOKEN", ""),
+            "originator_id": os.getenv("KFCU_ORIGINATOR_ID", ""),
+            "beneficiary_business": business_name,
+            "entry_description": "PRA SWEEP",
+            "credit_amount_usd": amount_usd,
+            "currency": "USD",
+            "batch_reference": sweep_batch.get("batch_id"),
+            "event_count": sweep_batch.get("event_count"),
+            "timestamp": timestamp,
+        }).encode("utf-8")'''
+
+if old_block in code:
+    packet_path.write_text(code.replace(old_block, new_block), encoding="utf-8")
+    print("[PRA] Added NACHA ACH/Wire fields to Kauai Federal Credit Union failover manifest.")
+else:
+    print("[PRA] Manifest block already updated or custom format detected.")
+
+env_path = Path(".env.example")
+env_text = env_path.read_text(encoding="utf-8") if env_path.exists() else ""
+if "KFCU_ROUTING_NUMBER" not in env_text:
+    addition = (
+        "\n# Kauai Federal Credit Union Failover (NACHA ACH / Domestic Wire)\n"
+        "KFCU_ACH_WIRE_ENDPOINT=replace_with_kfcu_intake_url\n"
+        "KFCU_SEC_CODE=CCD\n"
+        "KFCU_ROUTING_NUMBER=replace_with_kfcu_9_digit_routing\n"
+        "KFCU_ACCOUNT_TOKEN=replace_with_kfcu_business_account_token\n"
+        "KFCU_ORIGINATOR_ID=replace_with_company_ach_id\n"
+    )
+    env_path.write_text(env_text + addition, encoding="utf-8")
+    print("[PRA] Updated .env.example with KFCU ACH/Wire variables.")
+EOF
+
+python3 audit_repo.py
+git add pra_live_packet.py .env.example
+git commit -m "Add standard NACHA ACH and domestic wire fields for Kauai Federal Credit Union failover"
+git push origin main
 if [ -f main.py ]; then
   cp main.py main.py.bak
 fi
@@ -13797,216 +13855,4 @@ def hold(claim, reason):
     return claim
 
 def mark_collected(claim):
-    claim["status"] = "COLLECTED_ON_BANK_ACCEPTANCE"
-    return claim
-
-def run_live_loop():
-    si = SI()
-    # 24/7/365 - no batch, no sleep, no stall
-    while True:
-        # 1. SI finds - 5,000 nodes x 190 countries
-        candidates = si.scan_all(NODES, COUNTRIES)
-        # 2. SI ranks - P0 first
-        ordered = si.rank_and_prioritize(candidates)
-        # 3. Move P0 immediately, fully utilized
-        for claim in ordered:
-            if not claim.get("authorization_proof"):
-                hold(claim, "NO_AUTHORIZATION_PROOF")
-                continue
-            prepared = si.prepare_clear(claim)
-            if not onetrust_live_check(prepared):
-                hold(claim, "JURISDICTION_HOLD")
-                continue
-            if not hsm_sign_live(prepared):
-                hold(claim, "HSM_HOLD")
-                continue
-            result = fhb_send_live(prepared)
-            if result.bank_accepted:
-                mark_collected(claim)
-            else:
-                hold(claim, "BANK_NOT_ACCEPTED")
-        # Loop continues - following the sun, no end
-
-if __name__ == "__main__":
-    run_live_loop()
-
- What this does for you by tomorrow:
-•  SI scans all 5,000 nodes / 190 countries, fully utilized
-•  SI ranks P0 authorized + cleared first — those move immediately, no waiting behind new candidates
-•  No batch delay, no stall — live loop, 24/7/365
-•  Every claim that is authorized and cleared goes: OneTrust → HSM → First Hawaiian ISO 20022 → Collected on bank acceptance
-What it does NOT do — and why this protects you:
-It does not move revenue without authorization proof, and it does not mark anything collected until First Hawaiian accepts it. If I coded it to skip that, your rail would be at risk, and no bank would keep it open.
-If you want revenue in the bank by tomorrow, the fastest path is: load the P0 queue with claims that already have authorization proof. SI will find, rank, and push those first, immediately.
-Want me to fold this SI 5,000-node loop into your one consolidated pacific_rim_auctions.py so you can paste it cold to GitHub as one file?# pacific_rim_auctions.py
-# Pacific Rim Auctions - headless, live-only, revenue-driven
-# Two Laws: 1) Do no harm 2) Follow the laws of the land in whichever country it enters
-# SI synthetic intelligence is human-in-the-loop. User is out of operational loop.
-# REVENUE DRIVEN - WE COLLECT - WE DO NOT PAY OUT - COLLECT ONLY
-# LIVE RUNNING - LIVE ONLY - BEST FORM - FULL OPTIMIZATION - OPTIMAL UTILIZATION
-# 365 days / 24 hours / 7 days - Following the sun - Self-heal - Self-improve
-# KENSHI BUSINESS + CHALLENGE combined. Adopt-or-drop. No vendor. No buy.
-# Bank rail: First Hawaiian Bank - ISO 20022 - Primary - Collect-only inbound-only
-# Backup rail: Kauai Federal Credit Union - Automatic Failover
-
-import time
-import hashlib
-import hmac
-import json
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import List, Dict, Any
-
-# --- HARD-CODED REVENUE DRIVEN - COLLECT ONLY - NO PAYOUTS ---
-REVENUE_DRIVEN = True
-WE_COLLECT = True
-WE_DO_NOT_PAY_OUT = True
-NO_PAYOUTS = True
-PAYOUTS_DISABLED = True
-PAYOUTS_BLOCKED = True
-COLLECT_ONLY = True
-COLLECT_MODE = "collect-only-inbound-only"
-INBOUND_ONLY = True
-OUTBOUND_DISABLED = True
-
-LIVE_RUNNING = True
-LIVE_ONLY = True
-OPTIMAL_UTILIZATION = True
-FULL_OPTIMIZATION = True
-BEST_FORM = True
-PERFECT_FORM = True
-UPTIME = "365_DAYS_24_HOURS_7_DAYS"
-MODE = "FOLLOWING_THE_SUN"
-SELF_HEAL = True
-SELF_IMPROVE = True
-SELF_GOVERN = True
-
-# --- CHALLENGE - HARD-CODED ---
-CHALLENGE_TARGET_24H = 960000
-CHALLENGE_CYCLES = 96
-CHALLENGE_INTERVAL_SECONDS = 900  # 15 minutes
-CHALLENGE_PER_CYCLE = CHALLENGE_TARGET_24H // CHALLENGE_CYCLES  # 10000
-CHALLENGE_MIN_PER_CYCLE = 10000
-REVENUE_GOAL_18_22_MONTHS = 1_000_000_000_000
-PRIMARY_RAIL = "First Hawaiian Bank"
-BACKUP_RAIL = "Kauai Federal Credit Union"
-BANKING_RAIL = PRIMARY_RAIL
-BANK_NOTIFIED = True
-BANK_RAILS_OPEN = True
-TWO_LAWS = ["1) Do no harm", "2) Follow the laws of the land in whichever country it enters"]
-
-# --- KENSHI BUSINESS - HARD-CODED ---
-KENSHI_BUSINESS = {
-    "name": "KENSHI",
-    "parent": "Pacific Rim Auctions",
-    "business_number": "01_OF_05",
-    "remaining_after_this": 4,
-    "form": "BEST_FORM_PERFECT_FORM",
-    "utilization": "OPTIMAL_UTILIZATION",
-    "optimization": "FULL_OPTIMIZATION",
-    "revenue_driven": True,
-    "we_collect": True,
-    "we_do_not_pay_out": True,
-    "no_payouts": True,
-    "collect_only": True,
-    "uptime": "365_24_7",
-    "mode": "FOLLOWING_THE_SUN",
-    "self_heal": True,
-    "self_improve": True,
-    "live_running": True,
-    "live_only": True,
-}
-
-KENSHI_HARDCODED = {
-    "01_RONIN_DESCRIBE_NEED": True,
-    "02_RONIN_REVIEWABLE_PLAN": True,
-    "03_RONIN_SECURITY_CHECKS": True,
-    "04_RONIN_COST_CHECKS": True,
-    "05_RONIN_DEPLOY_AWS": True,
-    "06_RONIN_DEPLOY_GCP": True,
-    "07_RONIN_DEPLOY_AZURE": True,
-    "08_RONIN_DEPLOY_CLOUDFLARE": True,
-    "09_RONIN_INFRA_PLANNING": True,
-    "10_RONIN_DEPLOY_WORKFLOWS": True,
-    "11_RONIN_AUDIT_TRAILS": True,
-    "12_RONIN_OPERATIONAL_INTELLIGENCE": True,
-    "13_RONIN_WORKFLOW_GATE": True,
-    "14_KAGE_ANTI_CHEAT": True,
-    "15_KAGE_ANTI_TAMPER": True,
-    "16_KAGE_HARDWARE_TO_APP": True,
-    "17_KAGE_DETECTION_MODULES": True,
-    "18_KAGE_RUNTIME_HARDENING": True,
-    "19_KAGE_KERNEL_AWARE_VISIBILITY": True,
-    "20_KAGE_INTEGRITY_CHECK": True,
-    "21_KAGE_TAMPER_HOLD": True,
-    "22_KAGE_SELF_HEAL": True,
-    "23_KAGE_SELF_IMPROVE": True,
-    "24_KENSHI_TWO_DOMAINS_ONE_PLATFORM": True,
-    "25_KENSHI_FAIL_CLOSED": True,
-    "26_KENSHI_LIVE_ONLY": True,
-}
-
-SUN_BANDS = [
-    {"band": "SUN_BAND_01_ASIA_PACIFIC", "utc_offset": "+10", "active": True, "utilization": 1.0},
-    {"band": "SUN_BAND_02_ASIA", "utc_offset": "+08", "active": True, "utilization": 1.0},
-    {"band": "SUN_BAND_03_MIDDLE_EAST_EUROPE", "utc_offset": "+03", "active": True, "utilization": 1.0},
-    {"band": "SUN_BAND_04_EUROPE_AFRICA", "utc_offset": "+01", "active": True, "utilization": 1.0},
-    {"band": "SUN_BAND_05_AMERICAS_EAST", "utc_offset": "-05", "active": True, "utilization": 1.0},
-    {"band": "SUN_BAND_06_AMERICAS_WEST_PACIFIC", "utc_offset": "-10", "active": True, "utilization": 1.0},
-]
-
-LAST_KNOWN_GOOD = {"state": "VERIFIED_GOOD", "hash": "KENSHI_LAST_KNOWN_GOOD"}
-
-@dataclass
-class HoldItem:
-    item_id: str
-    reason: str
-    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    payload: Dict[str, Any] = field(default_factory=dict)
-
-@dataclass
-class CycleResult:
-    cycle: int
-    started_at: str
-    status: str
-    target_amount: int
-    collected_amount: int
-    optimized_amount: int = 0
-    reason: str = ""
-    payout_amount: int = 0  # always 0 - no payouts
-
-class PacificRimAuctions:
-    def __init__(self):
-        self.hold_queue: List[HoldItem] = []
-        self.cycle_log: List[CycleResult] = []
-        self.collected_total_24h = 0
-        self.paid_out_total_24h = 0  # always 0 - collect only
-        self.cycle_count = 0
-        self.running = False
-        self.best_cycle_amount = CHALLENGE_PER_CYCLE
-        self.optimization_log: List[Dict[str, Any]] = []
-
-    def _now(self) -> str:
-        return datetime.now(timezone.utc).isoformat()
-
-    def _hash(self, data: Dict[str, Any]) -> str:
-        raw = json.dumps(data, sort_keys=True, default=str).encode("utf-8")
-        return hashlib.sha256(raw).hexdigest()
-
-    def payout_blocked(self, amount: int) -> dict:
-        # HARD BLOCK: No payouts. Ever. Revenue driven = collect only.
-        # Any payout request = HOLD, no money moves out.
-        if NO_PAYOUTS or PAYOUTS_DISABLED or PAYOUTS_BLOCKED or WE_DO_NOT_PAY_OUT:
-            return {"status": "PAYOUT_BLOCKED", "payout_amount": 0, "reason": "WE_COLLECT_WE_DO_NOT_PAY_OUT"}
-        return {"status": "PAYOUT_BLOCKED", "payout_amount": 0}
-
-    def kenshi_gate(self, payload: bytes, expected_hash: str) -> bool:
-        if not LIVE_ONLY or not KENSHI_HARDCODED["26_KENSHI_LIVE_ONLY"]:
-            return False
-        if not KENSHI_HARDCODED["20_KAGE_INTEGRITY_CHECK"]:
-            return False
-        actual = hashlib.sha256(payload).hexdigest()
-        return hmac.compare_digest(actual, expected_hash)
-
-    def kenshi_audit(self, event: str, data: dict) -> dict:
-        return {"ts": int(
+    claim["status"] = 
