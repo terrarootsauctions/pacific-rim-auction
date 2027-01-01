@@ -1,3 +1,246 @@
+cat << 'EOF' > config/pra_attributes.json
+{
+  "platform": {
+    "name": "Pacific Rim Auctions",
+    "mode": "production",
+    "supported_jurisdictions_count": 190
+  },
+  "entities": [
+    "Pacific Rim Auctions",
+    "Pacific Rim Auctions LLC",
+    "TerraRoots Global Realty Solutions LLC"
+  ],
+  "mandates": {
+    "do_no_harm": true,
+    "law_of_the_land": true,
+    "audit_hash_algorithm": "SHA-256"
+  },
+  "settlement": {
+    "receive_only": true,
+    "sweep_interval_minutes": 15,
+    "primary_institution": "First Hawaiian Bank",
+    "failover_institution": "Kauai Federal Credit Union",
+    "allowed_destinations": [
+      "First Hawaiian Bank",
+      "Kauai Federal Credit Union"
+    ],
+    "blocked_processors": [
+      "PayPal",
+      "Stripe",
+      "Square",
+      "Venmo",
+      "Braintree"
+    ]
+  }
+}
+EOF
+
+cat << 'EOF' > audit_repo.py
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(".")
+CONFIG_PATH = ROOT / "config" / "pra_attributes.json"
+
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+SCAN_EXTS = {".py", ".js", ".json", ".yml", ".yaml", ".env"}
+
+FORBIDDEN_PATTERNS = [
+    (r"\b(demo|mock|fake|dummy|test_lot|simulate|simulation)\b", "Possible demo/mock/simulation logic"),
+    (r"\b(payout|withdraw|disburse|send_funds|transfer_out)\b", "Possible outbound payout logic (violates receive_only)"),
+    (r"\b(paypal|stripe|square|venmo|braintree)\b", "Forbidden third-party processor (strictly First Hawaiian Bank / Kauai Federal Credit Union only)"),
+    (r"(sk_live_|pk_live_|password\s*=\s*['\"][^'\"]+['\"])", "Hardcoded secret or credential"),
+]
+
+def audit_repository():
+    report = {
+        "files_scanned": 0,
+        "total_lines": 0,
+        "syntax_errors": [],
+        "rule_flags": [],
+        "config_loaded": CONFIG_PATH.exists(),
+    }
+
+    for path in ROOT.rglob("*"):
+        if any(part in SKIP_DIRS or part.startswith(".backup_") for part in path.parts) or not path.is_file():
+            continue
+        if path.suffix not in SCAN_EXTS or path.name in {"audit_repo.py", "repair_repo.py", "pra_attributes.json"}:
+            continue
+
+        report["files_scanned"] += 1
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except Exception as e:
+            report["syntax_errors"].append(f"{path}: Could not read file ({e})")
+            continue
+
+        lines = content.splitlines()
+        report["total_lines"] += len(lines)
+
+        if path.suffix == ".py":
+            try:
+                ast.parse(content, filename=str(path))
+            except SyntaxError as e:
+                report["syntax_errors"].append(f"{path} (Line {e.lineno}): SyntaxError - {e.msg}")
+
+        if path.suffix == ".json":
+            try:
+                json.loads(content)
+            except json.JSONDecodeError as e:
+                report["syntax_errors"].append(f"{path} (Line {e.lineno}): Invalid JSON - {e.msg}")
+
+        for idx, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or stripped.startswith("//"):
+                continue
+            for pattern, reason in FORBIDDEN_PATTERNS:
+                if re.search(pattern, line, re.IGNORECASE):
+                    report["rule_flags"].append({
+                        "file": str(path),
+                        "line": idx,
+                        "issue": reason,
+                        "snippet": stripped[:100]
+                    })
+
+    print("\n=== PACIFIC RIM AUCTIONS: CODEBASE AUDIT REPORT ===")
+    print(f"Files Scanned : {report['files_scanned']}")
+    print(f"Total Lines   : {report['total_lines']}")
+    print(f"Config Found  : {report['config_loaded']}")
+    print(f"Syntax Errors : {len(report['syntax_errors'])}")
+    print(f"Rule Flags    : {len(report['rule_flags'])}")
+
+    if report["syntax_errors"]:
+        print("\n--- SYNTAX / BROKEN FILE ERRORS ---")
+        for err in report["syntax_errors"]:
+            print(f"  [!] {err}")
+
+    if report["rule_flags"]:
+        print("\n--- RULE & MANDATE FLAGS (FIRST 50) ---")
+        for flag in report["rule_flags"][:50]:
+            print(f"  [?] {flag['file']}:{flag['line']} -> {flag['issue']}")
+            print(f"      Code: {flag['snippet']}")
+
+    Path("audit_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print("\nFull detailed report saved to: audit_report.json")
+
+    if report["syntax_errors"] or report["rule_flags"]:
+        print("\n[STRICT FAIL] Audit failed due to syntax errors or mandate violations.")
+        sys.exit(1)
+
+    print("\n[PASS] All checks passed cleanly.")
+
+if __name__ == "__main__":
+    audit_repository()
+EOF
+
+cat << 'EOF' > revenue_engine.py
+import hashlib
+import hmac
+import json
+import os
+import sqlite3
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from config.loader import load_platform_attributes
+
+CONFIG = load_platform_attributes()
+MOUNT_DIR = Path(os.getenv("DATA_MOUNT_PATH", "."))
+MOUNT_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = MOUNT_DIR / "pra_revenue_ledger.db"
+
+PRIMARY_BANK = "First Hawaiian Bank"
+FAILOVER_BANK = "Kauai Federal Credit Union"
+ALLOWED_BANKS = {PRIMARY_BANK, FAILOVER_BANK}
+
+
+def get_db() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS revenue_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id TEXT UNIQUE NOT NULL,
+            entity TEXT NOT NULL,
+            jurisdiction TEXT NOT NULL,
+            gross_cents INTEGER NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'USD',
+            status TEXT NOT NULL DEFAULT 'CLEARED',
+            sweep_batch_id TEXT,
+            prev_hash TEXT NOT NULL,
+            record_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS sweep_batches (
+            batch_id TEXT PRIMARY KEY,
+            target_institution TEXT NOT NULL,
+            rail_role TEXT NOT NULL,
+            event_count INTEGER NOT NULL,
+            total_cents INTEGER NOT NULL,
+            batch_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """
+    )
+    conn.commit()
+    return conn
+
+
+def verify_webhook_signature(raw_payload: bytes, signature_header: str) -> bool:
+    secret = os.getenv("FHB_WEBHOOK_SECRET", "")
+    if not secret or not signature_header:
+        return False
+    expected = hmac.new(secret.encode("utf-8"), raw_payload, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature_header.strip())
+
+
+def record_incoming_revenue(
+    event_id: str,
+    entity: str,
+    jurisdiction: str,
+    gross_cents: int,
+    currency: str = "USD",
+) -> dict:
+    if not CONFIG["settlement"]["receive_only"]:
+        raise RuntimeError("Mandate violation: receive_only must remain enabled.")
+    if entity not in CONFIG["entities"]:
+        raise ValueError(f"Unrecognized platform entity: {entity}")
+    if gross_cents  dict:
+    """Routes cleared revenue strictly to First Hawaiian Bank, or Kauai Federal Credit Union if primary fails."""
+    target_bank = PRIMARY_BANK if primary_available else FAILOVER_BANK
+    rail_role = "PRIMARY" if primary_available else "FAILOVER"
+
+    if target_bank not in ALLOWED_BANKS:
+        raise RuntimeError(f"Unauthorized settlement destination blocked: {target_bank}")
+
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT id, event_id, entity, gross_cents, record_hash FROM revenue_events WHERE sweep_batch_id IS NULL AND status = 'CLEARED'"
+        ).fetchall()
+
+        if not rows:
+            return {"swept": False, "reason": "No pending cleared revenue events."}
+
+        total_cents = sum(r["gross_cents"] for r in rows)
+        timestamp = datetime.now(timezone.utc).isoformat()
+        prefix = "FHB" if primary_available else "KFCU"
+        batch_id = f"{prefix}-SWEEP-{int(time.time())}"
+        hashes_joined = "|".join(r["record_hash"] for r in rows)
+        batch_hash = hashlib.sha256(f"{batch_id}|{target_bank}|{total_cents}|{hashes_joined}".encode("utf-8")).hexdigest()
+
+        conn.execute(
+            """
 cat << 'EOF' > revenue_engine.py
 import hashlib
 import hmac
