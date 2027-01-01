@@ -1,3 +1,39 @@
+mkdir -p .github/workflows
+
+cat << 'EOF' > .github/workflows/pra_audit.yml
+name: Pacific Rim Auctions Codebase Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run automated repository audit
+        run: python3 audit_repo.py
+
+      - name: Upload audit report log
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report-log
+          path: audit_report.json
+EOF
+
+git add .github/workflows/pra_audit.yml
+git commit -m "Automate codebase audit on every push via GitHub Actions"
+git push origin main
 cat << 'EOF' > audit_repo.py
 import ast
 import json
