@@ -1,3 +1,112 @@
+cat << 'EOF' > repair_repo.py
+import ast
+import json
+import re
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(".")
+BACKUP_DIR = ROOT / f".backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+SCAN_EXTS = {".py", ".js", ".json", ".yml", ".yaml"}
+
+# Rogue patterns to quarantine (comment out safely rather than blindly deleting)
+QUARANTINE_PATTERNS = [
+    (r"\b(demo|mock|fake|dummy|test_lot|simulate|simulation)\b", "Quarantined demo/mock/simulation logic"),
+    (r"\b(payout|withdraw|disburse|send_funds|transfer_out)\b", "Quarantined outbound payout logic (receive_only enforced)"),
+]
+
+def create_backup():
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    for path in ROOT.rglob("*"):
+        if any(part in SKIP_DIRS or part.startswith(".backup_") for part in path.parts) or not path.is_file():
+            continue
+        if path.suffix in SCAN_EXTS:
+            dest = BACKUP_DIR / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, dest)
+    print(f"[BACKUP] Full snapshot saved to {BACKUP_DIR}")
+
+def repair_codebase():
+    create_backup()
+    changes = []
+    unfixable_syntax = []
+
+    for path in ROOT.rglob("*"):
+        if any(part in SKIP_DIRS or part.startswith(".backup_") for part in path.parts) or not path.is_file():
+            continue
+        if path.suffix not in SCAN_EXTS or path.name in {"audit_repo.py", "repair_repo.py"}:
+            continue
+
+        original = path.read_text(encoding="utf-8", errors="replace")
+        lines = original.splitlines()
+        new_lines = []
+        file_modified = False
+
+        # Safe line-by-line quarantine for Python and JS files
+        if path.suffix in {".py", ".js"}:
+            comment_prefix = "#" if path.suffix == ".py" else "//"
+            for idx, line in enumerate(lines, start=1):
+                stripped = line.strip()
+                if not stripped or stripped.startswith(comment_prefix):
+                    new_lines.append(line)
+                    continue
+
+                matched_reason = None
+                for pattern, reason in QUARANTINE_PATTERNS:
+                    if re.search(pattern, line, re.IGNORECASE):
+                        matched_reason = reason
+                        break
+
+                if matched_reason:
+                    indent = line[:len(line) - len(line.lstrip())]
+                    quarantined = f"{indent}{comment_prefix} [QUARANTINED - {matched_reason}] {stripped}"
+                    new_lines.append(quarantined)
+                    file_modified = True
+                    changes.append(f"{path}:{idx} -> {matched_reason}\n   OLD: {stripped}\n   NEW: {quarantined.strip()}")
+                else:
+                    new_lines.append(line)
+        else:
+            new_lines = lines
+
+        updated_text = "\n".join(new_lines) + ("\n" if original.endswith("\n") else "")
+
+        # Verify Python syntax after quarantine; revert file if commenting broke block indentation
+        if path.suffix == ".py" and file_modified:
+            try:
+                ast.parse(updated_text, filename=str(path))
+                path.write_text(updated_text, encoding="utf-8")
+            except SyntaxError as e:
+                unfixable_syntax.append(f"{path} (Line {e.lineno}): Needs manual structural repair - {e.msg}")
+        elif file_modified:
+            path.write_text(updated_text, encoding="utf-8")
+
+        # Check remaining Python files for pre-existing syntax breaks
+        if path.suffix == ".py" and not file_modified:
+            try:
+                ast.parse(original, filename=str(path))
+            except SyntaxError as e:
+                unfixable_syntax.append(f"{path} (Line {e.lineno}): SyntaxError - {e.msg}")
+
+    report_lines = [
+        "=== PACIFIC RIM AUCTIONS: SAFE REPAIR SUMMARY ===",
+        f"Quarantined / Aligned Lines : {len(changes)}",
+        f"Files Needing Structural Fix: {len(unfixable_syntax)}",
+        "\n--- CHANGES MADE ---",
+        *changes,
+        "\n--- FILES NEEDING MANUAL STRUCTURAL REPAIR ---",
+        *unfixable_syntax,
+    ]
+    Path("repair_report.txt").write_text("\n".join(report_lines), encoding="utf-8")
+    print("\n".join(report_lines[:30]))
+    print("\nFull repair log saved to: repair_report.txt")
+
+if __name__ == "__main__":
+    repair_codebase()
+EOF
+
+python3 repair_repo.py
 cat << 'EOF' > audit_repo.py
 import ast
 import json
