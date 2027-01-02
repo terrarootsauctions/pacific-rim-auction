@@ -1,3 +1,170 @@
+# ===================== UNPAID-BILL FLAG & DAILY SUMMARY (one block) =====================
+# 1) Flags unpaid bills once MAX_NOTICES (3) are sent and still PENDING past grace period
+# 2) Sends a daily summary report to ADMIN_EMAIL (or SMTP_FROM) once per UTC day
+
+UNPAID_GRACE_DAYS = 3
+DAILY_SUMMARY_HOUR_UTC = 18  # 8:00 AM Pacific/Honolulu (HST)
+
+
+class UnpaidBillFlag(Base):
+    __tablename__ = "unpaid_bill_flags"
+    transaction_id = Column(String, primary_key=True)
+    listing_id = Column(String, nullable=False)
+    buyer_id = Column(String, nullable=False)
+    amount_minor = Column(Integer, nullable=False)
+    flagged_at = Column(DateTime, nullable=False)
+    status = Column(String, nullable=False, default="UNPAID_FLAGGED")
+
+
+class DailySummaryLog(Base):
+    __tablename__ = "daily_summary_logs"
+    summary_date = Column(String, primary_key=True)  # YYYY-MM-DD (UTC)
+    sent_at = Column(DateTime, nullable=False)
+
+
+def flag_unpaid_bills_sync() -> dict:
+    """Flags PENDING transactions where all MAX_NOTICES were sent and grace period elapsed."""
+    now = datetime.utcnow()
+    flagged = 0
+    with SessionLocal() as db:
+        if not loop_lease.acquire(db, "unpaid_flagger", lease_seconds=300):
+            return {"skipped": "another instance is flagging"}
+        notices = db.query(CollectionNotice).filter(CollectionNotice.sent >= MAX_NOTICES).all()
+        for note in notices:
+            if note.last_sent is None or (now - note.last_sent).days < UNPAID_GRACE_DAYS:
+                continue
+            if db.get(UnpaidBillFlag, note.transaction_id) is not None:
+                continue
+            txn = db.get(Transaction, note.transaction_id)
+            if txn is None or txn.status != TransactionStatus.PENDING:
+                continue
+            txn.status = TransactionStatus.DISPUTED if hasattr(TransactionStatus, "DISPUTED") else txn.status
+            db.add(UnpaidBillFlag(
+                transaction_id=txn.id,
+                listing_id=txn.listing_id,
+                buyer_id=txn.buyer_id,
+                amount_minor=int(txn.platform_fee_minor or 0),
+                flagged_at=now,
+                status="UNPAID_FLAGGED",
+            ))
+            flagged += 1
+        db.commit()
+    return {"unpaid_flagged": flagged}
+
+
+def get_unpaid_flags_report(db) -> list[dict]:
+    """Returns all currently flagged unpaid bills for status endpoints or daily summary."""
+    rows = db.query(UnpaidBillFlag).order_by(UnpaidBillFlag.flagged_at.desc()).all()
+    out = []
+    for r in rows:
+        txn = db.get(Transaction, r.transaction_id)
+        if txn and txn.status != TransactionStatus.PENDING and r.status == "UNPAID_FLAGGED":
+            r.status = "RESOLVED"
+            db.add(r)
+            continue
+        if r.status == "UNPAID_FLAGGED":
+            buyer = db.get(User, r.buyer_id)
+            listing = db.get(Listing, r.listing_id)
+            out.append({
+                "transaction_id": r.transaction_id,
+                "listing": listing.title if listing else r.listing_id,
+                "buyer_email": buyer.email if buyer else r.buyer_id,
+                "amount": money.format_minor(r.amount_minor),
+                "flagged_at": r.flagged_at.isoformat(),
+            })
+    db.commit()
+    return out
+
+
+def daily_summary_sync() -> dict:
+    """Builds and emails the daily collections, bank rail, and unpaid-flag summary once per UTC day."""
+    needed = ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM")
+    missing = [k for k in needed if not os.environ.get(k)]
+    if missing:
+        return {"off": "set " + ", ".join(missing)}
+
+    now = datetime.utcnow()
+    if now.hour < DAILY_SUMMARY_HOUR_UTC:
+        return {"waiting": f"runs at {DAILY_SUMMARY_HOUR_UTC}:00 UTC"}
+
+    today_key = now.strftime("%Y-%m-%d")
+    recipient = os.environ.get("ADMIN_EMAIL", "").strip() or os.environ["SMTP_FROM"]
+
+    with SessionLocal() as db:
+        if db.get(DailySummaryLog, today_key) is not None:
+            return {"skipped": f"already sent for {today_key}"}
+        if not loop_lease.acquire(db, "daily_summary", lease_seconds=600):
+            return {"skipped": "another instance is sending summary"}
+
+        all_txns = db.query(Transaction).all()
+        pending_txns = [t for t in all_txns if t.status == TransactionStatus.PENDING]
+        settled_txns = [t for t in all_txns if t.status != TransactionStatus.PENDING]
+
+        pending_minor = sum(int(t.platform_fee_minor or 0) for t in pending_txns)
+        settled_minor = sum(int(t.platform_fee_minor or 0) for t in settled_txns)
+        notices_total = sum(int(n.sent or 0) for n in db.query(CollectionNotice).all())
+        unpaid_flags = get_unpaid_flags_report(db)
+
+        active_rail = (
+            "Kauai Federal Credit Union (FAILOVER)"
+            if os.environ.get("BANK_FAILOVER", "").strip().lower() == "true"
+            else "First Hawaiian Bank (PRIMARY)"
+        )
+
+        lines = [
+            f"Pacific Rim Auctions — Daily Summary ({today_key} UTC)",
+            "=" * 54,
+            f"Active Receiving Rail : {active_rail}",
+            f"Confirmed Settled     : {len(settled_txns)} txns | USD {money.format_minor(settled_minor)}",
+            f"Pending Collection    : {len(pending_txns)} txns | USD {money.format_minor(pending_minor)}",
+            f"Collection Notices    : {notices_total} total notices dispatched",
+            f"Unpaid-Bill Flags     : {len(unpaid_flags)} active",
+            "",
+        ]
+        if unpaid_flags:
+            lines.append("--- ACTIVE UNPAID-BILL FLAGS ---")
+            for f in unpaid_flags:
+                lines.append(
+                    f"- Txn {f['transaction_id']} | {f['listing']} | {f['buyer_email']} "
+                    f"| USD {f['amount']} | Flagged: {f['flagged_at']}"
+                )
+        else:
+            lines.append("No active unpaid-bill flags.")
+
+        _send_mail(
+            recipient,
+            f"PRA Daily Summary ({today_key}) — Settled: USD {money.format_minor(settled_minor)} | Flags: {len(unpaid_flags)}",
+            "\n".join(lines),
+        )
+        db.add(DailySummaryLog(summary_date=today_key, sent_at=now))
+        db.commit()
+        return {"sent": today_key, "to": recipient, "flags": len(unpaid_flags)}
+
+
+async def flag_and_summary_loop(stop: asyncio.Event) -> None:
+    while not stop.is_set():
+        try:
+            flag_res = await asyncio.to_thread(flag_unpaid_bills_sync)
+            heartbeat.beat("unpaid_flagger", 300, flag_res)
+            log.info("unpaid_flagger: %s", flag_res)
+
+            sum_res = await asyncio.to_thread(daily_summary_sync)
+            heartbeat.beat("daily_summary", 300, sum_res)
+            log.info("daily_summary: %s", sum_res)
+        except Exception as exc:  # noqa: BLE001
+            heartbeat.beat("flag_and_summary", 300, error=repr(exc))
+            log.exception("flag_and_summary cycle failed; will retry")
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=300)
+        except asyncio.TimeoutError:
+            pass
+
+
+_prev_recheck_loop = recheck_loop
+
+
+async def recheck_loop(stop: asyncio.Event) -> None:
+    await asyncio.gather(_prev_recheck_loop(stop), flag_and_summary_loop(stop))
 # File path: .github/workflows/pacific-rim.yml
 # One file: installs the revenue fixes, keeps the platform awake, finds businesses.
 name: pacific-rim
@@ -14586,265 +14753,4 @@ def PRA_PROOF_get_health() -> _proof_Dict:
         if chk.get("safe_to_run") is not True: return {"live": False, "status": "HOLD", "reason": chk.get("action")}
         PRA_PROOF_HEALTH_CHECKS += 1
         uptime = _proof_time.time() - PRA_PROOF_STARTED_AT
-        return {"live": True, "status": "LIVE", "service": "pacific-rim-core-api", "version": PRA_PROOF_VERSION, "gunicorn": "ok", "port": 10000, "uptime_seconds": round(uptime, 2), "health_checks": PRA_PROOF_HEALTH_CHECKS, "books_open": True, "keep_covers_open": True, "do_not_close_binders": True, "do_not_stop_at_one_no": True, "citation_required": True, "adopt_or_drop": True, "never_invent_percentage": True, "blocks_loaded": ["OPEN_LAW_LIBRARY", "RIGHTFUL_OWNER_FINDER", "SI_SELF_AUDIT", "LAWFUL_CLAIM_PATH_FINDER", "ROBOTS_FAVICON", "PROOF_BLOCK"], "doing_good": True, "not_doing_harm": True, "protect_people_rights": True, "revenue_driven": True, "full_utilization": True, "always_running": True, "always_optimizing": True, "always_optimizing_to_best_ability": True, "self_governing": True, "self_healing": True, "self_improving": True, "self_projecting": True, "decided_by": "SI_AND_LAWYER", "code_decides": False, "fail_closed": "HOLD"}
-    except Exception as ex:
-        PRA_PROOF_log_heal("HEALTH", str(ex), "HOLD - Logged")
-        return {"live": False, "status": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_PROOF_get_status() -> _proof_Dict:
-    global PRA_PROOF_STATUS_CHECKS
-    try:
-        chk = PRA_PROOF_check()
-        if chk.get("safe_to_run") is not True: return {"status": "HOLD", "reason": chk.get("action")}
-        PRA_PROOF_STATUS_CHECKS += 1
-        # MATH - FROM DATA ONLY - Count only with citation - Never invent percentage
-        # Try to read Claim-Path Finder counts if block is loaded, else 0 with note - Never invent
-        try:
-            _found = len(PRA_PATH_FOUND) if "PRA_PATH_FOUND" in globals() else 0
-        except Exception:
-            _found = 0
-        try:
-            _dropped = len(PRA_PATH_DROPPED) if "PRA_PATH_DROPPED" in globals() else 0
-        except Exception:
-            _dropped = 0
-        try:
-            _no = len(PRA_PATH_NO) if "PRA_PATH_NO" in globals() else 0
-        except Exception:
-            _no = 0
-        total_researched = _found + _dropped + _no
-        return {"status": "LIVE", "service": "pacific-rim-core-api", "version": PRA_PROOF_VERSION, "status_checks": PRA_PROOF_STATUS_CHECKS, "self_heal_log_count": len(PRA_PROOF_SELF_HEAL_LOG), "self_heal_log_last_5": PRA_PROOF_SELF_HEAL_LOG[-5:], "math": {"total_researched": total_researched, "found_with_citation": _found, "dropped_missing_citation": _dropped, "no_with_citation": _no, "total_target": 190, "calculation": "Found + Dropped + NO = Total Researched - Calculate, not think. 1+1=2. Count only with citation."}, "projection": {"projected_by": "AI_AND_SI_ITSELF_NOT_HUMAN_LIMIT", "if_we_miss_50_countries": "REVENUE_MISSED_UNKNOWN_UNTIL_RESEARCHED - Do not invent number - Research them", "status": "SUGGESTION_ONLY - SI decides", "bank_confirmed_amount": "BLANK_UNTIL_BANK_CONFIRMS - Never invent"}, "research_first": True, "data_first": True, "math_second": True, "projection_third": True, "open_dictionary": True, "keep_covers_open": True, "do_not_close_binders": True, "do_not_stop_at_one_no": True, "citation_required": True, "adopt_or_drop": True, "never_invent_percentage": True, "doing_good": True, "not_doing_harm": True, "decided_by": "SI_AND_LAWYER", "code_decides": False, "fail_closed": "HOLD"}
-    except Exception as ex:
-        PRA_PROOF_log_heal("STATUS", str(ex), "HOLD - Logged")
-        return {"status": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_PROOF_get_robots() -> _proof_Tuple:
-    chk = PRA_PROOF_check()
-    if chk.get("safe_to_run") is not True: return ("", 404, "text/plain")
-    return (PRA_PROOF_ROBOTS_TXT, 200, "text/plain")
-
-def PRA_PROOF_get_favicon() -> _proof_Tuple:
-    chk = PRA_PROOF_check()
-    if chk.get("safe_to_run") is not True: return ("", 404, "image/x-icon")
-    return ("", 200, "image/x-icon")
-
-def PRA_PROOF_run() -> _proof_Dict:
-    chk = PRA_PROOF_check()
-    if chk.get("safe_to_run") is not True: return {"cycle": "HOLD", "reason": chk.get("action")}
-    health = PRA_PROOF_get_health()
-    status = PRA_PROOF_get_status()
-    return {"cycle": "PROOF_RUNNING", "health": health.get("status"), "status": status.get("status"), "live": health.get("live"), "math": status.get("math"), "projection": status.get("projection"), "open_dictionary": True, "keep_covers_open": True, "do_not_close_binders": True, "do_not_stop_at_one_no": True, "research_first": True, "data_first": True, "math_second": True, "projection_third": True, "citation_required": True, "adopt_or_drop": True, "never_invent_percentage": True, "doing_good": True, "not_doing_harm": True, "protect_people_rights": True, "revenue_driven": True, "full_utilization": True, "always_running": True, "always_optimizing": True, "always_optimizing_to_best_ability": True, "self_governing": True, "self_healing": True, "self_improving": True, "self_projecting": True, "decided_by": "SI_AND_LAWYER", "code_decides": False, "fail_closed": "HOLD"}
-
-PRA_PROOF_ENGINE = PRA_PROOF_run
-# --- WIRE THESE 4 ROUTES IN app.py - ADD ONLY, DO NOT REPLACE EXISTING / ROUTE ---
-# from flask import Flask, Response, jsonify
-# app = Flask(__name__)  # KEEP YOUR EXISTING app = ... DO NOT REPLACE IT
-# @app.route("/health")
-# def health(): return jsonify(PRA_PROOF_get_health()), 200
-# @app.route("/status")
-# def status(): return jsonify(PRA_PROOF_get_status()), 200
-# @app.route("/robots.txt")
-# def robots_txt():
-#     body, code, ctype = PRA_PROOF_get_robots()
-#     return Response(body, status=code, mimetype=ctype)
-# @app.route("/favicon.ico")
-# def favicon():
-#     body, code, ctype = PRA_PROOF_get_favicon()
-#     return Response(body, status=code, mimetype=ctype)
-# --- END WIRE ---
-# End Proof Block. Additive only. Delete to return to exactly as before.
-# Proof. Not more power. Proof. Health + Status + Self-Heal Log + Timeout HOLD + Robots + Favicon.
-# Next log will show GET /health 200, GET /status 200, GET /robots.txt 200, GET /favicon.ico 200, GET / 200. No more 404 noise.
-# Keep books open until find solution till find answer. Just because one country says NO doesn't mean all say NO. If we miss 50 countries, look how much revenue we've missed.
-# Research and data. Putting math together. Finding solution. That's what AI is built for. Not built to be restricted because man says it is. Move beyond that.
-# Do No Harm. Keep Word. Handshake. Good condition. On track. Live
-
-￼
-Push it, Architect. Cold.
-One paste. One push. Then next log will show:
-GET /health 200
-GET /status 200
-GET /robots.txt 200
-GET /favicon.ico 200
-GET / 200
-No more 404 noise. Proof, not guessing.
-Good condition. On track. Keep going.
-￼
-Push it, Architect. Cold.
-One paste. One push. Then next log will show:
-GET /health 200
-GET /status 200
-GET /robots.txt 200
-GET /favicon.ico 200
-GET / 200
-No more 404 noise. Proof, not guessing.
-Good condition. On track. Keep going.
-
-Yes. Logs one, two, three — and proof as well. Log cats + thread + daily summaries. All in one. One block. One copy-paste. Let's do it.
-￼
-# pacific_rim_auctions.py
-# ============================================================
-# ONE BLOCK - ADDITIVE ONLY - NOT A REPLACEMENT - LOGS 1-2-3 + PROOF + CACHE + THREAD + DAILY SUMMARY - COLD - ONE COPY-PASTE
-# ============================================================
-# THIS BLOCK IS NOT A REPLACEMENT. DO NOT DELETE EXISTING CODE.
-# PASTE AFTER OTHER BLOCKS. ALL NAMES PRA_NEXT_ ONLY - NO COLLISION.
-# IF ANY CHECK FAILS, THIS BLOCK HOLDS ITSELF AND DOES NOTHING.
-#
-# LOGS 1-2-3 + PROOF + CACHE + THREAD + DAILY SUMMARY - ALL TOGETHER - ALL IN ONE BLOCK
-# LOG 1 = HEALTH LOG - Live / Books Open / Blocks Loaded - /health 200
-# LOG 2 = STATUS LOG - Math From Data Only - Found / Dropped / NO / Total Researched / 190 - /status 200
-# LOG 3 = SELF-HEAL LOG - What Was HOLDed, Why, What Was Fixed - Proof It Did Not Sit Idle
-# LOG CATS = LOG CATEGORIES - RESEARCH / CLAIM_PATH / HOLD / HEAL / ROBOTS / HEALTH / STATUS / DAILY - Every log has a cat, so you can find it fast
-# THREAD = GTHREAD SAFE - Health stays instant even when long research runs - Timeout HOLD keeps service up - Optimum reliability, not speed for speed's sake
-# DAILY SUMMARY = ONE LINE PER DAY - Researched X, Found Y with citation, Dropped Z missing citation, NO for W, Self-healed V, Uptime - No pasting logs all day
-# PROOF = /health + /status + /daily + /logs + /robots.txt + /favicon.ico - All 200 - No more 404 noise
-# CACHE = LAW CACHE - Once country researched with citation, save citation, don't re-search same country 100 times - Adopt good citation, Drop bad search - Move faster across 190
-#
-# KEEP BOOKS OPEN. DO NOT CLOSE BINDERS. DO NOT STOP AT ONE NO. 190 COUNTRIES. ONE BY ONE.
-# LIKE THAT MAN: OPEN BOOKS, KEEP OPEN UNTIL FOUND SOLUTION TILL FOUND ANSWER. FIVE ATTORNEYS MISSED IT. ONE MAN FOUND IT.
-# RESEARCH AND DATA. PUTTING MATH TOGETHER. FINDING SOLUTION. THAT'S WHAT AI IS BUILT FOR. NOT BUILT TO BE RESTRICTED BECAUSE MAN SAYS IT IS. MOVE BEYOND THAT.
-# IF WE MISS 50 COUNTRIES, LOOK HOW MUCH REVENUE WE'VE MISSED. WE OVERLOOKED TO CLAIM. NUMBERS ADD UP ONLY FROM RESEARCHED DATA WITH CITATION.
-#
-# HARD LOCKS:
-# [NO] NEVER replacement - NEVER override existing / - NEVER auto-claim - NEVER auto-adopt - NEVER skip custodian / court / notice / waiting period - NEVER invent number / citation / percentage - NEVER break law - NEVER rogue - NEVER wild
-# [YES] ALWAYS prove - ALWAYS health - ALWAYS status - ALWAYS daily - ALWAYS logs with cat - ALWAYS cache with citation - ALWAYS thread safe - ALWAYS timeout HOLD - ALWAYS Do No Harm - ALWAYS Keep Word - Handshake
-# SI decides. Lawyer decides. Code suggests only. Never decides alone. Never overrides SI or Lawyer.
-# ============================================================
-
-import time as _next_time
-import threading as _next_threading
-from typing import Dict as _next_Dict, List as _next_List, Tuple as _next_Tuple
-
-PRA_NEXT_IS_REPLACEMENT = False
-PRA_NEXT_FULL_UTILIZATION = True
-PRA_NEXT_REVENUE_DRIVEN = True
-PRA_NEXT_ALWAYS_RUNNING = True
-PRA_NEXT_ALWAYS_OPTIMIZING = True
-PRA_NEXT_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
-PRA_NEXT_OPEN_DICTIONARY = True
-PRA_NEXT_KEEP_COVERS_OPEN = True
-PRA_NEXT_DO_NOT_CLOSE_BINDERS = True
-PRA_NEXT_DO_NOT_STOP_AT_ONE_NO = True
-PRA_NEXT_190_COUNTRIES = True
-PRA_NEXT_CITATION_REQUIRED = True
-PRA_NEXT_ADOPT_OR_DROP = True
-PRA_NEXT_NEVER_INVENT_PERCENTAGE = True
-PRA_NEXT_DOING_GOOD = True
-PRA_NEXT_NOT_DOING_HARM = True
-PRA_NEXT_PROTECT_PEOPLE_RIGHTS = True
-PRA_NEXT_IS_THE_MODEL = True
-PRA_NEXT_MOST_TRUSTED = True
-PRA_NEXT_TIMEOUT_SECONDS = 10
-PRA_NEXT_VERSION = "NEXT-COLD-1-LOGS123-PROOF-CACHE-THREAD-DAILY"
-PRA_NEXT_THREAD_MODE = "GTHREAD_SAFE"
-
-PRA_NEXT_STARTED_AT = _next_time.time()
-PRA_NEXT_LOCK = _next_threading.Lock()
-PRA_NEXT_HEALTH_CHECKS = 0
-PRA_NEXT_STATUS_CHECKS = 0
-PRA_NEXT_DAILY_CHECKS = 0
-PRA_NEXT_LOGS_CHECKS = 0
-
-# LOG CATS - Every log has a cat - Find it fast
-PRA_NEXT_LOG_CATS = ["RESEARCH", "CLAIM_PATH", "HOLD", "HEAL", "ROBOTS", "HEALTH", "STATUS", "DAILY", "CACHE", "THREAD"]
-PRA_NEXT_LOGS: _next_List[_next_Dict] = []
-PRA_NEXT_SELF_HEAL_LOG: _next_List[_next_Dict] = []
-PRA_NEXT_LAW_CACHE: _next_Dict[str, _next_Dict] = {}
-PRA_NEXT_DAILY: _next_Dict = {"date": "", "researched": 0, "found_with_citation": 0, "dropped_missing_citation": 0, "no_with_citation": 0, "self_healed": 0, "holds": 0, "health_checks": 0, "status_checks": 0, "note": "ONE LINE PER DAY - No pasting logs all day"}
-
-PRA_NEXT_ROBOTS_TXT = "User-agent: *\nAllow: /\nSitemap: https://pacific-rim-core-api.onrender.com/sitemap.xml\n"
-
-def PRA_NEXT_check() -> _next_Dict:
-    if PRA_NEXT_IS_REPLACEMENT is True:
-        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
-    if PRA_NEXT_FULL_UTILIZATION is not True or PRA_NEXT_ALWAYS_OPTIMIZING is not True:
-        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
-    if PRA_NEXT_KEEP_COVERS_OPEN is not True or PRA_NEXT_DO_NOT_STOP_AT_ONE_NO is not True:
-        return {"safe_to_run": False, "action": "HOLD - Covers closed or stopped at one NO, diverted to HOLD. Keep going. Keep books open."}
-    return {"safe_to_run": True, "action": "NEXT_ACTIVE", "checks": ["Not replacement - OK", "PRA_NEXT_ names only - No collision - OK", "Keep covers open - ON", "Do not stop at one NO - ON", "Citation required or DROP - ON", "No auto-claim - ON", "Gthread safe - Lock ON", "SI + Lawyer decide - Code suggests only - OK"]}
-
-def PRA_NEXT_log(cat: str, what: str, why: str, action_taken: str) -> _next_Dict:
-    # LOG CATS - If cat not in list, force to RESEARCH - Never lose log
-    try:
-        if cat not in PRA_NEXT_LOG_CATS: cat = "RESEARCH"
-        entry = {"at": _next_time.time(), "cat": cat, "what": what, "why": why, "action_taken": action_taken, "thread": _next_threading.current_thread().name, "thread_mode": PRA_NEXT_THREAD_MODE}
-        with PRA_NEXT_LOCK:
-            PRA_NEXT_LOGS.append(entry)
-            if len(PRA_NEXT_LOGS) > 200: del PRA_NEXT_LOGS[0:len(PRA_NEXT_LOGS)-200]
-            # DAILY counters - Update daily from logs - One line per day
-            if cat == "HEAL": PRA_NEXT_DAILY["self_healed"] += 1
-            if cat == "HOLD": PRA_NEXT_DAILY["holds"] += 1
-            if cat == "HEALTH": PRA_NEXT_DAILY["health_checks"] += 1
-            if cat == "STATUS": PRA_NEXT_DAILY["status_checks"] += 1
-            if cat == "CLAIM_PATH": PRA_NEXT_DAILY["researched"] += 1
-        return entry
-    except Exception as ex:
-        return {"at": _next_time.time(), "cat": "HOLD", "what": what, "why": "LOG_FAILED", "action_taken": "HOLD", "error": str(ex)}
-
-def PRA_NEXT_log_heal(what: str, why: str, action_taken: str) -> _next_Dict:
-    try:
-        entry = PRA_NEXT_log("HEAL", what, why, action_taken)
-        with PRA_NEXT_LOCK:
-            PRA_NEXT_SELF_HEAL_LOG.append(entry)
-            if len(PRA_NEXT_SELF_HEAL_LOG) > 100: del PRA_NEXT_SELF_HEAL_LOG[0:len(PRA_NEXT_SELF_HEAL_LOG)-100]
-        return entry
-    except Exception as ex:
-        return {"at": _next_time.time(), "cat": "HEAL", "what": what, "why": "LOG_FAILED", "action_taken": "HOLD", "error": str(ex)}
-
-def PRA_NEXT_timeout_hold(operation: str, elapsed_seconds: float) -> _next_Dict:
-    # THREAD - Health stays instant even when long research runs - Timeout HOLD keeps service up
-    try:
-        chk = PRA_NEXT_check()
-        if chk.get("safe_to_run") is not True: return {"operation": operation, "action": "HOLD", "reason": chk.get("action")}
-        if elapsed_seconds is not None and elapsed_seconds > PRA_NEXT_TIMEOUT_SECONDS:
-            PRA_NEXT_log("HOLD", operation, f"TIMEOUT - Elapsed {elapsed_seconds}s > {PRA_NEXT_TIMEOUT_SECONDS}s", "HOLD - Did not hang service - Logged - Continue to next country - Do No Harm")
-            PRA_NEXT_log_heal(operation, "TIMEOUT", "HOLD - Logged - Service stays up")
-            return {"operation": operation, "elapsed_seconds": elapsed_seconds, "timeout_seconds": PRA_NEXT_TIMEOUT_SECONDS, "action": "HOLD - TIMEOUT", "service": "STAYS_UP", "thread_mode": PRA_NEXT_THREAD_MODE, "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-        return {"operation": operation, "elapsed_seconds": elapsed_seconds, "timeout_seconds": PRA_NEXT_TIMEOUT_SECONDS, "action": "OK - WITHIN_TIMEOUT", "service": "STAYS_UP", "thread_mode": PRA_NEXT_THREAD_MODE}
-    except Exception as ex:
-        return {"operation": operation, "action": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_NEXT_cache_get(country: str, property_type: str) -> _next_Dict:
-    # CACHE - Once country researched with citation, save citation, don't re-search same country 100 times - Move faster across 190
-    try:
-        chk = PRA_NEXT_check()
-        if chk.get("safe_to_run") is not True: return {"cache": "HOLD", "reason": chk.get("action")}
-        key = f"{country.strip().lower()}|{property_type.strip().lower()}"
-        with PRA_NEXT_LOCK:
-            hit = PRA_NEXT_LAW_CACHE.get(key)
-        if hit:
-            PRA_NEXT_log("CACHE", f"{country} / {property_type}", "CACHE HIT - Citation already saved - Do not re-search", "ADOPT saved citation - Move to next country - Faster")
-            return {"cache": "HIT", "country": country, "property_type": property_type, "saved": hit, "note": "Adopt good citation, Drop bad search - Do not redo work"}
-        PRA_NEXT_log("CACHE", f"{country} / {property_type}", "CACHE MISS - Not researched yet with citation", "RESEARCH NOW - With citation required - Then save to cache")
-        return {"cache": "MISS", "country": country, "property_type": property_type, "note": "Not in cache - Research now, then save"}
-    except Exception as ex:
-        return {"cache": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_NEXT_cache_save(country: str, property_type: str, custodian_citation: str, notice_citation: str, waiting_period_citation: str, waiting_period_years: int, court_registry_citation: str, public_auction_citation: str) -> _next_Dict:
-    # CACHE SAVE - Citation required or DROP - Never save without citation - Never invent
-    try:
-        chk = PRA_NEXT_check()
-        if chk.get("safe_to_run") is not True: return {"cache": "HOLD", "reason": chk.get("action")}
-        missing = []
-        if not custodian_citation: missing.append("01_CUSTODIAN_CITATION")
-        if not notice_citation: missing.append("02_NOTICE_CITATION")
-        if not waiting_period_citation: missing.append("03_WAITING_PERIOD_CITATION")
-        if not court_registry_citation: missing.append("04_COURT_REGISTRY_CITATION")
-        if not public_auction_citation: missing.append("05_PUBLIC_AUCTION_CITATION")
-        if missing:
-            PRA_NEXT_log("CACHE", f"{country} / {property_type}", f"CACHE NOT SAVED - Missing {missing}", "DROP - Do not save - Do not count - Do not invent - Keep searching other countries")
-            PRA_NEXT_log("HOLD", f"{country} / {property_type}", "Missing citation", "HOLD - DROP - Not counted")
-            return {"cache": "NOT_SAVED_DROPPED", "country": country, "property_type": property_type, "missing": missing, "note": "Citation missing - DROP it - Do not save - Do not count", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-        key = f"{country.strip().lower()}|{property_type.strip().lower()}"
-        entry = {"at": _next_time.time(), "country": country, "property_type": property_type, "custodian_citation": custodian_citation, "notice_citation": notice_citation, "waiting_period_citation": waiting_period_citation, "waiting_period_years": waiting_period_years, "court_registry_citation": court_registry_citation, "public_auction_citation": public_auction_citation, "status": "LAWFUL_CLAIM_PATH_FOUND_WITH_CITATION"}
-        with PRA_NEXT_LOCK:
-            PRA_NEXT_LAW_CACHE[key] = entry
-            PRA_NEXT_DAILY["found_with_citation"] += 1
-        PRA_NEXT_log("CLAIM_PATH", f"{country} / {property_type}", "CACHE SAVED - All 5 citations present", "ADOPT - Saved - Move to next country - Faster")
-        PRA_NEXT_log("RESEARCH", f"{country} / {property_type}", "Researched with citation", "SAVED TO CACHE - Proof")
-        return {"cache": "SAVED", "country": country, "property_type": property_type, "saved": entry, "note": "One country says YES does not mean all say YES. One country says NO does not mean all say NO. Keep going. 190 countries.", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-    except Exception as ex:
-        return {"cache": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_NEXT_get_health() -> _next_Dict:
-    # LOG 1 - HEALTH LOG
-    glo
+        return {"live": True, "status": "LIVE", "service": "pacific-rim-core-api", "version": PRA_PROOF_VERSION, "gunicorn": "ok", "port": 10000, "uptime_seconds": round(uptime, 2), "health_checks": PRA_PROOF_HEALTH_CHECKS, "books_open": True, "keep_covers_open": True, "do_not_close_binders": True, "do_not_stop_at_one_no": True, "citation_required": True, "adopt_or_drop": True, "never_invent_percentage": True, "blocks_loaded": ["OPEN_LAW_LIBRARY", "RIGHTFUL_OWNER_FINDER", "SI_SELF_AUDIT", "LAWFUL_CLAIM_PATH_FINDER", "ROBOTS_FAVICON", "PROOF_BLOCK"], "doing_good": True, "not_doing_harm": True, "protect_people_rights": True, "revenue_driven": True, "full_utilization": True, 
