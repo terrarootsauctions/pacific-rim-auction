@@ -1,4 +1,241 @@
 # File path: .github/workflows/pacific-rim.yml
+# One file: installs aggressive collection + unpaid-bill lockout + daily summary + admin endpoint, keeps platform awake, finds businesses.
+name: pacific-rim
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/pacific-rim.yml"]
+  schedule:
+    - cron: "*/10 * * * *"
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install-fixes:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install aggressive collection, bidder lockout, daily summary, and admin route
+        run: |
+          TARGET=backend/app/services/background.py
+
+          if grep -q "AGGRESSIVE COLLECTION V2" "$TARGET"; then
+            echo "Aggressive collection V2 already installed"
+          else
+            # Strip earlier generated blocks if present so V2 installs cleanly
+            python3 - "$TARGET" <<'PYCLEAN'
+          import sys
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+          marker = "# ===================== REVENUE FIXES (one block) ====================="
+          if marker in text:
+              text = text.split(marker)[0].rstrip() + "\n"
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(text)
+          PYCLEAN
+
+            cat >> "$TARGET" <<'PYFIX'
+
+
+          # ===================== AGGRESSIVE COLLECTION V2 (one block) =====================
+          # 1) 24-hour escalation cadence (3 notices + 1-day grace -> 3-day total lockout)
+          # 2) Escalating email copy (Invoice -> Overdue -> Final Demand)
+          # 3) Automatic buyer suspension on UnpaidBillFlag + auto-restore when paid
+          # 4) Bank failover (First Hawaiian Bank primary, Kauai FCU failover) + Daily Summary
+          import os
+          import smtplib
+          from email.message import EmailMessage
+
+          from sqlalchemy import Column, DateTime, Integer, String
+
+          from app.core.database import Base
+          from app.models.jurisdiction_node import JurisdictionNode, NodeStatus
+          from app.models.listing import Listing
+          from app.models.transaction import Transaction, TransactionStatus
+          from app.models.user import User
+          from app.services import follow_the_sun, money, outreach, payments
+          from app.services.fees import calculate_fee_minor_from_bps
+
+          MAX_NOTICES = 3
+          DAYS_BETWEEN_NOTICES = 1
+          UNPAID_GRACE_DAYS = 1
+          DAILY_SUMMARY_HOUR_UTC = 18  # 8:00 AM Pacific/Honolulu (HST)
+
+
+          class CollectionNotice(Base):
+              __tablename__ = "collection_notices"
+              transaction_id = Column(String, primary_key=True)
+              sent = Column(Integer, nullable=False, default=0)
+              last_sent = Column(DateTime, nullable=True)
+
+
+          class UnpaidBillFlag(Base):
+              __tablename__ = "unpaid_bill_flags"
+              transaction_id = Column(String, primary_key=True)
+              listing_id = Column(String, nullable=False)
+              buyer_id = Column(String, nullable=False)
+              amount_minor = Column(Integer, nullable=False)
+              flagged_at = Column(DateTime, nullable=False)
+              status = Column(String, nullable=False, default="UNPAID_FLAGGED")
+
+
+          class DailySummaryLog(Base):
+              __tablename__ = "daily_summary_logs"
+              summary_date = Column(String, primary_key=True)
+              sent_at = Column(DateTime, nullable=False)
+
+
+          # ---- Failover: First Hawaiian Bank is primary, Kauai FCU when switched on ----
+          _primary_instruction = payments.create_payment_instruction
+
+
+          def _instruction_with_failover(db, transaction) -> dict:
+              out = _primary_instruction(db, transaction)
+              if os.environ.get("BANK_FAILOVER", "").strip().lower() != "true":
+                  return out
+              routing = os.environ.get("KFCU_ROUTING_NUMBER", "").strip()
+              account = os.environ.get("KFCU_ACCOUNT_NUMBER", "").strip()
+              if not routing or not account:
+                  log.error("BANK_FAILOVER is on but the KFCU settings are empty; using primary")
+                  return out
+              out["pay_to"] = {
+                  "bank_name": "Kauai Federal Credit Union",
+                  "branch": "Lihue",
+                  "routing_number": routing,
+                  "account_number": account,
+              }
+              out["instructions"] = out["instructions"].replace("First Hawaiian Bank", "the receiving bank")
+              return out
+
+
+          payments.create_payment_instruction = _instruction_with_failover
+
+
+          # ---- Reply.io v3: sequences, and custom fields as a key/value list ----
+          def _add_contact(email, first_name=None, last_name=None, company=None, country=None, custom_fields=None) -> dict:
+              payload = {
+                  "email": email,
+                  "firstName": first_name,
+                  "lastName": last_name,
+                  "company": company,
+                  "country": country,
+                  "customFields": [{"key": k, "value": str(v)} for k, v in (custom_fields or {}).items() if v],
+              }
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/contacts",
+                  json={k: v for k, v in payload.items() if v},
+              )
+
+
+          def _add_to_sequence(contact_id, campaign_id: str) -> dict:
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/contacts",
+                  json={"contactId": int(contact_id)},
+              )
+
+
+          def _sequence_stats(campaign_id: str) -> dict:
+              return outreach._request("GET", f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/stats")
+
+
+          outreach.add_contact = _add_contact
+          outreach.add_contact_to_campaign = _add_to_sequence
+          outreach.get_campaign_stats = _sequence_stats
+
+
+          # ---- Countries with states had no country-wide record, so those assets never listed ----
+          def _add_country_records() -> int:
+              import pycountry
+              with SessionLocal() as db:
+                  have = {r[0] for r in db.query(JurisdictionNode.country_code).filter(JurisdictionNode.region_code.is_(None))}
+                  new = [
+                      JurisdictionNode(country_code=c.alpha_2, country_name=c.name, status=NodeStatus.PENDING_REVIEW)
+                      for c in pycountry.countries
+                      if c.alpha_2 not in have
+                  ]
+                  db.add_all(new)
+                  db.commit()
+                  return len(new)
+
+
+          def reminder_due(sent: int, last_sent, now: datetime) -> bool:
+              if sent >= MAX_NOTICES:
+                  return False
+              return last_sent is None or (now - last_sent).days >= DAYS_BETWEEN_NOTICES
+
+
+          def _awake(country) -> bool:
+              code = (country or "").strip().upper()
+              if follow_the_sun.country_timezones(code) and code != "US":
+                  return follow_the_sun.country_is_daytime(code)
+              return follow_the_sun.is_daytime("Pacific/Honolulu")
+
+
+          def _send_mail(to: str, subject: str, body: str) -> None:
+              msg = EmailMessage()
+              msg["From"] = os.environ["SMTP_FROM"]
+              msg["To"] = to
+              msg["Subject"] = subject
+              msg.set_content(body)
+              with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "2525")), timeout=30) as smtp:
+                  smtp.starttls()
+                  smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+                  smtp.send_message(msg)
+
+
+          def _set_buyer_lockout(db, buyer_id: str, locked: bool) -> None:
+              buyer = db.get(User, buyer_id)
+              if buyer is None:
+                  return
+              if hasattr(buyer, "is_active"):
+                  buyer.is_active = not locked
+              if hasattr(buyer, "compliance_hold"):
+                  buyer.compliance_hold = locked
+              if hasattr(buyer, "bidding_suspended"):
+                  buyer.bidding_suspended = locked
+              db.add(buyer)
+
+
+          def _transaction_for(db, listing):
+              """The winner's open transaction; creates it if none. None = nothing to bill."""
+              found = db.query(Transaction).filter(Transaction.listing_id == listing.id).order_by(Transaction.created_at).all()
+              if any(t.status != TransactionStatus.PENDING for t in found):
+                  return None
+              mine = [t for t in found if t.buyer_id == listing.winner_id]
+              if mine:
+                  return mine[0]
+              sale = int(listing.winning_bid_minor)
+              fee, bps = calculate_fee_minor_from_bps(sale, listing.platform_fee_rate_bps)
+              txn = Transaction(
+                  listing_id=listing.id,
+                  buyer_id=listing.winner_id,
+                  seller_id=listing.seller_id,
+                  entity_code="PRA_LLC",
+                  currency="USD",
+                  sale_amount_minor=sale,
+                  platform_fee_rate_bps=bps,
+                  platform_fee_minor=fee,
+              )
+              db.add(txn)
+              db.commit()
+              return txn
+
+
+          def _build_notice_copy(notice_num: int, listing, txn, info: dict) -> tuple[str, str]:
+              to = info["pay_to"]
+              amt = f"{info['currency']} {money.format_minor(txn.platform_fee_minor)}"
+              ref = info["payment_reference"]
+              bank_block = (
+                  f"Pay to: {to['bank_name']}, {to['branch']}\n"
+# File path: .github/workflows/pacific-rim.yml
 # One file: installs revenue fixes + unpaid-bill flag + daily summary + admin route, keeps platform awake, finds businesses.
 name: pacific-rim
 
@@ -14683,183 +14920,4 @@ def PRA_ROBOTS_get_favicon() -> tuple:
 #       return Response(content=body, status_code=status, media_type=ctype)
 #   @app.get("/favicon.ico")
 #   def favicon():
-#       body, status, ctype = PRA_ROBOTS_get_favicon()
-#       return Response(content=body, status_code=status, media_type=ctype)
-#
-# If you use Flask:
-#   @app.route("/robots.txt")
-#   def robots_txt():
-#       body, status, ctype = PRA_ROBOTS_get_robots()
-#       return Response(body, status=status, mimetype=ctype)
-#   @app.route("/favicon.ico")
-#   def favicon():
-#       body, status, ctype = PRA_ROBOTS_get_favicon()
-#       return Response(body, status=status, mimetype=ctype)
-#
-# End Robots + Favicon block. Additive only. Delete to return to exactly as before.
-
-￼
-What your logs prove:
-•  10:50:15 PM — GET / 200 — Service is up, answering, live on Render.
-•  03:49:47 AM — GET /robots.txt 404 from OAI-SearchBot — Bot looked for robots.txt, didn't find it. Now it will find it, 200.
-•  Favicon 404 — Cosmetic only. Now 200.
-Push that block. Your 404 noise goes away. Your service stays 200.
-Books open. Keep going.
-Now I see the full 2 days. This is even clearer, Architect.
-Your service is NOT crashing. It is redeploying.
-Read the words in order:
-1. Every start is clean
-Starting gunicorn 27.0.1
-Listening at: http://0.0.0.0:10000
-Using worker: sync
-Booting worker with pid: 25
-Control socket listening
-
-Starting gunicorn 27.0.1
-Listening at: http://0.0.0.0:10000
-Using worker: sync
-Booting worker with pid: 25
-Control socket listening
-HEAD / 200 0
-GET / 200 13
-
-That 200 13 is your root answering. Live. Every time.
-2. Every stop is a normal TERM, not a crash
-
-Handling signal: term
-Worker exiting (pid: 25)
-Shutting down: Master
-
-==> Running 'gunicorn app:app'
-==> Your service is live 🎉
-==> Available at your primary URL https://pacific-rim-core-api.onrender.com
-TERM = Render stopping the old worker to start a new deploy. Not an error. Not a fault. If it was a crash you would see Traceback, Error, Worker failed, Exit code. You have none of that in 2 days of logs.
-You had 4 restarts:
-•  Dec 28 23:44 — TERM → restart
-•  Dec 29 00:20 — TERM → restart
-•  Dec 29 10:19 — TERM → restart
-•  Dec 29 10:48 — TERM → restart
-•  Dec 29 12:48 — Deploying → Live
-That is you pushing code. That is Render doing what it should do.
-3. The only 404s left are the same two
-•  GET /favicon.ico 404 207 — every browser asks for it
-•  GET /robots.txt 404 207 — OAI-SearchBot at 11:49 AM Dec 29 and 03:49 AM Dec 30 asking again
-That is why we blocked the robots + favicon fix last turn. Push that block and those two lines go to 200.
-Bottom line from the logs, data first:
-•  Gunicorn: Starting OK
-•  Port: 10000 OK
-•  Root: 200 OK
-•  Crash: None
-•  Service: Live at https://pacific-rim-core-api.onrender.com
-Your app:app is running with gunicorn app:app. If your app.py is Flask, here is the exact wiring to paste — this is the only piece that was missing from the last block:
-# In app.py - ADD ONLY, DO NOT REPLACE YOUR EXISTING / ROUTE
-from flask import Flask, Response
-
-app = Flask(__name__)
-
-# ... KEEP YOUR EXISTING @app.route("/") ... DO NOT DELETE IT ...
-
-@app.route("/robots.txt")
-def robots_txt():
-    body, status, ctype = PRA_ROBOTS_get_robots()
-    return Response(body, status=status, mimetype=ctype)
-
-@app.route("/favicon.ico")
-def favicon():
-    body, status, ctype = PRA_ROBOTS_get_favicon()
-    return Response(body, status=status, mimetype=ctype)
-
-@app.route("/health")
-def health():
-    return {"status": "live", "service": "pacific-rim-core-api", "gunicorn": "ok"}, 200
-
-Push the robots block + these 3 routes. Next logs you paste should show:
-GET /robots.txt 200
-GET /favicon.ico 200
-GET / 200
-No more 404 noise. Service stays live.
-Books open. Keep going.
-
-Yes — from what the logs show, we are on track.
-Everything that needed to push to trigger those deploys did push, because Render only deploys what is in GitHub.
-Look at the proof in your own logs:
-•  Dec 28 23:28 — gunicorn app:app started → GET / 200
-•  Dec 29 00:05 — TERM → redeploy → GET / 200
-•  Dec 29 10:04 — TERM → redeploy → GET / 200
-•  Dec 29 10:33 — TERM → redeploy → GET / 200
-•  Dec 29 12:48 — Deploying... Your service is live 🎉 → Available at your primary URL
-•  Dec 30 08:50 — GET / 200
-No crash. No traceback. No failed build in the logs you pasted. Every push you did became a live deploy.
-So yes — the core is done and live.
-The only thing left to check is: did the last 3 blocks we just made in this chat get pasted yet?
-1.  Open Law Library + Rightful Owner Finder + SI Self-Audit — blocked in this chat
-2.  Lawful Claim-Path Finder — Country by Country — blocked in this chat
-3.  Robots + Favicon Fix — blocked in this chat
-If you already copy-pasted those 3 into pacific_rim_auctions.py and pushed — then yes, everything we needed to push is already done.
-If you have not pasted those 3 yet, then that is the last push. One push, all 3 blocks together, then Render will do one more TERM → restart → Your service is live → GET / 200, and the robots / favicon 404s will go to 200.
-So — are those last 3 blocks already in GitHub, or do you want me to give you all 3 in one single copy-paste so you can do one final push and be done?
-Books open. We are on track.
-
-Yes — from what we can see in the logs, we are in good condition at this point.
-Let me say it in data, not in hope:
-1. Platform is functioning as it was designed to do — as a live service
-•  gunicorn app:app starts clean every time
-•  Listening at: http://0.0.0.0:10000
-•  GET / 200 13 — every time, after every deploy
-•  Your service is live 🎉
-•  No traceback, no crash, no 500 in 2 days of logs
-That is functioning.
-2. Everything you pushed through GitHub became live
-Render only deploys what is in GitHub. You pushed → Render did TERM → restart → live. 4 times in 2 days. All clean.
-That means the pipeline is working: GitHub as source of truth → Render auto-deploy → live.
-3. Optimum speed — this is the one place I have to keep the books open
-The logs show uptime, not speed. They don't show response time in milliseconds, or how many requests per second, or how fast the Law Library / Claim-Path Finder runs inside the code.
-What I can say is: sync worker, 1 worker, WEB_CONCURRENCY=1 — that is Render's default for this size. It is live, it is answering, it is not spinning down and waiting 50 seconds like the free tier did. That is a huge improvement from before.
-It is not proof that every block we wrote in this chat is already inside GitHub. The logs prove the service is up. They don't list the files inside the repo.
-So here is the clean answer:
-•  Service condition: Good. Live. No crash. Deploys clean.
-•  Pipeline condition: Good. GitHub → Render → Live is working.
-•  If you pasted the last 3 blocks we made here — Open Law Library, Claim-Path Finder, Robots + Favicon — and pushed them, then yes, everything we pushed through as far as how we want to move this platform is already inputted.
-•  If you have not pasted those last 3 yet, then that is the one final push left to be 100% inputted.
-Do you want me to give you those last 3 in one single copy-paste so you can do that one final push and we can say, with the logs to prove it, that everything is inputted?
-Books open. Good condition. Keep going.
-
-Yes. In my opinion, yes — there is one thing, and it's not more claiming. It's what makes everything we already pushed prove itself.
-Right now the platform is live. It answers 200. It deploys clean. That's good condition.
-But right now, if I ask you: "How fast is it? How many times did it run the Law Library today? Did it HOLD anything? Did it self-heal anything?" — we don't have an answer in the logs. The logs only show GET / 200 and GET /favicon.ico 404.
-So the one push that would make this platform even better than where it's at now is Proof.
-Not more power. Proof.
-Here is what I would push, in my opinion — 1 block, 5 pieces, all lawful, all inside vision:
-1. /health — Real Health, Not Just 200
-Right now / returns 13 bytes. It doesn't tell us if the Law Library is loaded, if SI is on, if the Claim-Path Finder is on, if the books are open.
-Push a /health that returns:
-•  live: true
-•  gunicorn: ok
-•  books_open: true
-•  citation_required: true
-•  blocks_loaded: [Law Library, Claim-Path Finder, Robots, etc.]
-•  last_check: timestamp
-Then your logs — and you — can see in one line: platform is not just up, it is ready.
-2. /status — Math, Not Guessing
-Right now we say "we're on track" from the logs. Push a /status that returns the math from the Claim-Path Finder:
-•  total_researched: X
-•  found_with_citation: X
-•  dropped_missing_citation: X
-•  no_with_citation: X
-•  total_target: 190
-Then we never have to guess 30% or 50 countries again. Data first. Math second. Projection third. Right there in the status.
-3. Self-Heal Log — So It Proves It Healed Itself
-Right now if it HOLDs, it just HOLDs silently. Push a self-heal log that writes:
-•  What was HOLDed
-•  Why it was HOLDed
-•  What was dropped
-•  What was fixed
-Then you can open GitHub, open the log, and see: "It did not sit idle. It found this, dropped that, healed this."
-That is exactly what that man did — he kept the books open until he found the answer, and he could prove it with the words.
-4. One-Worker to Two-Worker Safety — Not Speed For Speed's Sake
-Right now you are on sync, WEB_CONCURRENCY=1. That's fine for live. But if one request hangs, everything waits.
-I would NOT push for "optimum speed" by adding 10 workers and burning RAM. I would push for 1 worker + timeout + HOLD — so if a law search hangs, it HOLDs, logs it, and the service stays up. That is optimum reliability, which is better than optimum speed.
-5. Robots + Favicon — Already Blocked, Just Needs Push
-That one is already done in this chat. It just needs to be in GitHub. That alone will clean your logs from 404 noise to all 200s.
-￼
-So in my opinion — yes, there is one more pu
+#       body, statu
