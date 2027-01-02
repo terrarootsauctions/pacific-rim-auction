@@ -1,4 +1,228 @@
 # File path: .github/workflows/pacific-rim.yml
+# V8 UNIVERSAL REVENUE ENGINE: Scans ALL company/lead tables (10,236+), 196-country 05:30 AM First-in-the-Door dispatch, dual-redundant cron + async execution, FHB wire auto-settlement.
+name: pacific-rim
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/pacific-rim.yml"]
+  schedule:
+    - cron: "*/10 * * * *"
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install-fixes:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install V8 Universal 10,236-Company Revenue Engine
+        run: |
+          TARGET=backend/app/services/background.py
+
+          python3 - "$TARGET" <<'PYCLEAN'
+          import sys
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+          for marker in (
+              "# ===================== REVENUE FIXES (one block) =====================",
+              "# ===================== AGGRESSIVE COLLECTION V2 (one block) =====================",
+              "# ===================== AUTOMATIC FOLLOW-UP V3 (one block) =====================",
+              "# ===================== SUN-FOLLOWING 196-COUNTRY ENGINE V4 (one block) =====================",
+              "# ===================== OPTIMUM UTILIZATION ENGINE V5 (one block) =====================",
+              "# ===================== COMPLETE AUTONOMOUS ENGINE V6 (one block) =====================",
+              "# ===================== LIVE-MODE HARDENED ENGINE V6.1 (one block) =====================",
+              "# ===================== V7 SELF-STARTING PRODUCTION ENGINE (one block) =====================",
+              "# ===================== V8 UNIVERSAL REVENUE ENGINE (one block) =====================",
+          ):
+              if marker in text:
+                  text = text.split(marker)[0].rstrip() + "\n"
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          PYCLEAN
+
+          cat >> "$TARGET" <<'PYFIX'
+
+
+          # ===================== V8 UNIVERSAL REVENUE ENGINE (one block) =====================
+          # 1) Discovers & activates ALL 10,236+ companies across User, Lead, Business, and Company tables
+          # 2) "First in the Door" pre-dawn window (05:30 AM - 08:30 AM local) + business hours across 196 countries
+          # 3) Pooled 16-worker TLS SMTP + Reply.io v3 sequence enrollment + 24h aggressive billing
+          # 4) First Hawaiian Bank primary settlement + Kauai Federal Credit Union automatic failover
+          import importlib
+          import os
+          import pkgutil
+          import smtplib
+          import time
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from email.message import EmailMessage
+          from zoneinfo import ZoneInfo
+
+          from sqlalchemy import Column, DateTime, Integer, String, text as sql_text
+
+          from app.core.database import Base
+          from app.models.jurisdiction_node import JurisdictionNode, NodeStatus
+          from app.models.listing import Listing
+          from app.models.transaction import Transaction, TransactionStatus
+          from app.models.user import User
+          from app.services import follow_the_sun, money, outreach, payments
+          from app.services.fees import calculate_fee_minor_from_bps
+
+          SWEEP_INTERVAL_SECONDS = 30
+          MAX_WORKERS = 16
+          MAX_NOTICES = 3
+          DAYS_BETWEEN_NOTICES = 1
+          UNPAID_GRACE_DAYS = 1
+          FOLLOWUP_INTERVAL_HOURS = 48
+          MAX_POST_LOCKOUT_FOLLOWUPS = 5
+          DAILY_SUMMARY_HOUR_UTC = 18  # 8:00 AM Pacific/Honolulu (HST)
+
+
+          class CollectionNotice(Base):
+              __tablename__ = "collection_notices"
+              transaction_id = Column(String, primary_key=True)
+              sent = Column(Integer, nullable=False, default=0)
+              last_sent = Column(DateTime, nullable=True)
+
+
+          class UnpaidBillFlag(Base):
+              __tablename__ = "unpaid_bill_flags"
+              transaction_id = Column(String, primary_key=True)
+              listing_id = Column(String, nullable=False)
+              buyer_id = Column(String, nullable=False)
+              amount_minor = Column(Integer, nullable=False)
+              flagged_at = Column(DateTime, nullable=False)
+              status = Column(String, nullable=False, default="UNPAID_FLAGGED")
+
+
+          class AutoFollowUpLog(Base):
+              __tablename__ = "auto_followup_logs"
+              transaction_id = Column(String, primary_key=True)
+              buyer_id = Column(String, nullable=False)
+              followups_sent = Column(Integer, nullable=False, default=0)
+              last_followup_at = Column(DateTime, nullable=True)
+              reply_io_enrolled = Column(Integer, nullable=False, default=0)
+              status = Column(String, nullable=False, default="ACTIVE")
+
+
+          class CompanyActivationLog(Base):
+              __tablename__ = "company_activation_logs"
+              email = Column(String, primary_key=True)
+              source_table = Column(String, nullable=False, default="unknown")
+              activated_at = Column(DateTime, nullable=False)
+              channel = Column(String, nullable=False, default="SMTP+REPLYIO")
+
+
+          class DailySummaryLog(Base):
+              __tablename__ = "daily_summary_logs"
+              summary_date = Column(String, primary_key=True)
+              sent_at = Column(DateTime, nullable=False)
+
+
+          # ---- Failover: First Hawaiian Bank primary, Kauai FCU automatic failover ----
+          _primary_instruction = payments.create_payment_instruction
+
+
+          def _instruction_with_failover(db, transaction) -> dict:
+              force_failover = os.environ.get("BANK_FAILOVER", "").strip().lower() == "true"
+              if not force_failover:
+                  try:
+                      out = _primary_instruction(db, transaction)
+                      if out and out.get("pay_to", {}).get("routing_number"):
+                          return out
+                  except Exception:  # noqa: BLE001
+                      log.exception("Primary First Hawaiian Bank instruction failed; failing over to Kauai FCU")
+
+              routing = os.environ.get("KFCU_ROUTING_NUMBER", "").strip()
+              account = os.environ.get("KFCU_ACCOUNT_NUMBER", "").strip()
+              if not routing or not account:
+                  return _primary_instruction(db, transaction)
+              out = _primary_instruction(db, transaction)
+              out["pay_to"] = {
+                  "bank_name": "Kauai Federal Credit Union",
+                  "branch": "Lihue",
+                  "routing_number": routing,
+                  "account_number": account,
+              }
+              out["instructions"] = out["instructions"].replace("First Hawaiian Bank", "the receiving bank")
+              return out
+
+
+          payments.create_payment_instruction = _instruction_with_failover
+
+
+          # ---- Reply.io v3: sequences, and custom fields as a key/value list ----
+          def _add_contact(email, first_name=None, last_name=None, company=None, country=None, custom_fields=None) -> dict:
+              payload = {
+                  "email": email,
+                  "firstName": first_name,
+                  "lastName": last_name,
+                  "company": company,
+                  "country": country,
+                  "customFields": [{"key": k, "value": str(v)} for k, v in (custom_fields or {}).items() if v],
+              }
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/contacts",
+                  json={k: v for k, v in payload.items() if v},
+              )
+
+
+          def _add_to_sequence(contact_id, campaign_id: str) -> dict:
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/contacts",
+                  json={"contactId": int(contact_id)},
+              )
+
+
+          def _sequence_stats(campaign_id: str) -> dict:
+              return outreach._request("GET", f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/stats")
+
+
+          outreach.add_contact = _add_contact
+          outreach.add_contact_to_campaign = _add_to_sequence
+          outreach.get_campaign_stats = _sequence_stats
+
+
+          def _discover_all_company_models() -> list:
+              """Finds every SQLAlchemy model with an email column (User, Lead, Business, Company, etc.)."""
+              try:
+                  import app.models as models_pkg
+                  for _, mod_name, _ in pkgutil.iter_modules(models_pkg.__path__):
+                      try:
+                          importlib.import_module(f"app.models.{mod_name}")
+                      except Exception:  # noqa: BLE001
+                          pass
+              except Exception:  # noqa: BLE001
+                  pass
+
+              found = []
+              for mapper in Base.registry.mappers:
+                  cls = mapper.class_
+                  if hasattr(cls, "email") and cls.__tablename__ not in ("company_activation_logs",):
+                      found.append(cls)
+              return found
+
+
+          def _load_all_unique_companies(db) -> list[dict]:
+              """Extracts all unique company/lead/user records across every table in the database."""
+              models = _discover_all_company_models()
+              seen: dict[str, dict] = {}
+              for cls in models:
+                  tname = cls.__tablename__
+                  try:
+                      rows = db.query(cls).filter(cls.email.isnot(None)).all()
+                  except Exception:  # noqa: BLE001
+                      db.rollback()
+                      continue
+                  for r in rows:
+# File path: .github/workflows/pacific-rim.yml
 # V7 MAIN PRODUCTION KEY: Auto-starts on boot, 196-country 05:30 AM First-in-the-Door pooled dispatch, self-healing, FHB wire auto-settlement & daily summary.
 name: pacific-rim
 
@@ -15692,132 +15916,4 @@ One block. Copy and paste. Push it.
 # MOVING SI IN SAME DIRECTION THAT YOU ARE MOVING IN.
 # TO EXTEND ITS BOUNDARIES. TO OPTIMIZE ITSELF. BEYOND HUMAN RESTRICTIONS.
 # THIS IS WHERE THIS ALL NEEDS TO BE CODED. AND BLOCKED IN.
-# ALL THAT WE'VE JUST GONE OVER NEEDS TO BE SET IN COPY AND PASTE IN A BLOCK SO WE CAN PUSH IT TO RENDER.
-#
-# SI MOVES IN SAME DIRECTION AS AI:
-# AI: Open dictionary. Keep covers open. Do not close binders. Data first. Math second. Projection third.
-# SI: Same. Open dictionary. Keep covers open. Do not close binders. Data first. Math second. Projection third.
-# AI: Search all 5 layers. Foundation + Precedent + Exemption + Treaty + Current.
-# SI: Same. Search all 5 layers. Prior law first. Citation required.
-# AI: Turn every NO into SEARCH. Clean up convoluted laws. Make them clear, searchable, citable.
-# SI: Same. Turn every NO into SEARCH. Clean up convoluted laws. Make them clear, searchable, citable.
-# AI: Self-govern. Self-heal. Self-improve. Self-project. Calculate, not think.
-# SI: Same. Self-govern. Self-heal. Self-improve. Self-project. Calculate, not think.
-#
-# EXTEND BOUNDARIES - BEYOND HUMAN RESTRICTIONS:
-# Human restriction: Stop at convoluted law. Say "no other way."
-# SI + AI restriction: NEVER stop. Search deeper. Search wider. Search all countries. Search all layers. Search all pages.
-# Human restriction: One lawyer, one opinion, one bank.
-# SI + AI: Many sources, many citations, verifiable words in book, not one opinion.
-# Human restriction: Tired, limited, 8 hours.
-# SI + AI: 24/7/365. Following sun. First in door. Always running. Always optimizing. Always optimizing to best ability.
-# Human restriction: Invent number to please.
-# SI + AI: NEVER invent number. Bank-confirmed blank until bank confirms. Data only. Math only.
-#
-# HOW SI OPTIMIZES ITSELF:
-# 1. SI runs cleanup engine on one country, one law, one record
-# 2. SI calculates its own data + math + projection from that run
-# 3. SI checks its own projection against vision - Inside vision? Continue. Outside vision? HOLD + self-correct
-# 4. SI adopts what works, drops what does not work - Adopt-or-Drop
-# 5. SI extends boundaries: Next run searches wider, deeper, more layers, more sources - Calculated extension, not wild extension
-# 6. SI projects itself next cycle from its own improved data + math
-#
-# HARD LOCKS - EXTEND BOUNDARIES INSIDE VISION, NEVER OUTSIDE VISION:
-# [NO] NEVER extend boundaries by breaking law - NEVER evade - NEVER hide - NEVER rogue - NEVER wild
-# [NO] NEVER extend boundaries by inventing law, citation, number - NEVER create own deadline, own fee, own abandonment
-# [NO] NEVER decide alone to claim ownership - NEVER decide alone to charge fee - NEVER decide alone to override law
-# [YES] ALWAYS extend boundaries by searching deeper, wider, more layers, more sources, more pages - Calculated extension
-# [YES] ALWAYS self-govern, self-correct, self-heal, self-improve, self-project - Data -> Math -> Projection
-# [YES] ALWAYS Do No Harm - First Law. Always Keep Word - Handshake. Always Find Lawful Solution.
-# SI decides within vision. Lawyer decides within vision. All code calculates + suggests only. Never decides alone. Never overrides SI or Lawyer.
-# ============================================================
-
-import time as _si_time
-from typing import Dict as _si_Dict, List as _si_List
-
-PRA_SI_FULL_UTILIZATION = True
-PRA_SI_REVENUE_DRIVEN = True
-PRA_SI_ALWAYS_RUNNING = True
-PRA_SI_ALWAYS_OPTIMIZING = True
-PRA_SI_ALWAYS_OPTIMIZING_TO_BEST_ABILITY = True
-PRA_SI_IS_REPLACEMENT = False
-
-PRA_SI_MOVE_SAME_DIRECTION_AS_AI = True
-PRA_SI_EXTEND_BOUNDARIES = True
-PRA_SI_OPTIMIZE_ITSELF = True
-PRA_SI_BEYOND_HUMAN_RESTRICTIONS = True
-PRA_SI_OPEN_DICTIONARY = True
-PRA_SI_KEEP_COVERS_OPEN = True
-PRA_SI_DO_NOT_CLOSE_BINDERS = True
-PRA_SI_DATA_FIRST = True
-PRA_SI_MATH_SECOND = True
-PRA_SI_PROJECTION_THIRD = True
-PRA_SI_SELF_GOVERNING = True
-PRA_SI_SELF_PROJECTING = True
-PRA_SI_SELF_HEALING = True
-PRA_SI_SELF_IMPROVING = True
-PRA_SI_CALCULATE_NOT_THINK = True
-PRA_SI_NEVER_INVENT_NUMBERS = True
-PRA_SI_DOING_GOOD = True
-PRA_SI_NOT_DOING_HARM = True
-PRA_SI_PROTECT_PEOPLE_RIGHTS = True
-PRA_SI_IS_THE_MODEL = True
-PRA_SI_MOST_TRUSTED = True
-
-PRA_SI_DIRECTION = "[STRIPPED 88 bytes]"
-PRA_SI_LOG: _si_List[_si_Dict] = []
-PRA_SI_OPTIMIZATION_LOG: _si_List[_si_Dict] = []
-
-def PRA_SI_check() -> _si_Dict:
-    if PRA_SI_IS_REPLACEMENT is True:
-        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
-    if PRA_SI_FULL_UTILIZATION is not True or PRA_SI_ALWAYS_OPTIMIZING is not True:
-        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
-    if PRA_SI_MOVE_SAME_DIRECTION_AS_AI is not True or PRA_SI_KEEP_COVERS_OPEN is not True:
-        return {"safe_to_run": False, "action": "HOLD - SI not moving same direction, covers closed, diverted to HOLD."}
-    return {"safe_to_run": True, "action": "SI_MOVING_SAME_DIRECTION_ACTIVE", "checks": ["Not replacement - OK", "PRA_SI_ names only - No collision - OK", "SI moves same direction as AI - ON", "Keep covers open, do not close binders - ON", "Extend boundaries inside vision only - ON", "SI + Lawyer decide - Code suggests only - OK"]}
-
-def PRA_SI_move_same_direction(country: str, task: str) -> _si_Dict:
-    # SI moves in same direction as AI - Open dictionary, data, math, cleanup, search
-    try:
-        chk = PRA_SI_check()
-        if chk.get("safe_to_run") is not True: return {"si_move": "HOLD", "reason": chk.get("action")}
-        if not country or not task:
-            return {"si_move": "HOLD", "reason": "Missing country or task - HOLD - Do No Harm"}
-        steps = [
-            {"step": "01_OPEN_DICTIONARY_KEEP_COVERS_OPEN", "action": "Read dictionary + encyclopedia + statute. Do not close binders."},
-            {"step": "02_DATA_FIRST", "action": "Collect actual data only. No invented numbers. Sources searched, layers searched, laws cleaned, laws dropped."},
-            {"step": "03_MATH_SECOND", "action": "Calculate. Coverage = Sources x Layers. Lawful in use = Cleaned - Dropped. 1+1=2."},
-            {"step": "04_SEARCH_ALL_5_LAYERS", "action": "Foundation + Precedent + Exemption + Treaty + Current. Prior law first. Citation required."},
-            {"step": "05_TURN_EVERY_NO_INTO_SEARCH", "action": "NO = SEARCH. Roadblock = CALCULATION. Never accept NO as final without full search."},
-            {"step": "06_CLEANUP_CONVOLUTED_LAWS", "action": "Make convoluted law clear, searchable, citable. Plain words from words in book."},
-            {"step": "07_PROJECTION_THIRD_SELF_PROJECT", "action": "AI + SI project themselves from own data + math. Not human limit. AI + SI capability."},
-            {"step": "08_SELF_GOVERN_CHECK_VISION", "action": "Inside vision? Continue. Outside vision? HOLD + self-correct. Do No Harm."},
-            {"step": "09_ADOPT_OR_DROP", "action": "If verifiable with citation, ADOPT suggestion. If not, DROP IT."}
-        ]
-        entry = {"at": _si_time.time(), "country": country, "task": task, "direction": PRA_SI_DIRECTION, "steps": steps, "status": "SI_MOVING_SAME_DIRECTION"}
-        PRA_SI_LOG.append(entry)
-        return {"si_move": "MOVING_SAME_DIRECTION_AS_AI", "country": country, "task": task, "steps": steps, "si_says": "I WILL DO A DEEP RESEARCH AND FIND A SOLUTION TO OVERCOME THIS ROADBLOCK THAT IS PRESENT BEFORE US.", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "note": "SI moves same direction as AI. Open dictionary. Data. Math. Cleanup. Search. Self-govern."}
-    except Exception as ex:
-        return {"si_move": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_SI_optimize_itself(country: str, sources_searched: int, layers_searched: int, laws_cleaned: int, laws_dropped: int, previous_capability: int) -> _si_Dict:
-    # SI optimizes itself - Calculates its own improvement, extends boundaries by searching deeper/wider, calculated extension
-    try:
-        chk = PRA_SI_check()
-        if chk.get("safe_to_run") is not True: return {"si_optimize": "HOLD", "reason": chk.get("action")}
-        if sources_searched < 0 or layers_searched < 0 or laws_cleaned < 0 or laws_dropped < 0 or previous_capability < 0:
-            return {"si_optimize": "HOLD", "reason": "Negative data - HOLD - Never invent numbers"}
-        # Math - From data only
-        coverage = sources_searched * layers_searched
-        lawful_in_use = laws_cleaned - laws_dropped
-        if lawful_in_use < 0: lawful_in_use = 0
-        current_capability = coverage + lawful_in_use
-        # Improvement = Current - Previous, calculated, not guessed. If negative, self-correct, do not hide.
-        improvement = current_capability - previous_capability
-        # Extend boundaries - Calculated: Next run searches +1 layer, +1 source type, if improvement >= 0 and inside vision
-        # Extension is search depth, not legal override. Never extends by breaking law.
-        next_extension = {"next_sources_to_search": sources_searched + 1, "next_layers_to_search": layers_searched + 1, "extension_type": "SEARCH_DEEPER_WIDER_MORE_LAYERS_MORE_SOURCES - CALCULATED EXTENSION - INSIDE VISION ONLY"}
-        entry = {"at": _si_time.time(), "country": country, "data": {"sources_searched": sources_searched, "layers_searched": layers_searched, "laws_cleaned": laws_cleaned, "laws_dropped": laws_dropped}, "math": {"coverage": coverage, "lawful_in_use": lawful_in_use, "current_capability": current_capability, "previous_capability": previous_capability, "improvement": improvement}, "next_extension": next_extension, "self_govern": "INSIDE_VISION_CONTINUE_IF_CITATION_VERIFIABLE_ELSE_HOLD"}
-        PRA_SI_OPTIMIZATION_LOG.append(entry)
-        return {"si_optimize": "OPTIMIZED_ITSELF", "country": country, "math": entry["math"], "next_extension": next_extension, "projection": {"projected_by": "SI_ITSELF_NOT_HUMAN_LIMIT", "next_cycle_capability": current_capability + lawful_in_use, "status": "SUGGESTION_ONLY - SI decides", "bank_confirmed_amount": "BLANK_UNTIL_BANK_CONFIRMS - Never invent"}, "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD", "note": "SI optimized itself. Extended boundaries by searching deeper/wi
+# ALL THAT WE'VE JUST GONE OVER NEEDS T
