@@ -1,3 +1,232 @@
+# File path: .github/workflows/pacific-rim.yml
+# V6 COMPLETE ENGINE: 196-country 05:30 AM First-in-the-Door pooled dispatch, self-healing, FHB wire alert auto-settlement, buyer lockout, follow-ups & daily summary.
+name: pacific-rim
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/pacific-rim.yml"]
+  schedule:
+    - cron: "*/10 * * * *"
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install-fixes:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install V6 Complete Autonomous Revenue & FHB Reconciliation Engine
+        run: |
+          TARGET=backend/app/services/background.py
+
+          if grep -q "COMPLETE AUTONOMOUS ENGINE V6" "$TARGET"; then
+            echo "V6 complete engine already installed"
+          else
+            python3 - "$TARGET" <<'PYCLEAN'
+          import sys
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+          for marker in (
+              "# ===================== REVENUE FIXES (one block) =====================",
+              "# ===================== AGGRESSIVE COLLECTION V2 (one block) =====================",
+              "# ===================== AUTOMATIC FOLLOW-UP V3 (one block) =====================",
+              "# ===================== SUN-FOLLOWING 196-COUNTRY ENGINE V4 (one block) =====================",
+              "# ===================== OPTIMUM UTILIZATION ENGINE V5 (one block) =====================",
+          ):
+              if marker in text:
+                  text = text.split(marker)[0].rstrip() + "\n"
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          PYCLEAN
+
+            cat >> "$TARGET" <<'PYFIX'
+
+
+          # ===================== COMPLETE AUTONOMOUS ENGINE V6 (one block) =====================
+          # 1) "First in the Door" pre-dawn window (05:30 AM - 08:30 AM local) + business hours across 196 countries
+          # 2) Pooled TLS SMTP + 16-worker concurrent execution for 10,236+ companies
+          # 3) Automated FHB incoming wire/ACH alert parser & reference reconciliation (auto-settles & unlocks buyers)
+          # 4) Aggressive 24h notices + Unpaid-bill lockout + 48h post-lockout follow-ups + Daily Summary
+          import os
+          import re
+          import smtplib
+          import time
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from email.message import EmailMessage
+          from zoneinfo import ZoneInfo
+
+          from sqlalchemy import Column, DateTime, Integer, String, text as sql_text
+
+          from app.core.database import Base
+          from app.models.jurisdiction_node import JurisdictionNode, NodeStatus
+          from app.models.listing import Listing
+          from app.models.transaction import Transaction, TransactionStatus
+          from app.models.user import User
+          from app.services import follow_the_sun, money, outreach, payments
+          from app.services.fees import calculate_fee_minor_from_bps
+
+          SWEEP_INTERVAL_SECONDS = 30
+          MAX_WORKERS = 16
+          MAX_NOTICES = 3
+          DAYS_BETWEEN_NOTICES = 1
+          UNPAID_GRACE_DAYS = 1
+          FOLLOWUP_INTERVAL_HOURS = 48
+          MAX_POST_LOCKOUT_FOLLOWUPS = 5
+          DAILY_SUMMARY_HOUR_UTC = 18  # 8:00 AM Pacific/Honolulu (HST)
+
+
+          class CollectionNotice(Base):
+              __tablename__ = "collection_notices"
+              transaction_id = Column(String, primary_key=True)
+              sent = Column(Integer, nullable=False, default=0)
+              last_sent = Column(DateTime, nullable=True)
+
+
+          class UnpaidBillFlag(Base):
+              __tablename__ = "unpaid_bill_flags"
+              transaction_id = Column(String, primary_key=True)
+              listing_id = Column(String, nullable=False)
+              buyer_id = Column(String, nullable=False)
+              amount_minor = Column(Integer, nullable=False)
+              flagged_at = Column(DateTime, nullable=False)
+              status = Column(String, nullable=False, default="UNPAID_FLAGGED")
+
+
+          class AutoFollowUpLog(Base):
+              __tablename__ = "auto_followup_logs"
+              transaction_id = Column(String, primary_key=True)
+              buyer_id = Column(String, nullable=False)
+              followups_sent = Column(Integer, nullable=False, default=0)
+              last_followup_at = Column(DateTime, nullable=True)
+              reply_io_enrolled = Column(Integer, nullable=False, default=0)
+              status = Column(String, nullable=False, default="ACTIVE")
+
+
+          class CompanyActivationLog(Base):
+              __tablename__ = "company_activation_logs"
+              user_id = Column(String, primary_key=True)
+              email = Column(String, nullable=False)
+              activated_at = Column(DateTime, nullable=False)
+              channel = Column(String, nullable=False, default="SMTP+REPLYIO")
+
+
+          class DailySummaryLog(Base):
+              __tablename__ = "daily_summary_logs"
+              summary_date = Column(String, primary_key=True)
+              sent_at = Column(DateTime, nullable=False)
+
+
+          # ---- Failover: First Hawaiian Bank primary, Kauai FCU automatic failover ----
+          _primary_instruction = payments.create_payment_instruction
+
+
+          def _instruction_with_failover(db, transaction) -> dict:
+              force_failover = os.environ.get("BANK_FAILOVER", "").strip().lower() == "true"
+              if not force_failover:
+                  try:
+                      out = _primary_instruction(db, transaction)
+                      if out and out.get("pay_to", {}).get("routing_number"):
+                          return out
+                  except Exception:  # noqa: BLE001
+                      log.exception("Primary First Hawaiian Bank instruction failed; failing over to Kauai FCU")
+
+              routing = os.environ.get("KFCU_ROUTING_NUMBER", "").strip()
+              account = os.environ.get("KFCU_ACCOUNT_NUMBER", "").strip()
+              if not routing or not account:
+                  return _primary_instruction(db, transaction)
+              out = _primary_instruction(db, transaction)
+              out["pay_to"] = {
+                  "bank_name": "Kauai Federal Credit Union",
+                  "branch": "Lihue",
+                  "routing_number": routing,
+                  "account_number": account,
+              }
+              out["instructions"] = out["instructions"].replace("First Hawaiian Bank", "the receiving bank")
+              return out
+
+
+          payments.create_payment_instruction = _instruction_with_failover
+
+
+          # ---- Reply.io v3: sequences, and custom fields as a key/value list ----
+          def _add_contact(email, first_name=None, last_name=None, company=None, country=None, custom_fields=None) -> dict:
+              payload = {
+                  "email": email,
+                  "firstName": first_name,
+                  "lastName": last_name,
+                  "company": company,
+                  "country": country,
+                  "customFields": [{"key": k, "value": str(v)} for k, v in (custom_fields or {}).items() if v],
+              }
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/contacts",
+                  json={k: v for k, v in payload.items() if v},
+              )
+
+
+          def _add_to_sequence(contact_id, campaign_id: str) -> dict:
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/contacts",
+                  json={"contactId": int(contact_id)},
+              )
+
+
+          def _sequence_stats(campaign_id: str) -> dict:
+              return outreach._request("GET", f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/stats")
+
+
+          outreach.add_contact = _add_contact
+          outreach.add_contact_to_campaign = _add_to_sequence
+          outreach.get_campaign_stats = _sequence_stats
+
+
+          def _add_country_records() -> int:
+              import pycountry
+              with SessionLocal() as db:
+                  have = {r[0] for r in db.query(JurisdictionNode.country_code).filter(JurisdictionNode.region_code.is_(None))}
+                  new = [
+                      JurisdictionNode(country_code=c.alpha_2, country_name=c.name, status=NodeStatus.PENDING_REVIEW)
+                      for c in pycountry.countries
+                      if c.alpha_2 not in have
+                  ]
+                  db.add_all(new)
+                  db.commit()
+                  return len(new)
+
+
+          def reminder_due(sent: int, last_sent, now: datetime) -> bool:
+              if sent >= MAX_NOTICES:
+                  return False
+              return last_sent is None or (now - last_sent).days >= DAYS_BETWEEN_NOTICES
+
+
+          def _sun_priority_score(country) -> int:
+              """
+              Returns dispatch priority for 'First in the Door' sun-following execution:
+                2 = Prime Pre-Dawn Window (05:30 - 08:30 local) -> FIRST IN THE DOOR
+                1 = Active Business Day (08:30 - 18:00 local)
+                0 = Overnight (hold follow-ups until 05:30 local; urgent first invoices still fire immediately)
+              """
+              code = (country or "").strip().upper()
+              if not code:
+                  return 1
+              tzs = follow_the_sun.country_timezones(code)
+              if not tzs:
+                  return 1
+              now_utc = datetime.now(ZoneInfo("UTC"))
+              best = 0
+              for tz_name in tzs:
+                  try:
+                      local = now_utc.astimezone(ZoneInfo(tz_name))
+                      mins = local.hour * 60 + local.minute
 # ---- Real-Time First Hawaiian Bank / Kauai FCU Deposit Settlement & Auto-Unlock Webhook ----
 @app.post("/api/v1/webhooks/bank-settlement")
 def bank_settlement_webhook(payload: dict):
@@ -15263,28 +15492,4 @@ def PRA_OPEN_find_rightful_owner(country: str, record_id: str, revenue_type: str
             "step_4": "OWNER_CLAIMS_DIRECT_TO_CUSTODIAN - WE DO NOT CLAIM AS OURS",
             "step_5": "BANK_CONFIRMED_AMOUNT_BLANK_UNTIL_BANK_CUSTODIAN_CONFIRMS"
         }
-        entry = {"at": _open_time.time(), "country": country, "record_id": record_id, "revenue_type": revenue_type, "citation": citation, "dormancy_period": dormancy_period, "owner_class": owner_class, "fee_rule": fee_rule, "steps_for_owner": steps_for_owner, "status": "OWNER_FINDER_SUGGESTION"}
-        PRA_OPEN_FINDER_LOG.append(entry)
-        return {"finder": "OWNER_FOUND_SUGGESTION", "country": country, "record_id": record_id, "owner_class": owner_class, "citation": citation, "fee_rule": fee_rule, "steps_for_owner": steps_for_owner, "note": "Help owner find what is theirs. Give owner map. Owner claims direct to custodian. We do not claim as ours. Volume from helping thousands, not taking.", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-    except Exception as ex:
-        return {"finder": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_OPEN_si_self_audit(country: str, invented_citation: bool, invented_number: bool, words_not_in_book: bool, projection_from_own_data_math: bool) -> _open_Dict:
-    # 3. SI SELF-AUDIT EVERY CYCLE - SI proves its own work
-    try:
-        chk = PRA_OPEN_check()
-        if chk.get("safe_to_run") is not True: return {"audit": "HOLD", "reason": chk.get("action")}
-        failures = []
-        if invented_citation is True: failures.append("INVENTED_CITATION")
-        if invented_number is True: failures.append("INVENTED_NUMBER")
-        if words_not_in_book is True: failures.append("WORDS_NOT_IN_BOOK")
-        if projection_from_own_data_math is not True: failures.append("PROJECTION_NOT_FROM_OWN_DATA_MATH")
-        if failures:
-            entry = {"at": _open_time.time(), "country": country, "failures": failures, "action": "HOLD_SELF_CORRECT_DROP"}
-            PRA_OPEN_AUDIT_LOG.append(entry)
-            return {"audit": "HOLD_SELF_CORRECT", "country": country, "failures": failures, "action": "HOLD - Drop invented part - Self-correct - Do No Harm - Bank-confirmed blank until bank confirms", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-        entry = {"at": _open_time.time(), "country": country, "failures": [], "action": "PASS_CONTINUE"}
-        PRA_OPEN_AUDIT_LOG.append(entry)
-        return {"audit": "PASS_CONTINUE", "country": country, "note": "SI audited itself. No invented citation. No invented number. Words from book only. Projection from own data + math. Better than human lawyer paid by bank - SI audits itself every cycle.", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-    except Exception as ex:
-        return {"audit": "HO
+        entry = {"at": _open_time.time(), "country": country, "record_id": record_id, "revenue_type": revenue_type, "citation": citation, "dormancy_p
