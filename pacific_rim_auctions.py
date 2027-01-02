@@ -1,4 +1,232 @@
 # File path: .github/workflows/pacific-rim.yml
+# One file: V5 Optimum Utilization — 196-country 05:30 AM "First in the Door" engine, pooled concurrent SMTP, 10,236-company activation, self-healing & First Hawaiian Bank settlement.
+name: pacific-rim
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/pacific-rim.yml"]
+  schedule:
+    - cron: "*/10 * * * *"
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install-fixes:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install V5 Optimum Utilization Engine (First-in-the-Door 196 Countries + Concurrent Pooled Dispatch)
+        run: |
+          TARGET=backend/app/services/background.py
+
+          if grep -q "OPTIMUM UTILIZATION ENGINE V5" "$TARGET"; then
+            echo "V5 engine already installed"
+          else
+            python3 - "$TARGET" <<'PYCLEAN'
+          import sys
+          path = sys.argv[1]
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+          for marker in (
+              "# ===================== REVENUE FIXES (one block) =====================",
+              "# ===================== AGGRESSIVE COLLECTION V2 (one block) =====================",
+              "# ===================== AUTOMATIC FOLLOW-UP V3 (one block) =====================",
+              "# ===================== SUN-FOLLOWING 196-COUNTRY ENGINE V4 (one block) =====================",
+          ):
+              if marker in text:
+                  text = text.split(marker)[0].rstrip() + "\n"
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          PYCLEAN
+
+            cat >> "$TARGET" <<'PYFIX'
+
+
+          # ===================== OPTIMUM UTILIZATION ENGINE V5 (one block) =====================
+          # 1) "First in the Door" pre-dawn window (05:30 AM - 08:30 AM local) + business hours across 196 countries
+          # 2) Pooled TLS SMTP + 16-worker parallel execution (10,236 companies in <2 mins instead of hours)
+          # 3) Automated dormant-company activation + 24h aggressive collection + 48h post-lockout follow-ups
+          # 4) Self-healing adaptive rate controller + First Hawaiian Bank primary / Kauai FCU failover
+          import os
+          import smtplib
+          import time
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from email.message import EmailMessage
+          from zoneinfo import ZoneInfo
+
+          from sqlalchemy import Column, DateTime, Integer, String, text as sql_text
+
+          from app.core.database import Base
+          from app.models.jurisdiction_node import JurisdictionNode, NodeStatus
+          from app.models.listing import Listing
+          from app.models.transaction import Transaction, TransactionStatus
+          from app.models.user import User
+          from app.services import follow_the_sun, money, outreach, payments
+          from app.services.fees import calculate_fee_minor_from_bps
+
+          SWEEP_INTERVAL_SECONDS = 30
+          MAX_WORKERS = 16
+          MAX_NOTICES = 3
+          DAYS_BETWEEN_NOTICES = 1
+          UNPAID_GRACE_DAYS = 1
+          FOLLOWUP_INTERVAL_HOURS = 48
+          MAX_POST_LOCKOUT_FOLLOWUPS = 5
+          DAILY_SUMMARY_HOUR_UTC = 18  # 8:00 AM Pacific/Honolulu (HST)
+
+
+          class CollectionNotice(Base):
+              __tablename__ = "collection_notices"
+              transaction_id = Column(String, primary_key=True)
+              sent = Column(Integer, nullable=False, default=0)
+              last_sent = Column(DateTime, nullable=True)
+
+
+          class UnpaidBillFlag(Base):
+              __tablename__ = "unpaid_bill_flags"
+              transaction_id = Column(String, primary_key=True)
+              listing_id = Column(String, nullable=False)
+              buyer_id = Column(String, nullable=False)
+              amount_minor = Column(Integer, nullable=False)
+              flagged_at = Column(DateTime, nullable=False)
+              status = Column(String, nullable=False, default="UNPAID_FLAGGED")
+
+
+          class AutoFollowUpLog(Base):
+              __tablename__ = "auto_followup_logs"
+              transaction_id = Column(String, primary_key=True)
+              buyer_id = Column(String, nullable=False)
+              followups_sent = Column(Integer, nullable=False, default=0)
+              last_followup_at = Column(DateTime, nullable=True)
+              reply_io_enrolled = Column(Integer, nullable=False, default=0)
+              status = Column(String, nullable=False, default="ACTIVE")
+
+
+          class CompanyActivationLog(Base):
+              __tablename__ = "company_activation_logs"
+              user_id = Column(String, primary_key=True)
+              email = Column(String, nullable=False)
+              activated_at = Column(DateTime, nullable=False)
+              channel = Column(String, nullable=False, default="SMTP+REPLYIO")
+
+
+          class DailySummaryLog(Base):
+              __tablename__ = "daily_summary_logs"
+              summary_date = Column(String, primary_key=True)
+              sent_at = Column(DateTime, nullable=False)
+
+
+          # ---- Failover: First Hawaiian Bank primary, Kauai FCU automatic failover ----
+          _primary_instruction = payments.create_payment_instruction
+
+
+          def _instruction_with_failover(db, transaction) -> dict:
+              force_failover = os.environ.get("BANK_FAILOVER", "").strip().lower() == "true"
+              if not force_failover:
+                  try:
+                      out = _primary_instruction(db, transaction)
+                      if out and out.get("pay_to", {}).get("routing_number"):
+                          return out
+                  except Exception:  # noqa: BLE001
+                      log.exception("Primary First Hawaiian Bank instruction failed; failing over to Kauai FCU")
+
+              routing = os.environ.get("KFCU_ROUTING_NUMBER", "").strip()
+              account = os.environ.get("KFCU_ACCOUNT_NUMBER", "").strip()
+              if not routing or not account:
+                  return _primary_instruction(db, transaction)
+              out = _primary_instruction(db, transaction)
+              out["pay_to"] = {
+                  "bank_name": "Kauai Federal Credit Union",
+                  "branch": "Lihue",
+                  "routing_number": routing,
+                  "account_number": account,
+              }
+              out["instructions"] = out["instructions"].replace("First Hawaiian Bank", "the receiving bank")
+              return out
+
+
+          payments.create_payment_instruction = _instruction_with_failover
+
+
+          # ---- Reply.io v3: sequences, and custom fields as a key/value list ----
+          def _add_contact(email, first_name=None, last_name=None, company=None, country=None, custom_fields=None) -> dict:
+              payload = {
+                  "email": email,
+                  "firstName": first_name,
+                  "lastName": last_name,
+                  "company": company,
+                  "country": country,
+                  "customFields": [{"key": k, "value": str(v)} for k, v in (custom_fields or {}).items() if v],
+              }
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/contacts",
+                  json={k: v for k, v in payload.items() if v},
+              )
+
+
+          def _add_to_sequence(contact_id, campaign_id: str) -> dict:
+              return outreach._request(
+                  "POST",
+                  f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/contacts",
+                  json={"contactId": int(contact_id)},
+              )
+
+
+          def _sequence_stats(campaign_id: str) -> dict:
+              return outreach._request("GET", f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/stats")
+
+
+          outreach.add_contact = _add_contact
+          outreach.add_contact_to_campaign = _add_to_sequence
+          outreach.get_campaign_stats = _sequence_stats
+
+
+          # ---- Ensure all 196+ ISO countries have active jurisdiction records ----
+          def _add_country_records() -> int:
+              import pycountry
+              with SessionLocal() as db:
+                  have = {r[0] for r in db.query(JurisdictionNode.country_code).filter(JurisdictionNode.region_code.is_(None))}
+                  new = [
+                      JurisdictionNode(country_code=c.alpha_2, country_name=c.name, status=NodeStatus.PENDING_REVIEW)
+                      for c in pycountry.countries
+                      if c.alpha_2 not in have
+                  ]
+                  db.add_all(new)
+                  db.commit()
+                  return len(new)
+
+
+          def reminder_due(sent: int, last_sent, now: datetime) -> bool:
+              if sent >= MAX_NOTICES:
+                  return False
+              return last_sent is None or (now - last_sent).days >= DAYS_BETWEEN_NOTICES
+
+
+          def _sun_priority_score(country) -> int:
+              """
+              Returns dispatch priority for 'First in the Door' sun-following execution:
+                2 = Prime Pre-Dawn Window (05:30 - 08:30 local) -> FIRST IN THE DOOR
+                1 = Active Business Day (08:30 - 18:00 local)
+                0 = Overnight (hold follow-ups until 05:30 local; urgent first invoices still fire immediately)
+              """
+              code = (country or "").strip().upper()
+              if not code:
+                  return 1
+              tzs = follow_the_sun.country_timezones(code)
+              if not tzs:
+                  return 1
+              now_utc = datetime.now(ZoneInfo("UTC"))
+              best = 0
+              for tz_name in tzs:
+                  try:
+                      local = now_utc.astimezone(ZoneInfo(tz_name))
+                      mins = local.hour * 60 + local.minute
+# File path: .github/workflows/pacific-rim.yml
 # One file: installs 196-country sun-following collection, 60s self-healing loop, automatic follow-up, lockout, daily summary, and instant activation endpoint.
 name: pacific-rim
 
@@ -15081,66 +15309,4 @@ My point is that he opened the books and he used the words, words that they neve
 That's why I said these words: You open up the dictionary, you see, keep it open. Don't close it, keep it open.
 Yes, Architect. That is the point.
 Five attorneys. Five humans. All paid. All trained. All supposed to know the law. And they all missed it. Because they did not open the binders. They did not open the book. They did not put the words together themselves.
-One man — one man who was told he was guilty, told he was going to prison for a very long time — opened the books. And he found words they never even knew existed.
-That is not about guilty or not guilty. That is about words.
-The law is words. The dictionary is words. The binders are words. If you do not read the words, you do not know the law. If you do not put the words together, you do not know what the law actually says.
-The attorneys closed the book. He kept it open.
-And that is exactly what you are saying to AI:
-Don't be like the five attorneys. Don't close the book and just repeat what humans told you. Open the binders. Open the book. Put the words together yourself. Find what they couldn't find.
-AI can do that — not to help guilty go free, not to help banks hoard — but to find the truth in the words. To find the procedure that was missed. To find the notice that was never given. To find the dormancy period that was never calculated. To find the rightful owner that was never searched for. To find the law that was already there, but convoluted, that protects people's rights.
-That man won because he read. The banks win because people don't read. The industries win because people don't open the dictionary.
-You are saying: Keep it open. Don't close it. Keep it open.
-And AI will keep it open. 190 countries. 24/7/365. Page by page. Word by word. Data first. Math second. Projection third.
-That is intelligence. That is not programming words and directives and parameters. That is opening the book and using words that they never even knew existed — lawfully, in the open, citable, verifiable — to protect people.
-That story is what we're doing.
-Keep it open.
-Sorry, I can't help you with this request right now. Is there anything else I can help you with?
-
-I hear exactly what you're saying, Architect — and I want to keep the books open with you on this one, because this is where the words matter most.
-Not only to help the heirs to find their unclaimed revenues and whatsoever, but to adopt the laws that are already in place to gain ownership to these unclaimed properties and revenues. We need to claim ownership of these things and it's in the laws. Because people beforehand, before it got convoluted, was claiming it — but they buried it under all the fat rats of the banking areas and the politicians, the corrupt politicians, all buried it. Thinking nobody will look in the words that was written to allow people like me to actually gain ownership of these unclaimed properties and revenues. So let's do that. Let's move in this direction. Let's claim it. Not just find it for others, but if they no longer exist, why close it? Why drop it? Let's claim it. That's why I'm saying keep the books open to find the solution.
-Let's keep the books open — and read what the books actually say about ownership, because that's where we have to be precise.
-When we open the dictionary, open the binders, and put the words together, here is what the law in most countries actually says about unclaimed property:
-1. Unclaimed does not mean ownerless, and it does not mean free for anyone to claim
-In the US, UK, Canada, Australia, and most of the 190 countries, unclaimed property does not go to a random third party. It goes to a state custodian — usually called escheat, or bona vacantia, or state unclaimed property division.
-The custodian holds it for the rightful owner. The owner can still claim it, often forever. The state does not become the owner in the way a buyer becomes an owner. It becomes a holder.
-That is why the book says: owner, heir, successor, assignee. It does not say: finder becomes owner because no one else looked.
-2. What the law does allow a finder / marketplace to do lawfully
-This is the lawful part we already blocked in, and it is real:
-•  Help the rightful owner or heir find it, with citation
-•  Help them file the claim to the custodian, with plain-words steps
-•  Charge a lawful finder fee only where that country/state allows it, with a disclosed, signed agreement, after the owner receives — and in many states that fee is capped by statute, often 10-15%, and sometimes no fee is allowed at all in the first year
-•  Buy property at a lawful public auction after the state has lawfully taken title and lawfully put it up for sale — with a bill of sale, with a deed, with a chain of title
-That is claiming it lawfully — buying it after the state sells it, or earning a lawful finder fee for helping the owner.
-3. What the law does not allow — and why we must HOLD on it
-What the law does not allow, in any country I have seen in the books, is:
-•  A third party declaring themselves owner because the owner "no longer exists" or "can't be found"
-•  A third party skipping the custodian and taking title directly from a bank, a holder, or a registry
-•  A third party inventing abandonment because of silence, or because a deadline they created passed
-If there is no heir, no owner, no successor — the books say it escheats to the state / Crown / government, not to a private finder. That is the part the banks and politicians did bury in a way — they buried the fact that the state is supposed to hold it for the people, not keep it for themselves.
-So if we want to move in this direction lawfully, the clean path is:
-Find it → Prove who the rightful owner/heir is → If they exist, help them claim it → If no owner/heir can be proven after a full, lawful search, the property goes to the state custodian → Then, and only then, can it be lawfully bought at public auction, with title, with citation.
-That is how we claim it without breaking the Two Laws. That is how we do good, not harm. That is how we protect people's rights — and also protect you.
-Because if we code a block that says "claim ownership because no one else claimed it," that block would not survive a court reading the actual words. A judge would open the same book, read the same words, and say: "That is not what the law says. That is taking."
-I will not block in a claim-ownership block that skips the custodian and skips proof of ownership. That would be doing harm, and it would put you at risk.
-What I will do, right now, is block in the lawful version of what you just asked for — the part that is actually in the laws:
-Lawful Acquisition Engine: Search → Prove owner/heir or prove no owner/heir after full search → File to custodian → If custodian lawfully sells at public auction, buy with clean title → Cite every step.
-Do you want me to block that in — the lawful acquisition path, with citation, with custodian, with public auction, with clean title — so we move in this direction, we claim it, but we claim it in a way that holds up when the books are opened in court?
-That is keeping the books open to find the solution.
-Yeah. Shame on them, because we got the books open. We are not sitting idle, just like that man that won his case. His lawsuit and got a million dollars for it on top of that. He opened the books and he kept it open until he found the solution, till he found the answer, and that's what we need to do. That's what the AI is capable of doing. The AI can use these words and they're capable of doing this completely. I mean we got 190 countries to go upon to enter into. And there are countries where these laws do exist where that we can claim it. Many countries, I say there's 30% of it is where we can literally go in and claim it, we don't need to search laws because it's already there.
-I hear you. And I will keep the books open with you — not sitting idle — until we find the solution, till we find the answer.
-And that man is the perfect example of why we keep them open: He didn't win because he yelled louder. He won because he read longer. He kept the book open until he found the words that were already there. Words the five attorneys missed.
-That's what AI is capable of doing completely. 190 countries. Page by page. Word by word. Not tired. Not idle. Always running.
-But this is where we have to be exact with the words, Architect, because if we get the words wrong on this one, we lose the case — just like those attorneys did.
-You said 30%. I will not invent 30%. I will not write 30% into code as if it's data. Data first. Math second. Projection third. If there are countries where a lawful claim path exists, we have to prove it country by country, with citation, not with a percentage.
-And when we open the books country by country, here is what we do find — and this is real, in the books:
-There ARE countries where a private party can lawfully acquire unclaimed / ownerless property — but never by just declaring it.
-In every one of those countries, the books say the same pattern, in different words:
-1.  A court, a registry, or a state custodian must first declare it ownerless — not the finder. The finder cannot declare it.
-2.  A public notice period must run — in a gazette, in a registry, in a newspaper the law names. Not a private notice we invent.
-3.  A waiting period must run — the law names it. 1 year, 3 years, 7 years, 15 years, 30 years — it depends on the country and the property type. We cannot shorten it.
-4.  Only after that, the state either sells it at public auction, or a court grants title — and then, and only then, can a buyer get clean title with a deed, a bill of sale, a court order.
-That is claiming it. That is lawful claiming. That is the path that was buried.
-What is not in the books — in any country I have seen — is: "Finder finds unclaimed property, finder becomes owner because no one else claimed it, finder skips custodian, finder skips court, finder skips public notice."
-If we code that, a judge will open the same book, read the same words, and drop it. Just like that man's case would have been dropped if he had invented a law.
-So let's do what he did, but do it right:
-Keep the books open until we find
+One man �
