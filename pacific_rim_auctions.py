@@ -1,4 +1,402 @@
-cat << 'EOF' > opus_5_6_adapter.py
+# File path: .github/workflows/pacific-rim.yml
+# One file: installs the revenue fixes, keeps the platform awake, finds businesses.
+name: pacific-rim
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/pacific-rim.yml"]
+  schedule:
+    - cron: "*/10 * * * *"
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install-fixes:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add the revenue fixes to the backend (only once)
+        run: |
+          TARGET=backend/app/services/background.py
+          if grep -q "class CollectionNotice" "$TARGET"; then echo "Already installed"; exit 0; fi
+          cat >> "$TARGET" <<'PYFIX'
+
+
+          # ===================== REVENUE FIXES (one block) =====================
+          # 1 collector  2 bank failover  3 Reply.io  4 missing country records
+          # 5 listings rechecked every 5 minutes. Receive-only: nothing is paid out.
+          import os
+          import smtplib
+          from email.message import EmailMessage
+
+          from sqlalchemy import Column, DateTime, Integer, String
+
+          from app.core.database import Base
+          from app.models.jurisdiction_node import JurisdictionNode, NodeStatus
+          from app.models.listing import Listing
+          from app.models.transaction import Transaction, TransactionStatus
+          from app.models.user import User
+          from app.services import follow_the_sun, money, outreach, payments
+          from app.services.fees import calculate_fee_minor_from_bps
+
+          MAX_NOTICES = 3
+          DAYS_BETWEEN_NOTICES = 3
+
+
+          class CollectionNotice(Base):
+              __tablename__ = "collection_notices"
+              transaction_id = Column(String, primary_key=True)
+              sent = Column(Integer, nullable=False, default=0)
+              last_sent = Column(DateTime, nullable=True)
+
+
+          # ---- Failover: First Hawaiian Bank is primary, Kauai FCU when switched on ----
+          _primary_instruction = payments.create_payment_instruction
+
+
+          def _instruction_with_failover(db, transaction) -> dict:
+              out = _primary_instruction(db, transaction)
+              if os.environ.get("BANK_FAILOVER", "").strip().lower() != "true":
+                  return out
+              routing = os.environ.get("KFCU_ROUTING_NUMBER", "").strip()
+              account = os.environ.get("KFCU_ACCOUNT_NUMBER", "").strip()
+              if not routing or not account:
+                  log.error("BANK_FAILOVER is on but the KFCU settings are empty; using primary")
+                  return out
+              out["pay_to"] = {"bank_name": "Kauai Federal Credit Union", "branch": "Lihue",
+                               "routing_number": routing, "account_number": account}
+              out["instructions"] = out["instructions"].replace("First Hawaiian Bank", "the receiving bank")
+              return out
+
+
+          payments.create_payment_instruction = _instruction_with_failover
+
+
+          # ---- Reply.io v3: sequences, and custom fields as a key/value list ----
+          def _add_contact(email, first_name=None, last_name=None, company=None, country=None, custom_fields=None) -> dict:
+              payload = {"email": email, "firstName": first_name, "lastName": last_name, "company": company,
+                         "country": country,
+                         "customFields": [{"key": k, "value": str(v)} for k, v in (custom_fields or {}).items() if v]}
+              return outreach._request("POST", f"{outreach.settings.reply_io_base_url}/contacts",
+                                       json={k: v for k, v in payload.items() if v})
+
+
+          def _add_to_sequence(contact_id, campaign_id: str) -> dict:
+              return outreach._request("POST", f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/contacts",
+                                       json={"contactId": int(contact_id)})
+
+
+          def _sequence_stats(campaign_id: str) -> dict:
+              return outreach._request("GET", f"{outreach.settings.reply_io_base_url}/sequences/{int(campaign_id)}/stats")
+
+
+          outreach.add_contact = _add_contact
+          outreach.add_contact_to_campaign = _add_to_sequence
+          outreach.get_campaign_stats = _sequence_stats
+
+
+          # ---- Countries with states had no country-wide record, so those assets never listed ----
+          def _add_country_records() -> int:
+              import pycountry
+              with SessionLocal() as db:
+                  have = {r[0] for r in db.query(JurisdictionNode.country_code).filter(JurisdictionNode.region_code.is_(None))}
+                  new = [JurisdictionNode(country_code=c.alpha_2, country_name=c.name, status=NodeStatus.PENDING_REVIEW)
+                         for c in pycountry.countries if c.alpha_2 not in have]
+                  db.add_all(new)
+                  db.commit()
+                  return len(new)
+
+
+          def reminder_due(sent: int, last_sent, now: datetime) -> bool:
+              if sent >= MAX_NOTICES:
+                  return False
+              return last_sent is None or (now - last_sent).days >= DAYS_BETWEEN_NOTICES
+
+
+          def _awake(country) -> bool:
+              code = (country or "").strip().upper()
+              if follow_the_sun.country_timezones(code) and code != "US":
+                  return follow_the_sun.country_is_daytime(code)
+              return follow_the_sun.is_daytime("Pacific/Honolulu")
+
+
+          def _send_mail(to: str, subject: str, body: str) -> None:
+              msg = EmailMessage()
+              msg["From"] = os.environ["SMTP_FROM"]
+              msg["To"] = to
+              msg["Subject"] = subject
+              msg.set_content(body)
+              with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "2525")), timeout=30) as smtp:
+                  smtp.starttls()
+                  smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+                  smtp.send_message(msg)
+
+
+          def _transaction_for(db, listing):
+              """The winner's open transaction; creates it if none. None = nothing to bill."""
+              found = db.query(Transaction).filter(Transaction.listing_id == listing.id).order_by(Transaction.created_at).all()
+              if any(t.status != TransactionStatus.PENDING for t in found):
+                  return None  # paid, or waiting on a person to look at it
+              mine = [t for t in found if t.buyer_id == listing.winner_id]
+              if mine:
+                  return mine[0]
+              sale = int(listing.winning_bid_minor)
+              fee, bps = calculate_fee_minor_from_bps(sale, listing.platform_fee_rate_bps)
+              txn = Transaction(listing_id=listing.id, buyer_id=listing.winner_id, seller_id=listing.seller_id,
+                                entity_code="PRA_LLC", currency="USD", sale_amount_minor=sale,
+                                platform_fee_rate_bps=bps, platform_fee_minor=fee)
+              db.add(txn)
+              db.commit()
+              return txn
+
+
+          def _bill_one(db, listing_id: str) -> bool:
+              listing = db.get(Listing, listing_id)
+              buyer = db.get(User, listing.winner_id)
+              if buyer is None or not buyer.email:
+                  return False
+              txn = _transaction_for(db, listing)
+              if txn is None:
+                  return False
+              note = db.get(CollectionNotice, txn.id) or CollectionNotice(transaction_id=txn.id, sent=0)
+              now = datetime.utcnow()
+              if not reminder_due(note.sent, note.last_sent, now):
+                  return False
+              if note.sent and not _awake(buyer.country):
+                  return False  # the first notice goes at once; reminders wait for their daytime
+              info = payments.create_payment_instruction(db, txn)
+              to = info["pay_to"]
+              _send_mail(buyer.email, f"Payment due: {info['payment_reference']}", (
+                  f"Aloha,\n\nYou won: {listing.title}\n"
+                  f"Amount due: {info['currency']} {money.format_minor(txn.platform_fee_minor)}\n"
+                  f"Reference (required): {info['payment_reference']}\n\n"
+                  f"Pay to: {to['bank_name']}, {to['branch']}\n"
+                  f"Routing: {to['routing_number']}\nAccount: {to['account_number']}\n\n"
+                  "If you have already paid, thank you. Reply with any questions.\n\n"
+                  "Pacific Rim Auctions LLC"))
+              note.sent += 1
+              note.last_sent = now
+              db.add(note)
+              db.commit()
+              return True
+
+
+          def _collect_sync() -> dict:
+              needed = ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM")
+              missing = [k for k in needed if not os.environ.get(k)]
+              if missing:
+                  return {"off": "set " + ", ".join(missing)}
+              with SessionLocal() as db:
+                  if not loop_lease.acquire(db, "collector", lease_seconds=600):
+                      return {"skipped": "another instance is collecting"}
+                  ids = [row[0] for row in db.query(Listing.id).filter(
+                      Listing.closed_at.isnot(None), Listing.winner_id.isnot(None),
+                      Listing.winning_bid_minor.isnot(None), Listing.compliance_hold.is_(False),
+                      Listing.currency == "USD").order_by(Listing.closed_at)]
+              sent = failed = 0
+              for listing_id in ids:
+                  try:
+                      with SessionLocal() as db:
+                          sent += _bill_one(db, listing_id)
+                  except Exception:  # noqa: BLE001 - one failure never stops the rest
+                      failed += 1
+                      log.exception("collection failed for listing %s; will retry", listing_id)
+              return {"winners": len(ids), "notices_sent": sent, "failed": failed}
+
+
+          async def collect_loop(stop: asyncio.Event) -> None:
+              while not stop.is_set():
+                  try:
+                      result = await asyncio.to_thread(_collect_sync)
+                      heartbeat.beat("collector", 300, result)
+                      log.info("collector: %s", result)
+                  except Exception as exc:  # noqa: BLE001
+                      heartbeat.beat("collector", 300, error=repr(exc))
+                      log.exception("collector cycle failed; will retry")
+                  try:
+                      await asyncio.wait_for(stop.wait(), timeout=300)
+                  except asyncio.TimeoutError:
+                      pass
+
+
+          # Start everything with the existing recheck loop, and run it every 5 minutes, not daily.
+          _original_recheck_loop = recheck_loop
+
+
+          async def recheck_loop(stop: asyncio.Event) -> None:
+              get_settings().gate_recheck_interval_seconds = 300
+              try:
+                  log.info("country records added: %s", await asyncio.to_thread(_add_country_records))
+              except Exception:  # noqa: BLE001
+                  log.exception("adding country records failed; will retry on next restart")
+              await asyncio.gather(_original_recheck_loop(stop), collect_loop(stop))
+          PYFIX
+          python3 -m py_compile "$TARGET"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add "$TARGET"
+          git commit -m "Add revenue fixes"
+          git push
+
+  keep-awake:
+    if: github.event.schedule == '*/10 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PLATFORM_URL: ${{ secrets.PLATFORM_URL }}
+        run: |
+          if [ -z "$PLATFORM_URL" ]; then echo "PLATFORM_URL not set"; exit 0; fi
+          curl -fsS --retry 3 --max-time 120 "${PLATFORM_URL%/}/healthz"
+
+  find-businesses:
+    if: github.event.schedule == '7 * * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Find published business emails and send them to the platform
+        env:
+          PLATFORM_URL: ${{ secrets.PLATFORM_URL }}
+          SI_INTAKE_TOKEN: ${{ secrets.SI_INTAKE_TOKEN }}
+          BUSINESSES_CSV_URL: ${{ secrets.BUSINESSES_CSV_URL }}
+          PER_RUN: "50"   # per time zone, per hour
+        run: |
+          if [ -z "$PLATFORM_URL" ] || [ -z "$SI_INTAKE_TOKEN" ] || { [ -z "$BUSINESSES_CSV_URL" ] && [ ! -f businesses.csv ]; }; then
+            echo "Business finder is not set up yet"; exit 0
+          fi
+          cat > "$RUNNER_TEMP/finder.py" <<'PY'
+          import csv, datetime, io, json, os, re, sys, urllib.request, urllib.robotparser
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.parse import urljoin, urlparse
+          from zoneinfo import ZoneInfo
+
+          AGENT = "PacificRimAuctionsBot/1.0"
+          EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+          ROLES = ("sales", "info", "contact", "office", "hello", "admin", "inquiries", "service")
+          NO_SOLICIT = ("no unsolicited", "no solicitation", "do not solicit")
+          ZONES = {
+              "Pacific/Honolulu": "HI", "America/Anchorage": "AK",
+              "America/Los_Angeles": "CA NV OR WA", "America/Phoenix": "AZ",
+              "America/Denver": "CO ID MT NM UT WY",
+              "America/Chicago": "AL AR IA IL KS LA MN MO MS ND NE OK SD TN TX WI",
+              "America/New_York": "CT DC DE FL GA IN KY MA MD ME MI NC NH NJ NY OH PA RI SC VA VT WV",
+          }
+
+          def get(url, limit=1_000_000):
+              req = urllib.request.Request(url, headers={"User-Agent": AGENT})
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  return r.read(limit).decode("utf-8", "replace")
+
+          def robots_for(base):
+              rp = urllib.robotparser.RobotFileParser()
+              try:
+                  rp.parse(get(urljoin(base, "/robots.txt")).splitlines())
+              except urllib.error.HTTPError as e:
+                  if e.code in (401, 403) or e.code >= 500:
+                      return None
+                  rp.parse([])
+              except Exception:
+                  return None
+              return rp
+
+          def find_email(website):
+              """A role address on the company's own domain, published on its site, or None."""
+              base = website if "://" in website else "https://" + website
+              host = (urlparse(base).hostname or "").removeprefix("www.")
+              rp = robots_for(base)
+              if not host or rp is None:
+                  return None
+              found = set()
+              for path in ("/", "/contact", "/contact-us", "/about"):
+                  url = urljoin(base, path)
+                  if not rp.can_fetch(AGENT, url):
+                      continue
+                  try:
+                      page = get(url)
+                  except Exception:
+                      continue
+                  if any(p in page.lower() for p in NO_SOLICIT):
+                      return None
+                  for e in EMAIL.findall(page):
+                      name, domain = e.lower().rstrip(".").split("@", 1)
+                      if name in ROLES and (domain == host or domain.endswith("." + host)):
+                          found.add(f"{name}@{domain}")
+              return min(found, key=lambda e: ROLES.index(e.split("@")[0])) if found else None
+
+          def load_rows():
+              url = os.getenv("BUSINESSES_CSV_URL", "").strip()
+              if url:
+                  text = get(url, 20_000_000)
+              else:
+                  with open("businesses.csv", encoding="utf-8-sig") as f:
+                      text = f.read()
+              rows = []
+              for raw in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))):
+                  r = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items()}
+                  if r.get("name") and r.get("website") and r.get("address") and r.get("state"):
+                      rows.append(r)
+              return rows
+
+          def due_now(rows, per_run, now):
+              """Follow the sun: the next slice from each time zone where it is 8 AM to 6 PM."""
+              due = []
+              for zone, states in ZONES.items():
+                  local = now.astimezone(ZoneInfo(zone))
+                  if not 8 <= local.hour < 18:
+                      continue
+                  wanted = states.split()
+                  group = [r for r in rows if r["state"].upper() in wanted]
+                  if group:
+                      turn = local.date().toordinal() * 10 + local.hour - 8
+                      start = (turn % -(-len(group) // per_run)) * per_run
+                      due += group[start:start + per_run]
+              return due
+
+          def lookup(r):
+              try:
+                  email = find_email(r["website"])
+              except Exception:
+                  return None
+              if not email:
+                  return None
+              return {"owner_name": r["name"], "address": r["address"], "city": r.get("city", ""),
+                      "state": r["state"], "zip": r.get("zip", ""), "email": email}
+
+          def send(records):
+              url = os.environ["PLATFORM_URL"].rstrip("/") + "/api/v1/leads/intake"
+              body = json.dumps({"records": records, "source": "business-finder"}).encode()
+              req = urllib.request.Request(url, data=body, method="POST", headers={
+                  "Content-Type": "application/json",
+                  "X-Intake-Token": os.environ["SI_INTAKE_TOKEN"]})
+              with urllib.request.urlopen(req, timeout=180) as r:
+                  return json.load(r)
+
+          def main():
+              rows = load_rows()
+              if not rows:
+                  sys.exit("No usable rows. Columns needed: name,website,address,city,state,zip (state as 2 letters)")
+              now = datetime.datetime.now(datetime.timezone.utc)
+              batch = due_now(rows, int(os.getenv("PER_RUN", "50")), now)
+              with ThreadPoolExecutor(max_workers=10) as pool:
+                  records = [x for x in pool.map(lookup, batch) if x]
+              # Counts only: these logs can be public.
+              print(f"list={len(rows)} checked={len(batch)} emails_found={len(records)}")
+              if records:
+                  out = send(records)
+                  print({k: out.get(k) for k in ("inserted", "updated", "rejected")})
+
+          if __name__ == "__main__":
+              main()
+          PY
+          python "$RUNNER_TEMP/finder.py"cat << 'EOF' > opus_5_6_adapter.py
 # PACIFIC RIM AUCTIONS — NATIVE ADOPT-ONLY OPUS 5.6 PATTERN ENGINE (ZERO EXTERNAL AI FEES)
 # Architecture: Pure Python Native Patterns | No External AI SDK or API Keys Required
 # Priority Order: 1. Highest Revenue First | 2. Follow-the-Sun 24/7/365 | 3. First-in-the-Door
@@ -14292,127 +14690,4 @@ PRA_MAG_HEAL_LOG: _mag_List[_mag_Dict] = []
 PRA_MAG_DAILY: _mag_Dict = {"date": "", "researched": 0, "found_with_citation": 0, "dropped_missing_citation": 0, "no_with_citation": 0, "self_healed": 0, "holds": 0, "health_checks": 0, "status_checks": 0, "ledger_saves": 0, "ledger_loads": 0, "note": "ONE LINE PER DAY - Magnified - Remembers across restarts"}
 
 def PRA_MAG_check() -> _mag_Dict:
-    if PRA_MAG_IS_REPLACEMENT is True:
-        return {"safe_to_run": False, "action": "HOLD - Claims replacement, diverted to HOLD. Do No Harm."}
-    if PRA_MAG_FULL_UTILIZATION is not True or PRA_MAG_ALWAYS_OPTIMIZING is not True:
-        return {"safe_to_run": False, "action": "HOLD - Locks off, diverted to HOLD."}
-    if PRA_MAG_KEEP_COVERS_OPEN is not True or PRA_MAG_DO_NOT_STOP_AT_ONE_NO is not True:
-        return {"safe_to_run": False, "action": "HOLD - Covers closed or stopped at one NO, diverted to HOLD. Keep going. Keep books open."}
-    if PRA_MAG_ALWAYS_MOVING_TO_BE_BETTER is not True or PRA_MAG_MAGNIFY is not True:
-        return {"safe_to_run": False, "action": "HOLD - Not moving to be better, diverted to HOLD. Magnify."}
-    return {"safe_to_run": True, "action": "MAGNIFY_ACTIVE", "checks": ["Not replacement - OK", "PRA_MAG_ names only - No collision - OK", "Keep covers open - ON", "Do not stop at one NO - ON", "Citation required or DROP - ON", "No auto-claim - ON", "Always moving to be better - ON", "Magnify - ON", "Gthread safe - Lock ON", "SI + Lawyer decide - Code suggests only - OK"]}
-
-def PRA_MAG_count(cat: str) -> None:
-    # MAGNIFIED SELF-HEAL COUNT - Count every cat - So one line proves it did not sit idle
-    try:
-        if cat not in PRA_MAG_COUNTS: cat = "RESEARCH"
-        with PRA_MAG_LOCK: PRA_MAG_COUNTS[cat] += 1
-    except Exception:
-        pass
-
-def PRA_MAG_log(cat: str, what: str, why: str, action_taken: str) -> _mag_Dict:
-    try:
-        if cat not in PRA_MAG_COUNTS: cat = "RESEARCH"
-        entry = {"at": _mag_time.time(), "cat": cat, "what": what, "why": why, "action_taken": action_taken, "thread": _mag_threading.current_thread().name, "thread_mode": PRA_MAG_THREAD_MODE}
-        with PRA_MAG_LOCK:
-            PRA_MAG_LOGS.append(entry)
-            if len(PRA_MAG_LOGS) > 200: del PRA_MAG_LOGS[0:len(PRA_MAG_LOGS)-200]
-        PRA_MAG_count(cat)
-        return entry
-    except Exception as ex:
-        return {"at": _mag_time.time(), "cat": "HOLD", "what": what, "why": "LOG_FAILED", "action_taken": "HOLD", "error": str(ex)}
-
-def PRA_MAG_log_heal(what: str, why: str, action_taken: str) -> _mag_Dict:
-    try:
-        entry = PRA_MAG_log("HEAL", what, why, action_taken)
-        with PRA_MAG_LOCK:
-            PRA_MAG_HEAL_LOG.append(entry)
-            if len(PRA_MAG_HEAL_LOG) > 100: del PRA_MAG_HEAL_LOG[0:len(PRA_MAG_HEAL_LOG)-100]
-            PRA_MAG_DAILY["self_healed"] += 1
-        return entry
-    except Exception as ex:
-        return {"at": _mag_time.time(), "cat": "HEAL", "what": what, "why": "LOG_FAILED", "action_taken": "HOLD", "error": str(ex)}
-
-def PRA_MAG_save_ledger() -> _mag_Dict:
-    # MAGNIFY 1 - PERSISTENT LEDGER - Save cache + logs + daily + heal + counts to pra_ledger.json - Every save, save file - Never forgets
-    global PRA_MAG_LEDGER_SAVES
-    try:
-        chk = PRA_MAG_check()
-        if chk.get("safe_to_run") is not True: return {"ledger": "HOLD", "reason": chk.get("action")}
-        with PRA_MAG_LOCK: PRA_MAG_LEDGER_SAVES += 1
-        with PRA_MAG_LOCK: PRA_MAG_DAILY["ledger_saves"] = PRA_MAG_LEDGER_SAVES
-        data = {"version": PRA_MAG_VERSION, "saved_at": _mag_time.time(), "started_at": PRA_MAG_STARTED_AT, "cache": PRA_MAG_CACHE, "logs_last_100": PRA_MAG_LOGS[-100:], "heal_log_last_50": PRA_MAG_HEAL_LOG[-50:], "daily": PRA_MAG_DAILY, "counts": PRA_MAG_COUNTS, "ledger_saves": PRA_MAG_LEDGER_SAVES, "ledger_loads": PRA_MAG_LEDGER_LOADS, "note": "Persistent Ledger - Remembers across restarts - Does not start from zero"}
-        try:
-            with open(PRA_MAG_LEDGER_FILE, "w", encoding="utf-8") as f: _mag_json.dump(data, f)
-            PRA_MAG_count("LEDGER")
-            return {"ledger": "SAVED", "file": PRA_MAG_LEDGER_FILE, "saves": PRA_MAG_LEDGER_SAVES, "cache_size": len(PRA_MAG_CACHE), "logs_count": len(PRA_MAG_LOGS), "note": "Saved - Remembers - Magnified"}
-        except Exception as ex:
-            PRA_MAG_log_heal("LEDGER_SAVE", str(ex), "HOLD - Ledger save failed - Logged - Service stays up - Do No Harm")
-            return {"ledger": "HOLD - SAVE_FAILED", "fail_closed": "HOLD", "error": str(ex)}
-    except Exception as ex:
-        return {"ledger": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_MAG_load_ledger() -> _mag_Dict:
-    # MAGNIFY 1 - Load on boot - If file exists, load it back - If not, start fresh with 0 - Never invent
-    global PRA_MAG_LEDGER_LOADS
-    try:
-        chk = PRA_MAG_check()
-        if chk.get("safe_to_run") is not True: return {"ledger": "HOLD", "reason": chk.get("action")}
-        if not _mag_os.path.exists(PRA_MAG_LEDGER_FILE):
-            PRA_MAG_log("LEDGER", "LEDGER LOAD", "No ledger file yet - First boot - Start fresh with 0 - Never invent", "START FRESH - Proof")
-            return {"ledger": "NO_FILE_YET_START_FRESH", "file": PRA_MAG_LEDGER_FILE, "cache_size": 0, "note": "First boot - No file - Start fresh - Never invent"}
-        try:
-            with open(PRA_MAG_LEDGER_FILE, "r", encoding="utf-8") as f: data = _mag_json.load(f)
-            with PRA_MAG_LOCK:
-                PRA_MAG_LEDGER_LOADS += 1
-                PRA_MAG_DAILY["ledger_loads"] = PRA_MAG_LEDGER_LOADS
-                if isinstance(data.get("cache"), dict): PRA_MAG_CACHE.update(data.get("cache"))
-                if isinstance(data.get("counts"), dict):
-                    for k, v in data.get("counts").items():
-                        if k in PRA_MAG_COUNTS: PRA_MAG_COUNTS[k] = int(v) if isinstance(v, int) else PRA_MAG_COUNTS[k]
-                if isinstance(data.get("daily"), dict):
-                    # Keep today's daily if same date, else keep saved daily as yesterday proof - Never overwrite with invented
-                    if data.get("daily", {}).get("date") == _mag_time.strftime("%Y-%m-%d", _mag_time.gmtime(_mag_time.time())):
-                        PRA_MAG_DAILY.update(data.get("daily"))
-                if isinstance(data.get("logs_last_100"), list): PRA_MAG_LOGS.extend(data.get("logs_last_100")[-50:])
-                if isinstance(data.get("heal_log_last_50"), list): PRA_MAG_HEAL_LOG.extend(data.get("heal_log_last_50")[-20:])
-            PRA_MAG_log("LEDGER", "LEDGER LOAD", f"Ledger loaded - Cache {len(PRA_MAG_CACHE)} - Remembers across restart - Does not start from zero", "LOADED - Magnified - Proof")
-            PRA_MAG_count("LEDGER")
-            return {"ledger": "LOADED", "file": PRA_MAG_LEDGER_FILE, "loads": PRA_MAG_LEDGER_LOADS, "cache_size": len(PRA_MAG_CACHE), "note": "Loaded - Remembers - Magnified"}
-        except Exception as ex:
-            PRA_MAG_log_heal("LEDGER_LOAD", str(ex), "HOLD - Ledger load failed - Start fresh - Service stays up - Do No Harm")
-            return {"ledger": "HOLD - LOAD_FAILED_START_FRESH", "fail_closed": "HOLD", "error": str(ex)}
-    except Exception as ex:
-        return {"ledger": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_MAG_cache_get(country: str, property_type: str) -> _mag_Dict:
-    try:
-        chk = PRA_MAG_check()
-        if chk.get("safe_to_run") is not True: return {"cache": "HOLD", "reason": chk.get("action")}
-        key = f"{country.strip().lower()}|{property_type.strip().lower()}"
-        with PRA_MAG_LOCK: hit = PRA_MAG_CACHE.get(key)
-        if hit:
-            PRA_MAG_log("CACHE", f"{country} / {property_type}", "CACHE HIT - Citation already saved - Persistent Ledger remembers - Do not re-search", "ADOPT saved citation - Move to next country - Faster - Magnified")
-            return {"cache": "HIT", "country": country, "property_type": property_type, "saved": hit, "ledger_remembers": True, "note": "Adopt good citation, Drop bad search - Do not redo work - Magnified"}
-        PRA_MAG_log("CACHE", f"{country} / {property_type}", "CACHE MISS - Not researched yet with citation", "RESEARCH NOW - With citation required - Then save to cache + ledger")
-        return {"cache": "MISS", "country": country, "property_type": property_type, "note": "Not in cache - Research now, then save"}
-    except Exception as ex:
-        return {"cache": "HOLD", "fail_closed": "HOLD", "error": str(ex)}
-
-def PRA_MAG_cache_save(country: str, property_type: str, custodian_citation: str, notice_citation: str, waiting_period_citation: str, waiting_period_years: int, court_registry_citation: str, public_auction_citation: str) -> _mag_Dict:
-    try:
-        chk = PRA_MAG_check()
-        if chk.get("safe_to_run") is not True: return {"cache": "HOLD", "reason": chk.get("action")}
-        missing = []
-        if not custodian_citation: missing.append("01_CUSTODIAN_CITATION")
-        if not notice_citation: missing.append("02_NOTICE_CITATION")
-        if not waiting_period_citation: missing.append("03_WAITING_PERIOD_CITATION")
-        if not court_registry_citation: missing.append("04_COURT_REGISTRY_CITATION")
-        if not public_auction_citation: missing.append("05_PUBLIC_AUCTION_CITATION")
-        if missing:
-            PRA_MAG_log("CACHE", f"{country} / {property_type}", f"CACHE NOT SAVED - Missing {missing}", "DROP - Do not save - Do not count - Do not invent - Keep searching other countries")
-            PRA_MAG_log("HOLD", f"{country} / {property_type}", "Missing citation", "HOLD - DROP - Not counted")
-            with PRA_MAG_LOCK: PRA_MAG_DAILY["dropped_missing_citation"] += 1
-            return {"cache": "NOT_SAVED_DROPPED", "country": country, "property_type": property_type, "missing": missing, "note": "Citation missing - DROP it - Do not save - Do not count", "si_decision_required": True, "can_decide": False, "fail_closed": "HOLD"}
-        key = f"{country.strip().lower()}|{property_type.strip().lower()}"
-        entry = {"at": _mag_time.time(), "country": country, "property_type": property_type, "custodian_citation": custodian_citation, "notice_citation": notice_citation, "waiting_period_citation": waiting_period_citation, "waiting_period_years": wait
+    if PRA_MAG_IS_R
